@@ -104,10 +104,12 @@ void corners() {
             const auto range = s_at.equal_range(f.corner[0].xy);
             for (auto it = range.first; it != range.second && !onto; ++it) {
                 const size_t other = it->second / 4;
-                onto = true;
+                bool exact = false;                      /* its own copied corners are not, so one that is will do */
+                for (int l = 0; l < s_faces[other].count; ++l) exact |= trusted[4 * other + l] != 0;
+                onto = exact;
                 for (int k = 0; k < f.count && onto; ++k) {
                     onto = false;
-                    for (int l = 0; l < s_faces[other].count; ++l) onto |= s_faces[other].corner[l].xy == f.corner[k].xy && trusted[4 * other + l];
+                    for (int l = 0; l < s_faces[other].count; ++l) onto |= s_faces[other].corner[l].xy == f.corner[k].xy;
                 }
             }
             if (!onto) continue;
