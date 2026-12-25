@@ -1,0 +1,70 @@
+/* How fast the game really runs, for the log and the problem report: "it is slow" can be the phone, the heat or one place on
+ * the map, and these numbers tell them apart. Nothing is written while all is well, but for two lines every ten minutes. */
+#include "bof3_loader.h"
+#include "bof3_touch.h"
+#include "mod_plugins.h"
+#include "psx_sdl.h"
+
+#include <algorithm>
+#include <cstdio>
+
+extern "C" int psx_audio_out_stats(double *fill_ms, double *target_ms, uint64_t *underruns, uint64_t *overflow_drops, double *correction, int *legacy, int *host_rate);      /* main.cpp of the toolkit */
+
+namespace {
+constexpr uint32_t kPictures = 0x801856C4;             /* Vcount: the PlayStation's own count of pictures, about 59.8 a second */
+constexpr uint32_t kGameMode = 0x80143B90, kArea = 0x80143F00, kTitleStep = 0x80143C10;
+constexpr double kRate = 59.82;
+constexpr int kSlow = 96, kFast = 110;                 /* per cent; above it the player is fast-forwarding */
+
+struct Count { int seconds = 0, slow = 0, worst = 100, mode = 0, area = 0, dry = 0; double sum = 0, longest = 0; };
+Count s_long, s_minute;
+double s_last = 0, s_time = 0, s_gap = 0;
+uint32_t s_seen = 0, s_made = 0;
+uint64_t s_dry = 0;
+
+/* How often the sound ran dry since the start: each time one hears a gap. */
+uint64_t dry() {
+    double fill, target, correction;
+    uint64_t times = 0, lost;
+    int old, rate;
+    psx_audio_out_stats(&fill, &target, &times, &lost, &correction, &old, &rate);
+    return times;
+}
+
+void say(const Count &c, const char *what) {
+    std::printf("[speed] %s: %d seconds at %.0f%%, slowest %d%%, longest step %.0f ms, %d slow", what, c.seconds, c.sum / std::max(1, c.seconds), c.worst, c.longest, c.slow);
+    if (c.slow) std::printf(" (worst: map %d, mode %d)", c.area, c.mode);
+    if (c.dry) std::printf(", %d gaps in the sound", c.dry);
+    std::printf("\n");
+    std::fflush(stdout);
+}
+void add(Count &c, int speed, double longest) {
+    ++c.seconds; c.sum += speed; c.longest = std::max(c.longest, longest);
+    c.slow += speed < kSlow;
+    if (speed < c.worst) { c.worst = speed; c.mode = psx_mod_read_half(kGameMode); c.area = psx_mod_read_half(kArea); }
+}
+}  // namespace
+
+/* Once for every step of the game. */
+void bof3_speed_step(void) {
+    const double now = (double)SDL_GetPerformanceCounter() * 1000.0 / (double)SDL_GetPerformanceFrequency();
+    const uint32_t made = psx_mod_read_word(kPictures);
+    const double gap = now - s_last;
+    const uint32_t pictures = made - s_seen;
+    const uint64_t gaps = dry(), more = gaps - s_dry;
+    s_dry = gaps;
+    const bool logo = !psx_mod_read_half(kGameMode) && !psx_mod_read_byte(kTitleStep);      /* the first movie runs without that count */
+    const bool goes_on = s_last > 0 && gap < 1500 && pictures < 120 && !logo;       /* else a menu, the home screen or a loaded state lies between */
+    s_last = now; s_seen = made;
+    if (!goes_on) { s_time = 0; s_made = 0; s_gap = 0; return; }
+    s_time += gap; s_made += pictures; s_gap = std::max(s_gap, gap);
+    s_long.dry += (int)more; s_minute.dry += (int)more;
+    if (s_time < 1000) return;
+    const int speed = (int)(s_made * 100000.0 / (s_time * kRate) + 0.5);
+    const double longest = s_gap;
+    s_time = 0; s_made = 0; s_gap = 0;
+    if (speed > kFast) return;
+    add(s_long, speed, longest); add(s_minute, speed, longest);
+    if (s_minute.seconds >= 60) { if (s_minute.slow >= 3 || s_minute.dry >= 3) say(s_minute, "slow"); s_minute = {}; }
+    if (s_long.seconds >= 600) { bof3_loading_say(); say(s_long, "ten minutes"); s_long = {}; }
+}

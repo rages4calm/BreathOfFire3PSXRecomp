@@ -1,5 +1,52 @@
 # Changes in each version
 
+## 0.2.0
+
+**The waiting is gone.** You told us the game felt slow, and it did: it waited as long as a PlayStation reads its disc. Now it doesn't, from the first start:
+
+| | Before | Now |
+|---|---|---|
+| The menu opens | 1.5 s | 0.3 s |
+| Through a door into a town | 3.8 s | 0.7 s |
+| Through a door, with other music behind it | 5 to 6 s | 0.8 s |
+| From START at the title to your saved game | 25 s | 5.5 s |
+
+- New on the page **Comfort**, both switched on: **Loading: Fast** (doors, menus, battles, spells, saving) and **Transitions: Quick** (shorter fades, faster pages; a button ends a message in battle and the night at an inn). Choose **Original** in either to have the PlayStation's pace back. Scenes of the story keep their time.
+- New: **Opening: Skip** goes straight to the title. The opening movie also ends with a touch or a click now.
+- **Sounds follow the picture sooner.** They came almost a fifth of a second late. If yours crackle, choose a longer **Sound delay** on the page **Sound**. Fast-forward is silent now.
+- **Speedrun timer:** runs with fast loading have a best of their own, so your old times stay.
+
+**Less work for the machine,** older ones above all:
+- The processor rests while the game only waits for the next picture.
+- High **3D sharpness** and **Smooth motion** need less memory.
+- **Problem report** says how fast the game ran and where it was slow, on phones also how hot they were.
+- **Companion** (launcher 0.21.2): Play starts sooner, because saves are backed up only when they changed, and it rests while the game runs.
+
+**Android:**
+- The app asks for a 60 Hz screen, tells Android that it is a game, and uses the whole screen beside a camera.
+- The program itself is built leaner for phones. We could not measure on a real phone yet what that brings: [tell us](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues) how it runs on yours.
+- The settings have a layout for phones, sideways and upright, with bigger lines. The touch buttons step aside while it is open.
+- A quick tap always counts, also when the game is busy.
+- The touch buttons work during the opening movie.
+
+**Controllers:** press a button on a connected controller and it plays, also when the game had picked another one. The log names every controller it finds.
+
+**Fixed:**
+- **Linux AppImage:** the game did not find its settings, so widescreen and most other options, the chosen controller and save states did nothing. Its saves lay beside the AppImage file. Put the new one in the same folder and the Companion brings them over ([docs/LINUX.md](docs/LINUX.md)).
+- Opening the settings while the mouse moved could end the game.
+- **Randomizer on Linux and Android:** **What masters teach** and **Music of places** shuffled nothing. New seeds do; games you have begun stay as they are.
+- **Shared experience** together with **Levels** of the Definitive page: levels won by members who stay out were taken away again.
+- A memory card file that cannot be written is said on the screen. Before, the save was lost without a word.
+- **Texture filter** no longer cuts a strip from pictures that are turned around or made bigger.
+- A save state that does not fit is refused before anything changes.
+- A randomized game or an Archipelago room never runs on your ordinary saves: if the game cannot switch folders, it closes and says why.
+- Options changed while another program holds the settings file: the menu says that they are not saved, and nothing else in the file is lost.
+- In a folder the game cannot write in, the Companion says so. The game would only have closed.
+- The preset **Original** brings back the start-up screen too.
+- **Field Guide:** it says where the key for the colony's machine is.
+
+Saves, save states and settings stay.
+
 ## 0.1.4
 
 **Android:**

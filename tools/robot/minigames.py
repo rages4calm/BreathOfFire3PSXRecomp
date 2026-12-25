@@ -1532,12 +1532,16 @@ def shells_back(g):
 
 
 def rei_and_momo(g):
-    """The space station's safe room: Rei in for the second one at the book, and the HE shells for Momo."""
+    """The space station's safe room: Rei in at the book for the one who is neither Ryu nor Momo, and the HE shells for Momo."""
     if (98, 28) not in g.reach() and not doors(g, (10, 29), (69, 3), (147, 36)):
         return False
-    for move in (("DOWN",), (), ("UP",), ("DOWN",)):
-        if 4 in g.read(0x80144F5A, 3):
+    for _ in range(3):
+        party = set(g.read(0x80144F5A, 3))
+        if 4 in party:
             break
+        seat = 1 if g.u8(0x80144F5B) != 5 else 2
+        rei = (not party & {1, 8}) + (2 not in party)     # his row among those who rest: Nina, Garr, Rei, Momo, Peco
+        move = ["DOWN"] * (rei - seat) or ["UP"] * (seat - rei)      # that list starts in the row of the seat
         g.go((98, 28))
         g.step(6, "RIGHT", "DOWN")
         g.step(2)
@@ -1545,13 +1549,13 @@ def rei_and_momo(g):
             g.tap("CROSS", 3, 60)
             if g.state()["message"][:2] == [4, 3]:
                 break
-        for name in ("CROSS", "DOWN", "CROSS", "RIGHT", *move, "CROSS"):
+        for name in ("CROSS", *["DOWN"] * seat, "CROSS", "RIGHT", *move, "CROSS"):
             g.tap(name, 3, 240)
         for _ in range(6):
             if g.state()["free"]:
                 break
             g.tap("TRIANGLE", 3, 90)
-    if 4 not in g.read(0x80144F5A, 3):
+    if not {4, 5} <= set(g.read(0x80144F5A, 3)):
         return False
     if g.u8(0x80144CAA) != 75:                   # the menu: Equip, Opti, the third one
         for name, wait in (("SQUARE", 120), ("RIGHT", 30), ("RIGHT", 30), ("CROSS", 60), ("RIGHT", 30), ("CROSS", 60),

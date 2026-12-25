@@ -24,6 +24,7 @@
 #endif
 
 #include "host_data_dir.h"
+#include "psx_player_file.h"
 #include "psx_sdl.h"
 #include "bof3_options.inc"
 
@@ -31,13 +32,13 @@ volatile unsigned bof3_options_generation = 1;
 
 namespace {
 std::mutex g_mutex;
-bool g_read = false;
+bool g_read = false, g_shut = false;            /* shut: bof3.ini is there but does not open, so nothing is written over it */
 std::map<std::string, std::string> g_values;    /* only what is not the default */
 std::map<std::string, std::string> g_unknown;   /* keys of a newer version: kept */
 
 const char kIntro[] = "# Breath of Fire III: the game's own settings. The launcher and the in-game settings (Esc) change these.\n";
 
-std::string ini_path() { return std::string(bof3_folder()) + "bof3.ini"; }
+std::filesystem::path in_folder(const char *name) { return std::filesystem::u8path(std::string(bof3_folder()) + name); }
 
 std::string trimmed(const std::string &s) {
     const auto a = s.find_first_not_of(" \t\r\n");
@@ -90,12 +91,11 @@ void find_voices(Bof3Option &o) {
     o.count = (int)values.size();
 }
 
-void read_locked() {
-    if (g_read) return;
-    g_read = true;
-    for (auto &o : kOptions) { if (o.folder) find_packs(o); if (o.list) find_voices(o); }
-    std::ifstream in(ini_path());
-    std::string line, section;
+/* False when another program holds bof3.ini. */
+bool take_file() {
+    std::string text, line, section;
+    if (psx::read_player_file(in_folder("bof3.ini"), text) == psx::PlayerFile::Unreadable) return false;
+    std::istringstream in(text);
     while (std::getline(in, line)) {
         line = trimmed(line);
         if (line.empty() || line[0] == '#' || line[0] == ';') continue;
@@ -107,9 +107,24 @@ void read_locked() {
         if (!o || !o->own) g_unknown[id] = value;
         else if (fits(*o, value)) g_values[id] = value;
     }
+    return true;
+}
+
+void read_locked() {
+    if (g_read) return;
+    g_read = true;
+    for (auto &o : kOptions) { if (o.folder) find_packs(o); if (o.list) find_voices(o); }
+    g_shut = !take_file();
+    if (g_shut) std::fprintf(stderr, "bof3: bof3.ini cannot be opened\n");
 }
 
 bool write_locked() {
+    if (g_shut) {                       /* free by now? Then what it says counts, but for what was changed since */
+        const auto changed = g_values;
+        if (!take_file()) return false;
+        g_shut = false;
+        for (const auto &[id, value] : changed) g_values[id] = value;
+    }
     std::map<std::string, std::string> all = g_unknown;
     for (const auto &o : kOptions)
         if (o.own) { const auto it = g_values.find(o.id); all[o.id] = it == g_values.end() ? o.def : it->second; }
@@ -121,12 +136,7 @@ bool write_locked() {
         if (id.substr(0, dot) != section) { section = id.substr(0, dot); out << "\n[" << section << "]\n"; }
         out << id.substr(dot + 1) << " = " << value << "\n";
     }
-    const std::string path = ini_path(), next = path + ".new";
-    { std::ofstream file(next, std::ios::binary); file << out.str(); if (!file.good()) return false; }
-#ifdef _WIN32
-    std::remove(path.c_str());
-#endif
-    return std::rename(next.c_str(), path.c_str()) == 0;
+    return psx::write_player_file(in_folder("bof3.ini"), out.str());
 }
 
 /* Where the player's files are: the folder named with --data-dir or by the launcher that started the game, else beside the
@@ -134,7 +144,6 @@ bool write_locked() {
  * written before that, so it is settled here with the same function, which main() then finds done. */
 std::string player_folder() {
     namespace fs = std::filesystem;
-    bool version = false;
 #if defined(PSX_SDL3)
     const char *base = SDL_GetBasePath();
     const std::string beside = base ? base : "";
@@ -145,8 +154,6 @@ std::string player_folder() {
 #endif
     fs::path asked;
 #ifdef _WIN32
-    for (int i = 1; i < __argc; ++i)
-        if (__wargv ? !std::wcscmp(__wargv[i], L"--version") : __argv && !std::strcmp(__argv[i], "--version")) version = true;
     for (int i = 1; i + 1 < __argc; ++i)
         if (__wargv ? !std::wcscmp(__wargv[i], L"--data-dir") : __argv && !std::strcmp(__argv[i], "--data-dir"))
             asked = fs::u8path(beside) / (__wargv ? fs::path(__wargv[i + 1]) : fs::path(__argv[i + 1]));
@@ -156,10 +163,9 @@ std::string player_folder() {
 #endif
     std::ifstream line("/proc/self/cmdline", std::ios::binary);
     for (std::string word; std::getline(line, word, '\0');)
-        if (word == "--version") version = true;
-        else if (word == "--data-dir" && std::getline(line, word, '\0')) asked = fs::u8path(beside) / word;
+        if (word == "--data-dir" && std::getline(line, word, '\0')) asked = fs::u8path(beside) / word;
 #endif
-    if (version) {                  /* before anything is written or opened */
+    if (bof3_started_with("--version")) {       /* before anything is written or opened */
         std::puts("Breath of Fire III Recomp " BOF3_VERSION);
         std::fflush(stdout);
         std::_Exit(0);
@@ -205,9 +211,9 @@ struct FirstSettings {
     FirstSettings() {
         keep_log();
         std::error_code ignored;                /* where packs go, there to be found */
-        for (const char *name : {"pictures", "music"}) std::filesystem::create_directories(std::filesystem::u8path(bof3_folder()) / name, ignored);
-        const std::string path = std::string(bof3_folder()) + "settings.toml";
-        if (std::ifstream(path).good()) return;
+        for (const char *name : {"pictures", "music"}) std::filesystem::create_directories(in_folder(name), ignored);
+        std::string text;
+        if (psx::read_player_file(in_folder("settings.toml"), text) == psx::PlayerFile::Unreadable || !text.empty()) return;
         std::map<std::string, std::string> sections;
         for (const auto &o : kOptions) {
             if (o.own || !*o.def || o.stick) continue;      /* the dead zone: game.toml says it until the player chooses */
@@ -215,9 +221,9 @@ struct FirstSettings {
             const auto dot = id.find('.');
             sections[id.substr(0, dot)] += id.substr(dot + 1) + " = " + value + "\n";
         }
-        std::ofstream out(path, std::ios::binary);
-        out << "settings_format = 2\n\n";     /* without it the toolkit takes the start-up option for an old leftover */
-        for (const auto &[name, body] : sections) out << "[" << name << "]\n" << body << "\n";
+        text = "settings_format = 2\n\n";     /* without it the toolkit takes the start-up option for an old leftover */
+        for (const auto &[name, body] : sections) text += "[" + name + "]\n" + body + "\n";
+        psx::write_player_file(in_folder("settings.toml"), text);
     }
 } g_first_settings;
 
@@ -254,6 +260,18 @@ const Hack &hack() {
 }  // namespace
 
 extern "C" {
+int bof3_started_with(const char *word) {
+#ifdef _WIN32
+    for (int i = 1; i < __argc; ++i)
+        if (__wargv ? std::filesystem::path(__wargv[i]) == word : !std::strcmp(__argv[i], word)) return 1;
+#else
+    std::ifstream line("/proc/self/cmdline", std::ios::binary);
+    for (std::string each; std::getline(line, each, '\0');)
+        if (each == word) return 1;
+#endif
+    return 0;
+}
+
 const char *bof3_folder(void) {
     static const std::string folder = player_folder();
     return folder.c_str();
@@ -301,8 +319,9 @@ int bof3_option_set(const char *id, const char *value) {
     read_locked();
     g_values[id] = value;
     bof3_options_generation = bof3_options_generation + 1;
-    if (!write_locked()) std::fprintf(stderr, "bof3: could not write bof3.ini\n");
-    return 1;
+    if (write_locked()) return 1;
+    std::fprintf(stderr, "bof3: could not write bof3.ini\n");
+    return 2;
 }
 }
 

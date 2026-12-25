@@ -11,6 +11,7 @@ struct CPUState;
  * ("ap/<room>-<slot>"). "" when Archipelago is off. */
 std::string bof3_ap_start();
 bool bof3_ap_on();
+void bof3_ap_off();                                     /* the saves of the room cannot be used: play without it */
 void bof3_ap_step();                                    /* every step of the game */
 void bof3_ap_field(CPUState *cpu);                      /* every step while walking around */
 bool bof3_ap_place(bool hidden, int flag);              /* is this chest or hiding place one of the room's? */

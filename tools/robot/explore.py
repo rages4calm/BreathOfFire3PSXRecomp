@@ -61,6 +61,8 @@ class Explorer:
         if i not in self.passed:
             if "item" in step:
                 done = step["item"] in self.g.read(SAVE + 0x774, 0x80)
+            elif "vital" in step:                # keys, letters and the like have a bag of their own
+                done = step["vital"] in self.g.read(SAVE + 0xB74, 32)
             elif "party" in step:
                 done = step["party"] in self.g.read(0x80144F5A, 3)
             elif "memory" in step:

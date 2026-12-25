@@ -16,7 +16,7 @@
 #include <vector>
 
 #include "bof3_seams.h"
-#include "gpu_gl_renderer.h"
+#include "gpu_render.h"
 #include "mod_plugins.h"
 #include "pgxp.h"
 
@@ -171,9 +171,7 @@ void bof3_seams_list(uint32_t list) {
         s_changes[buffer].clear();
         s_buffer = buffer;
     }
-    GlScaleInfo sharp{};
-    gl_renderer_scale_info(&sharp);
-    if (sharp.effective < 2) return;
+    if (gr_scale() < 2) return;
     s_faces.clear();
     s_at.clear();
     bool any = false;

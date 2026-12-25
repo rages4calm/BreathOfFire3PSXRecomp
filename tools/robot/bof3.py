@@ -122,7 +122,7 @@ class Game:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         exe = Path(exe).resolve()
-        env = dict(os.environ, PSX_X_DEBUG_PAUSE="1", SDL_AUDIODRIVER="dummy",
+        env = dict(os.environ, PSX_X_DEBUG_PAUSE="1", SDL_AUDIODRIVER="dummy", BOF3_NO_BOXES="1",
                    # a controller somebody plays another game with must not press buttons here
                    SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT="0x0001/0x0001", SDL_JOYSTICK_HIDAPI="0", SDL_XINPUT_ENABLED="0")
         self.log = open(self.work / "game.log", "w")
@@ -138,7 +138,6 @@ class Game:
             self.cmd("turbo", enabled=1)
             self.frame = self.cmd("pause")["frame"]
             if load:
-                self.cmd("mod_cmd", name="bof3.reserve", args="")      # a state wants our memory to be there
                 self.load(load)
         except BaseException:
             self.close()
@@ -544,6 +543,8 @@ class Game:
                 self.step(3, "RIGHT")
                 self.step(3, "RIGHT", "CROSS")
                 self.step(4)
+            elif turn % 90 == 0:
+                self.tap("TRIANGLE", 3, 40)     # out of a list with nothing to choose; wait, or the next press opens it again
             else:
                 self.tap("CROSS", 3, 7)
         raise Stuck(f"battle not over after {frames} frames: {self.enemies()}")

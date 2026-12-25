@@ -4,8 +4,10 @@
 #include "bof3_lifetime.h"
 #include "bof3_voice.h"
 #include "bof3_music.h"
+#include "bof3_memory.h"
 #include "bof3_options.h"
 #include "bof3_playtest.h"
+#include "bof3_quick.h"
 #include "bof3_rando.h"
 #include "bof3_ap.h"
 #include "func_override.h"
@@ -102,7 +104,7 @@ void sort_bag() {
 
 /* Shared experience: whoever would get nothing, because they sat out or have fallen, gets a part too. The game pays in
  * small sums while the number runs down, so halves are kept over. Those who sat out rise in level after the battle. */
-uint32_t s_shared, s_half;                             /* a bit for everyone who got some; what the halves left over */
+const Bof3Kept s_shared{Bof3Kept::EXP_SHARED}, s_half{Bof3Kept::EXP_HALF};   /* a bit for everyone who got some; what the halves left over */
 int give_exp(CPUState *cpu) {
     const int share = s_share.now();
     if (!share || psx_mod_read_byte(kGameMode) != 5) return 0;
@@ -116,13 +118,13 @@ int give_exp(CPUState *cpu) {
         fought |= who;
         if (psx_mod_call_guest(cpu, kGetsExp, back, i, 0, 0, 0) & 0xFF) gets |= who;
     }
-    const uint32_t part = share == 2 ? exp : (exp + s_half) / 2;
-    s_half = share == 2 ? 0 : (exp + s_half) & 1;
+    const uint32_t both = exp + (uint32_t)(int)s_half, part = share == 2 ? exp : both / 2;
+    s_half = share == 2 ? 0 : both & 1;
     for (uint32_t i = 0; i < 7; ++i) {
         const uint32_t one = kCharacters + i * kCharacterSize;
         if ((gets >> i & 1) || !(psx_mod_read_byte(one + 7) & 1)) continue;
         psx_mod_write_word(one + 8, std::min<uint32_t>(psx_mod_read_word(one + 8) + part, 9999999));
-        if (!(fought >> i & 1)) s_shared |= 1u << i;
+        if (!(fought >> i & 1)) s_shared = s_shared | 1 << i;
     }
     cpu->gpr[2] = result;
     return 1;
@@ -145,6 +147,12 @@ int walk_speed(CPUState *cpu) {
 /* Faster battles: the game takes more steps in the same time. Music and sound keep their speed. Choosing commands and
  * the screens after a battle, where one reads and presses, stay as they are. */
 int vsync(CPUState *cpu) {
+    const uint8_t mode = psx_mod_read_byte(kGameMode);
+    if (s_shared && mode == 2) {                       /* before the Definitive page looks whether level and experience agree */
+        for (uint32_t i = 0; i < 7; ++i)
+            if (s_shared >> i & 1) psx_mod_call_guest(cpu, kLevelUp, cpu->gpr[31], i, 0, 0, 0);
+        s_shared = 0;
+    }
     bof3_descriptions_step();
     bof3_screen_step();
     bof3_pictures_step();
@@ -160,17 +168,16 @@ int vsync(CPUState *cpu) {
     bof3_voice_step();
     bof3_achievements_step();
     static uint8_t was = 0;
-    const uint8_t mode = psx_mod_read_byte(kGameMode);
     if (mode != was && (mode == 3 || mode == 5 || mode == 7) && s_bag.now()) sort_bag();
     was = mode;
-    if (s_shared && mode == 2) {
-        for (uint32_t i = 0; i < 7; ++i)
-            if (s_shared >> i & 1) psx_mod_call_guest(cpu, kLevelUp, cpu->gpr[31], i, 0, 0, 0);
-        s_shared = 0;
+    if (cpu->gpr[4] != 2 || cpu->gpr[31] < kMain || cpu->gpr[31] >= kMainEnd) return 0;
+    if (bof3_quick_hurry()) {
+        cpu->gpr[4] = 0;                               /* only until the next blank */
+        return 0;
     }
     static uint32_t turn = 0;
     const int faster = s_battle_speed.now();
-    if (!faster || cpu->gpr[4] != 2 || cpu->gpr[31] < kMain || cpu->gpr[31] >= kMainEnd) return 0;
+    if (!faster) return 0;
     const uint8_t part = psx_mod_read_byte(kBattle);
     if (psx_mod_read_byte(kGameMode) != 5 || part == 1 || part > 4) return 0;
     ++turn;                                            /* twice: a step every blank; 3x: 3 in 2; 4x: 2 in 1 */
@@ -178,7 +185,7 @@ int vsync(CPUState *cpu) {
         cpu->gpr[2] = 0;
         return 1;
     }
-    cpu->gpr[4] = 0;                                   /* only until the next blank */
+    cpu->gpr[4] = 0;
     return 0;
 }
 
@@ -308,6 +315,7 @@ int menu_return(CPUState *) {
 }
 int set_mode(CPUState *cpu) {
     const uint32_t from = cpu->gpr[31];
+    bof3_quick_fade(from);
     if (!s_changed || (cpu->gpr[4] & 0xFF) != 3 || from < kMenuReturn || from >= kMenuReturnEnd) return 0;
     s_changed = false;
     const auto call = [cpu](uint32_t function, uint32_t a0) { psx_mod_call_guest(cpu, function, kSetMode, a0, 0, 0, 0); };

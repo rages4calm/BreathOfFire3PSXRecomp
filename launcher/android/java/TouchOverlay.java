@@ -39,7 +39,6 @@ final class TouchOverlay extends View {
     private final SharedPreferences prefs;
     private final TouchLayout layout = new TouchLayout();
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path path = new Path();
     private final RectF rect = new RectF();
     private final float dp;
 
@@ -48,20 +47,20 @@ final class TouchOverlay extends View {
     private final float[] press = new float[TouchLayout.COUNT];      // 0 idle .. 1 pressed, for drawing only
     private final float[] shown = new float[TouchLayout.COUNT];      // 0 gone .. 1 there
     private final boolean[] held = new boolean[TouchLayout.COUNT];
-    private static final int MIN_PRESS_MS = 50;                       // three game frames: a quicker tap would fall between two reads of the pad
-    private final long[] pressedAt = new long[TouchLayout.COUNT];
-    private final Runnable late = this::send;
     private int sent, padDir, state, run;      // state and run: what the game last said (nativeState)
     private boolean ready, running, controller, turbo, turboHeld;
     private float padCx, padCy, knobX, knobY, padFade, runGlow, presence = 1;
     private long lastTouch, lastDraw;
+    private final long born = SystemClock.uptimeMillis();
+    private final android.graphics.drawable.Drawable icon;
 
     // player's settings
     private boolean floating, fade, contrast, alwaysRun, tapMenus;
     private int haptics, labels;
     private float opacity;
 
-    private boolean panel, options, editing, confirmQuit, canRewind;
+    private boolean panel, options, editing, confirmQuit, canRewind, still;       // still: the game really stands still for the panel
+    private long panelAt;
     private TouchLayout.Item selected;
     private float grabX, grabY, pinchStart, pinchScale;
     private int insetL, insetT, insetR, insetB;
@@ -80,6 +79,8 @@ final class TouchOverlay extends View {
         java.util.Arrays.fill(shown, 1);
         lastTouch = SystemClock.uptimeMillis();
         readPrefs();
+        final int id = getResources().getIdentifier("icon_foreground", "mipmap", game.getPackageName());
+        icon = id == 0 ? null : game.getDrawable(id);
         setContentDescription("Touch controls");
         setOnApplyWindowInsetsListener((v, insets) -> { readInsets(insets); arrange(); return insets; });
         post(poll);
@@ -137,6 +138,7 @@ final class TouchOverlay extends View {
     @Override public boolean onTouchEvent(MotionEvent e) {
         final int action = e.getActionMasked(), index = e.getActionIndex();
         lastTouch = SystemClock.uptimeMillis();
+        if (starting(lastTouch)) return true;                               // nobody sees the buttons yet
         if (controller && action == MotionEvent.ACTION_DOWN) { controller = false; padGraceUntil = lastTouch + 1500; }
         if (editing) { edit(e); return true; }
         switch (action) {
@@ -152,9 +154,20 @@ final class TouchOverlay extends View {
             default: break;
         }
         send();
-        invalidate();
+        final boolean lifted = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_CANCEL;
+        if (changed() || lifted || panel || presence < 1) invalidate();
         return true;
     }
+
+    /** Whether anything looks different now. A finger that walks over the picture or rests on a button changes nothing here, and a
+     *  phone reports it more than a hundred times a second. */
+    private boolean changed() {
+        int buttons = turbo ? 1 << 30 : 0;
+        for (int i = 0; i < TouchLayout.COUNT; i++) if (held[i]) buttons |= 1 << i;
+        return put(0, buttons) | put(1, padDir) | put(2, Math.round(knobX)) | put(3, Math.round(knobY)) | put(4, Math.round(padCx)) | put(5, Math.round(padCy)) | put(6, running ? 1 : 0);
+    }
+    private final int[] look = new int[7];
+    private boolean put(int i, int now) { if (look[i] == now) return false; look[i] = now; return true; }
 
     private void down(MotionEvent e, int index) {
         final Finger f = new Finger();
@@ -231,7 +244,7 @@ final class TouchOverlay extends View {
         held[i.id] = down;
         if (down && logged < 40) { logged++; android.util.Log.i("psxrecomp", "touch: " + TouchLayout.NAMES[i.id] + ", ready " + ready + ", state " + state + ", controller " + controller); }
         if (down && i.id == TouchLayout.START) startBits = TouchLayout.bits(i.id, state);
-        if (down) { pressedAt[i.id] = SystemClock.uptimeMillis(); press[i.id] = 1; tick(HapticFeedbackConstants.VIRTUAL_KEY, LIGHT); }
+        if (down) { press[i.id] = 1; tick(HapticFeedbackConstants.VIRTUAL_KEY, LIGHT); }
         if (i.id == TouchLayout.FAST) {
             // tap = keep it on, hold = only while held
             if (down) { if (!turbo) { turbo = true; GameActivity.nativeFast(true); turboHeld = true; } else turboHeld = false; turboDown = SystemClock.uptimeMillis(); }
@@ -243,16 +256,10 @@ final class TouchOverlay extends View {
     private long turboDown, padGraceUntil;
     private void stopTurbo() { if (turbo) { turbo = false; GameActivity.nativeFast(false); } }
 
+    /** A tap that is over before the game looks again is kept for it over there (src/bof3_touch.cpp). */
     private void send() {
         int b = padDir;
-        final long now = SystemClock.uptimeMillis();
-        boolean lingering = false;
-        for (int i = 0; i < TouchLayout.COUNT; i++) {
-            final boolean brief = !held[i] && now - pressedAt[i] < MIN_PRESS_MS;
-            lingering |= brief;
-            if (held[i] || brief) b |= i == TouchLayout.START ? startBits : TouchLayout.bits(i, state);
-        }
-        if (lingering) { removeCallbacks(late); postDelayed(late, MIN_PRESS_MS); }
+        for (int i = 0; i < TouchLayout.COUNT; i++) if (held[i]) b |= i == TouchLayout.START ? startBits : TouchLayout.bits(i, state);
         if (running) b |= TouchLayout.B_B;
         if (panel || editing) b = 0;
         if (startUntil > SystemClock.uptimeMillis()) b |= TouchLayout.B_START;
@@ -282,7 +289,7 @@ final class TouchOverlay extends View {
 
     void releaseAll() {
         for (int i = 0; i < fingers.size(); i++) if (fingers.valueAt(i).picture) pointer(fingers.valueAt(i), MotionEvent.ACTION_UP, 0);
-        fingers.clear(); java.util.Arrays.fill(held, false); java.util.Arrays.fill(pressedAt, 0); padDir = 0; running = false; knobX = knobY = 0; startUntil = selectUntil = 0;
+        fingers.clear(); java.util.Arrays.fill(held, false); padDir = 0; running = false; knobX = knobY = 0; startUntil = selectUntil = 0;
         for (Row r : rows) r.pressed = false;
         if (ready) stopTurbo();
         send(); invalidate();
@@ -297,16 +304,21 @@ final class TouchOverlay extends View {
             int s = 0;
             try { s = GameActivity.nativeState(); } catch (UnsatisfiedLinkError ignored) { }
             final boolean now = (s & 0x200) != 0;
-            if (now && !ready) { ready = true; sent = -1; send(); game.fillScreen(); }
+            if (now && !ready) { ready = true; sent = -1; send(); invalidate(); }
             canRewind = (s & 0x1000) != 0;
+            final boolean waits = (s & 0x4000) != 0;
+            if (waits != still) { still = waits; invalidate(); }
             if ((s & 0x100) == 0) { if (controller) { controller = false; invalidate(); } }
             final int next = s & 0xFF, mode = s >> 10 & 3;
+            final boolean away = (s & 0x2000) != 0 && layout.form != TouchLayout.PORTRAIT;
+            if (away != layout.away) { layout.away = away; releaseAll(); }
             if (mode != run) { run = mode; if (run != TouchLayout.RUN_HOLD) running = false; invalidate(); }
             if (next != state) {
+                final boolean other = TouchLayout.ownPanel(next) != TouchLayout.ownPanel(state);     // the press that closed the menu is not one for the game
                 state = next;
                 for (int i = 0; i < fingers.size(); i++) {      // a button that just went away lets go
                     final Finger f = fingers.valueAt(i);
-                    if (f.item != null && !TouchLayout.shownIn(f.item.id, state)) { pressed2(f.item); f.item = null; }
+                    if (f.item != null && (other || !layout.shows(f.item.id, state))) { pressed2(f.item); f.item = null; }
                 }
                 if (!TouchLayout.walking(state)) running = false;
                 invalidate();
@@ -331,19 +343,21 @@ final class TouchOverlay extends View {
 
     private void openPanel() {
         releaseAll(); panel = true; options = confirmQuit = false; GameActivity.nativePause(true); buildPanel(); invalidate();
+        panelAt = SystemClock.uptimeMillis(); postInvalidateDelayed(501);
     }
 
     /** Leaves the panel first, so the key reaches a running game. */
-    private void command(int key) {
+    void command(int key) {
         closePanel();
         final String why = GameActivity.nativeNoMenu();
         if (why.isEmpty()) { game.tapKey(key); return; }
-        android.widget.Toast.makeText(getContext(), "The settings menu could not start: " + why
-                + "\nPlease send us this: Companion, Tools, Problem report.", android.widget.Toast.LENGTH_LONG).show();
+        say(why.equals("starting") ? "The game is still starting. Try again in a moment."
+                : "The settings menu could not start: " + why + "\nPlease send us this: Companion, Tools, Problem report.");
     }
+    private void say(String words) { android.widget.Toast.makeText(getContext(), words, android.widget.Toast.LENGTH_LONG).show(); }
     /** The engine only takes this one once the game goes on again; while it stands still the key would be lost. */
     private void rewind() {
-        if (!canRewind) { android.widget.Toast.makeText(getContext(), "Rewind is off. Switch it on in Settings, on the Game page, then start the game again.", android.widget.Toast.LENGTH_LONG).show(); return; }
+        if (!canRewind) { say("Rewind is off. Switch it on in Settings, on the Game page, then start the game again."); return; }
         closePanel(); postDelayed(() -> game.tapKey(KeyEvent.KEYCODE_F8), 200);
     }
 
@@ -452,8 +466,22 @@ final class TouchOverlay extends View {
     private static float toward(float v, float target, float step) { return v < target ? Math.min(target, v + step) : Math.max(target, v - step); }
     private static int alpha(int color, float a) { return (color & 0xFFFFFF) | (Math.round(((color >>> 24) * TouchLayout.clamp(a, 0, 1))) << 24); }
 
+    /** Until the game has a window, which takes a moment. After ten seconds something is wrong, and the buttons are there to leave with. */
+    private boolean starting(long now) { return !ready && now - born <= 10000; }
+    private boolean starting(Canvas c, long now) {
+        if (!starting(now)) return false;
+        final float x = getWidth() / 2f, y = getHeight() / 2f, half = 54 * dp;
+        c.drawColor(0xFF081A24);
+        if (icon != null) { icon.setBounds((int) (x - half), (int) (y - half), (int) (x + half), (int) (y + half)); icon.draw(c); }
+        text.setTextSize(16 * dp); text.setColor(WHITE);
+        c.drawText("Starting", x, y + half + 28 * dp, text);
+        postInvalidateDelayed(10001 - (now - born));
+        return true;
+    }
+
     @Override protected void onDraw(Canvas c) {
         final long now = SystemClock.uptimeMillis();
+        if (starting(c, now)) return;
         final float ms = Math.min(50, now - lastDraw); lastDraw = now;
         boolean busy = false;
         final boolean portrait = layout.form == TouchLayout.PORTRAIT;
@@ -464,11 +492,11 @@ final class TouchOverlay extends View {
         final float was = presence;
         presence = toward(presence, target, ms / (target > presence ? 80 : controller ? 200 : 400));
         busy |= was != presence;
-        if (!idle && fade && !portrait && fingers.size() == 0 && target == 1) postInvalidateDelayed(Math.max(16, 4001 - (now - lastTouch)));
+        if (!idle && fade && !portrait && fingers.size() == 0 && target == 1 && now - lastTouch <= 4000) postInvalidateDelayed(4001 - (now - lastTouch));
         final float base = presence * (portrait || contrast || editing ? 1 : opacity);
         if (presence > 0.01f) {
             for (TouchLayout.Item i : layout.items) {
-                final float want = editing ? 1 : i.hidden || !TouchLayout.shownIn(i.id, state) ? 0 : 1, before = shown[i.id];
+                final float want = editing ? 1 : i.hidden || !layout.shows(i.id, state) ? 0 : 1, before = shown[i.id];
                 shown[i.id] = toward(shown[i.id], want, ms / 140); busy |= before != shown[i.id];
                 final boolean lit = held[i.id] || i.id == TouchLayout.FAST && turbo;
                 final float pb = press[i.id];
@@ -544,76 +572,83 @@ final class TouchOverlay extends View {
         }
     }
 
+    /** The lines of the icons and signs around (0, 0), one unit to each side. They are made once: Android keeps the drawing of a path it has
+     *  seen before, and a path made anew for every picture has to be worked out anew by the processor. */
+    private static final int SPEECH = 0, CHECK = 1, BOOTS = 2, BACK = 3, SPARK = 4, ORDER = 5, CHEVRON_L = 6, CHEVRON_R = 7, EYE = 8, MAP = 9, SPEED = 10,
+            CROSS = 11, CIRCLE = 12, TRIANGLE = 13, ARROW = 14, WEDGE = 15;
+    private final Path[] shapes = new Path[16];
+    private Path shape(int which) {
+        if (shapes[which] != null) return shapes[which];
+        final Path p = shapes[which] = new Path();
+        switch (which) {
+            case SPEECH: p.moveTo(-0.45f, 0.45f); p.lineTo(-0.5f, 1); p.lineTo(0.1f, 0.45f); break;
+            case CHECK: p.moveTo(-0.9f, 0); p.lineTo(-0.25f, 0.65f); p.lineTo(0.95f, -0.65f); break;
+            case BOOTS: for (int k = 0; k < 2; k++) { final float o = (k - 0.5f) * 0.9f; p.moveTo(o - 0.35f, -0.7f); p.lineTo(o + 0.35f, 0); p.lineTo(o - 0.35f, 0.7f); } break;
+            case BACK:
+                p.moveTo(-0.4f, -0.95f); p.lineTo(-0.95f, -0.4f); p.lineTo(-0.4f, 0.15f);
+                p.moveTo(-0.9f, -0.4f); p.lineTo(0.35f, -0.4f); p.cubicTo(1.15f, -0.4f, 1.15f, 0.75f, 0.35f, 0.75f); p.lineTo(-0.3f, 0.75f); break;
+            case SPARK:
+                p.moveTo(0, -1); p.quadTo(0.14f, -0.14f, 1, 0); p.quadTo(0.14f, 0.14f, 0, 1); p.quadTo(-0.14f, 0.14f, -1, 0); p.quadTo(-0.14f, -0.14f, 0, -1); p.close(); break;
+            case ORDER: p.moveTo(0.45f, -0.6f); p.lineTo(1.1f, 0); p.lineTo(0.45f, 0.6f); break;
+            case CHEVRON_L: p.moveTo(0.3f, -0.7f); p.lineTo(-0.4f, 0); p.lineTo(0.3f, 0.7f); break;
+            case CHEVRON_R: p.moveTo(-0.3f, -0.7f); p.lineTo(0.4f, 0); p.lineTo(-0.3f, 0.7f); break;
+            case EYE: p.moveTo(-1.15f, 0); p.quadTo(0, -1.25f, 1.15f, 0); p.quadTo(0, 1.25f, -1.15f, 0); p.close(); break;
+            case MAP:
+                p.moveTo(-1, -0.55f); p.lineTo(-0.33f, -0.85f); p.lineTo(0.33f, -0.55f); p.lineTo(1, -0.85f); p.lineTo(1, 0.55f); p.lineTo(0.33f, 0.85f); p.lineTo(-0.33f, 0.55f); p.lineTo(-1, 0.85f); p.close();
+                p.moveTo(-0.33f, -0.85f); p.lineTo(-0.33f, 0.55f); p.moveTo(0.33f, -0.55f); p.lineTo(0.33f, 0.85f); break;
+            case SPEED: for (int k = 0; k < 2; k++) { final float o = k * 0.95f; p.moveTo(-0.95f + o, -0.75f); p.lineTo(o, 0); p.lineTo(-0.95f + o, 0.75f); p.close(); } break;
+            case CROSS: p.moveTo(-0.8f, -0.8f); p.lineTo(0.8f, 0.8f); p.moveTo(0.8f, -0.8f); p.lineTo(-0.8f, 0.8f); break;
+            case CIRCLE: p.addCircle(0, 0, 0.9f, Path.Direction.CW); break;
+            case TRIANGLE: p.moveTo(0, -0.9f); p.lineTo(0.95f, 0.72f); p.lineTo(-0.95f, 0.72f); p.close(); break;
+            case ARROW: p.moveTo(0, -0.8f); p.lineTo(0.17f, -0.6045f); p.lineTo(-0.17f, -0.6045f); p.close(); break;
+            default: p.moveTo(0, 0); p.arcTo(new RectF(-1, -1, 1, 1), -132, 84); p.close(); break;
+        }
+        return p;
+    }
+    private void draw(Canvas c, int which, float x, float y, float s, Paint how) {
+        final float line = how.getStrokeWidth();
+        c.save(); c.translate(x, y); c.scale(s, s); how.setStrokeWidth(line / s);
+        c.drawPath(shape(which), how);
+        how.setStrokeWidth(line); c.restore();
+    }
+
     /** Original line icons, drawn around (x, y) with half-size s. */
     private void drawIcon(Canvas c, int id, float x, float y, float s, int color) {
-        stroke.setColor(color); stroke.setStrokeWidth(Math.max(1.8f * dp, s * 0.2f)); fill.setColor(color); path.reset();
+        stroke.setColor(color); stroke.setStrokeWidth(Math.max(1.8f * dp, s * 0.2f)); fill.setColor(color);
+        final boolean walking = TouchLayout.walking(state);
         switch (id) {
             case TouchLayout.A:
-                if (TouchLayout.walking(state)) {                       // speech
-                    rect.set(x - s, y - s * 0.85f, x + s, y + s * 0.45f); c.drawRoundRect(rect, s * 0.35f, s * 0.35f, stroke);
-                    path.moveTo(x - s * 0.45f, y + s * 0.45f); path.lineTo(x - s * 0.5f, y + s); path.lineTo(x + s * 0.1f, y + s * 0.45f); c.drawPath(path, stroke);
-                } else { path.moveTo(x - s * 0.9f, y); path.lineTo(x - s * 0.25f, y + s * 0.65f); path.lineTo(x + s * 0.95f, y - s * 0.65f); c.drawPath(path, stroke); }
-                break;
-            case TouchLayout.B:
-                if (TouchLayout.walking(state)) {                       // boot trail
-                    for (int k = 0; k < 2; k++) { final float o = (k - 0.5f) * s * 0.9f; path.moveTo(x + o - s * 0.35f, y - s * 0.7f); path.lineTo(x + o + s * 0.35f, y); path.lineTo(x + o - s * 0.35f, y + s * 0.7f); }
-                    c.drawPath(path, stroke);
-                } else {                                                // turn back
-                    path.moveTo(x - s * 0.4f, y - s * 0.95f); path.lineTo(x - s * 0.95f, y - s * 0.4f); path.lineTo(x - s * 0.4f, y + s * 0.15f);
-                    path.moveTo(x - s * 0.9f, y - s * 0.4f); path.lineTo(x + s * 0.35f, y - s * 0.4f); path.cubicTo(x + s * 1.15f, y - s * 0.4f, x + s * 1.15f, y + s * 0.75f, x + s * 0.35f, y + s * 0.75f); path.lineTo(x - s * 0.3f, y + s * 0.75f);
-                    c.drawPath(path, stroke);
-                }
-                break;
+                if (!walking) { draw(c, CHECK, x, y, s, stroke); break; }
+                rect.set(x - s, y - s * 0.85f, x + s, y + s * 0.45f); c.drawRoundRect(rect, s * 0.35f, s * 0.35f, stroke); draw(c, SPEECH, x, y, s, stroke); break;
+            case TouchLayout.B: draw(c, walking ? BOOTS : BACK, x, y, s, stroke); break;
             case TouchLayout.X:
                 for (int k = -1; k <= 1; k++) { c.drawLine(x - s * 0.3f, y + k * s * 0.65f, x + s * 0.95f, y + k * s * 0.65f, stroke); c.drawCircle(x - s * 0.85f, y + k * s * 0.65f, s * 0.15f, fill); }
                 break;
-            case TouchLayout.Y:
-                // spark
-                path.moveTo(x, y - s); path.quadTo(x + s * 0.14f, y - s * 0.14f, x + s, y); path.quadTo(x + s * 0.14f, y + s * 0.14f, x, y + s);
-                path.quadTo(x - s * 0.14f, y + s * 0.14f, x - s, y); path.quadTo(x - s * 0.14f, y - s * 0.14f, x, y - s); path.close(); c.drawPath(path, fill);
-                break;
+            case TouchLayout.Y: draw(c, SPARK, x, y, s, fill); break;
             case TouchLayout.L:                                         // party order
-                if (!TouchLayout.walking(state)) { chevron(c, x, y, s, -1); break; }
-                c.drawCircle(x - s * 0.95f, y, s * 0.27f, fill); c.drawCircle(x - s * 0.2f, y, s * 0.27f, fill);
-                path.moveTo(x + s * 0.45f, y - s * 0.6f); path.lineTo(x + s * 1.1f, y); path.lineTo(x + s * 0.45f, y + s * 0.6f); c.drawPath(path, stroke);
-                break;
+                if (!walking) { draw(c, CHEVRON_L, x, y, s, stroke); break; }
+                c.drawCircle(x - s * 0.95f, y, s * 0.27f, fill); c.drawCircle(x - s * 0.2f, y, s * 0.27f, fill); draw(c, ORDER, x, y, s, stroke); break;
             case TouchLayout.R:                                         // an eye: look around
-                if (!TouchLayout.walking(state)) { chevron(c, x, y, s, 1); break; }
-                path.moveTo(x - s * 1.15f, y); path.quadTo(x, y - s * 1.25f, x + s * 1.15f, y); path.quadTo(x, y + s * 1.25f, x - s * 1.15f, y); path.close();
-                c.drawPath(path, stroke); c.drawCircle(x, y, s * 0.3f, fill);
-                break;
-            case TouchLayout.START:
-                path.moveTo(x - s, y - s * 0.55f); path.lineTo(x - s * 0.33f, y - s * 0.85f); path.lineTo(x + s * 0.33f, y - s * 0.55f); path.lineTo(x + s, y - s * 0.85f);
-                path.lineTo(x + s, y + s * 0.55f); path.lineTo(x + s * 0.33f, y + s * 0.85f); path.lineTo(x - s * 0.33f, y + s * 0.55f); path.lineTo(x - s, y + s * 0.85f); path.close();
-                path.moveTo(x - s * 0.33f, y - s * 0.85f); path.lineTo(x - s * 0.33f, y + s * 0.55f); path.moveTo(x + s * 0.33f, y - s * 0.55f); path.lineTo(x + s * 0.33f, y + s * 0.85f);
-                c.drawPath(path, stroke); break;
-            case TouchLayout.FAST:
-                for (int k = 0; k < 2; k++) { final float o = k * s * 0.95f; path.moveTo(x - s * 0.95f + o, y - s * 0.75f); path.lineTo(x + o, y); path.lineTo(x - s * 0.95f + o, y + s * 0.75f); path.close(); }
-                c.drawPath(path, fill); break;
+                if (!walking) { draw(c, CHEVRON_R, x, y, s, stroke); break; }
+                draw(c, EYE, x, y, s, stroke); c.drawCircle(x, y, s * 0.3f, fill); break;
+            case TouchLayout.START: draw(c, MAP, x, y, s, stroke); break;
+            case TouchLayout.FAST: draw(c, SPEED, x, y, s, fill); break;
             default: for (int k = -1; k <= 1; k++) c.drawCircle(x + k * s * 1.05f, y, s * 0.26f, fill); break;
         }
     }
 
-    private void chevron(Canvas c, float x, float y, float s, int way) {
-        path.moveTo(x - way * s * 0.3f, y - s * 0.7f); path.lineTo(x + way * s * 0.4f, y); path.lineTo(x - way * s * 0.3f, y + s * 0.7f); c.drawPath(path, stroke);
-    }
-
     /** The signs of the PlayStation's buttons, as plain shapes. */
     private void drawSign(Canvas c, String sign, float x, float y, float s, float a) {
-        for (int pass = 0; pass < 2; pass++) {
-            final float o = pass == 0 ? dp : 0;
-            stroke.setPathEffect(null); stroke.setStrokeWidth(Math.max(2.2f * dp, s * 0.2f)); stroke.setColor(alpha(pass == 0 ? EDGE : WHITE, pass == 0 ? a * 0.7f : a));
-            path.reset();
-            switch (sign) {
-                case "cross": path.moveTo(x - s * 0.8f + o, y - s * 0.8f + o); path.lineTo(x + s * 0.8f + o, y + s * 0.8f + o); path.moveTo(x + s * 0.8f + o, y - s * 0.8f + o); path.lineTo(x - s * 0.8f + o, y + s * 0.8f + o); break;
-                case "circle": path.addCircle(x + o, y + o, s * 0.9f, Path.Direction.CW); break;
-                case "square": path.addRect(x - s * 0.8f + o, y - s * 0.8f + o, x + s * 0.8f + o, y + s * 0.8f + o, Path.Direction.CW); break;
-                default: path.moveTo(x + o, y - s * 0.9f + o); path.lineTo(x + s * 0.95f + o, y + s * 0.72f + o); path.lineTo(x - s * 0.95f + o, y + s * 0.72f + o); path.close(); break;
-            }
-            c.drawPath(path, stroke);
+        stroke.setPathEffect(null); stroke.setStrokeWidth(Math.max(2.2f * dp, s * 0.2f));
+        for (int k = 1; k >= 0; k--) {                                      // its shadow first
+            final float px = x + k * dp, py = y + k * dp, half = s * 0.8f;
+            stroke.setColor(k == 1 ? alpha(EDGE, a * 0.7f) : alpha(WHITE, a));
+            if (sign.equals("square")) c.drawRect(px - half, py - half, px + half, py + half, stroke);        // as a path, Android left it out
+            else draw(c, sign.equals("cross") ? CROSS : sign.equals("circle") ? CIRCLE : TRIANGLE, px, py, s, stroke);
         }
     }
 
+    private static final int[] ARROWS = {TouchLayout.UP, TouchLayout.RIGHT, TouchLayout.DOWN, TouchLayout.LEFT};
     private boolean drawPad(Canvas c, TouchLayout.Item i, float a, float ms) {
         final boolean on = padHeld();
         final float pf = padFade, rg = runGlow;
@@ -625,17 +660,12 @@ final class TouchOverlay extends View {
         stroke.setPathEffect(null); stroke.setStrokeWidth(5 * dp); stroke.setColor(alpha(EDGE, a)); c.drawCircle(x, y, r - 1.5f * dp, stroke);
         stroke.setStrokeWidth(3 * dp); stroke.setColor(alpha(contrast ? WHITE : mix(SILVER, LIT, runGlow), a)); c.drawCircle(x, y, r - 1.5f * dp, stroke);
         if (runGlow > 0) { stroke.setStrokeWidth(4 * dp); stroke.setColor(alpha(LIT, a * runGlow * 0.5f)); c.drawCircle(x, y, r + 5 * dp, stroke); }
-        final int[] dirs = {TouchLayout.UP, TouchLayout.RIGHT, TouchLayout.DOWN, TouchLayout.LEFT};
         for (int k = 0; k < 4; k++) {
-            final boolean lit = padDir == dirs[k];
+            final boolean lit = padDir == ARROWS[k];
             c.save(); c.rotate(90 * k, x, y);
-            if (lit) {
-                path.reset(); rect.set(x - r + 5 * dp, y - r + 5 * dp, x + r - 5 * dp, y + r - 5 * dp);
-                path.moveTo(x, y); path.arcTo(rect, -132, 84); path.close(); fill.setColor(alpha(GLOW, a * 0.55f)); c.drawPath(path, fill);
-            }
-            path.reset(); final float t = y - r * 0.8f, w = r * 0.17f;
-            path.moveTo(x, t); path.lineTo(x + w, t + w * 1.15f); path.lineTo(x - w, t + w * 1.15f); path.close();
-            fill.setColor(alpha(lit ? WHITE : SILVER, a)); c.drawPath(path, fill); c.restore();
+            if (lit) { fill.setColor(alpha(GLOW, a * 0.55f)); draw(c, WEDGE, x, y, r - 5 * dp, fill); }
+            fill.setColor(alpha(lit ? WHITE : SILVER, a)); draw(c, ARROW, x, y, r, fill);
+            c.restore();
         }
         final float kx = x + knobX, ky = y + knobY, kr = r * 0.36f;
         fill.setColor(alpha(EDGE, a)); c.drawCircle(kx, ky, kr + 1.5f * dp, fill);
@@ -656,7 +686,7 @@ final class TouchOverlay extends View {
         fill.setColor(0xA8050B12); c.drawRect(0, 0, getWidth(), getHeight(), fill);
         window(c, panelRect, 14 * dp);
         text.setTextAlign(Paint.Align.LEFT); text.setTextSize(17 * dp); text.setColor(LIT);
-        c.drawText(options ? "Touch controls" : "Paused", panelRect.left + 18 * dp, panelRect.top + 31 * dp, text);
+        c.drawText(options ? "Touch controls" : still || SystemClock.uptimeMillis() - panelAt < 500 ? "Paused" : "Menu", panelRect.left + 18 * dp, panelRect.top + 31 * dp, text);
         for (Row r : rows) {
             fill.setColor(r.pressed ? EMBER_LIT : r.strong ? EMBER : BLUE); c.drawRoundRect(r.r, 9 * dp, 9 * dp, fill);
             stroke.setStrokeWidth(1.8f * dp); stroke.setColor(r.pressed ? LIT : STEEL); c.drawRoundRect(r.r, 9 * dp, 9 * dp, stroke);

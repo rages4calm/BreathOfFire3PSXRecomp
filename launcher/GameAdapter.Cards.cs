@@ -5,6 +5,31 @@ public sealed partial class GameAdapter
 {
     private const string CardFiles = "Memory cards";
 
+    /// <summary>Up to 0.1.4 the game in the Linux AppImage was not told its folder: it kept memory cards and save states beside
+    /// the .AppImage file (and read none of the settings). They are copied to where they belong, never over anything saved there.</summary>
+    internal static void BringAppImageSaves(string? appImage, string folder)
+    {
+        if (string.IsNullOrEmpty(appImage) || Path.GetDirectoryName(appImage) is not { Length: > 0 } old || !HoldsGame(folder)) return;
+        var saves = Path.Combine(folder, "saves");
+        try
+        {
+            foreach (var card in new[] { "card1.mcd", "card2.mcd" })
+                if (Saved(Path.Combine(old, card)) > 0 && Saved(Path.Combine(saves, card)) == 0)
+                {
+                    Directory.CreateDirectory(saves);
+                    File.Copy(Path.Combine(old, card), Path.Combine(saves, card), overwrite: true);
+                }
+            if (!Directory.Exists(Path.Combine(old, States)) || Directory.Exists(Path.Combine(saves, States))) return;
+            Directory.CreateDirectory(Path.Combine(saves, States));
+            foreach (var state in Directory.EnumerateFiles(Path.Combine(old, States), "state_*")) File.Copy(state, Path.Combine(saves, States, Path.GetFileName(state)));
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException) { Console.Error.WriteLine("The saves beside the AppImage could not be copied: " + error.Message); }
+
+        static int Saved(string card) => File.Exists(card) ? PlayStationMemoryCard.ReadFile(card).Saves.Count : 0;
+    }
+    /// <summary>Save states lie in a folder called after the BIOS.</summary>
+    private const string States = "openbios";
+
     public IReadOnlyList<LauncherTool> Tools => ReportTools.Concat(new[] { 1, 2 }.SelectMany(card => new[]
     {
         new LauncherTool($"card.{card}.import", $"Memory card {card}: use a card file", $"{Contents(card)} Puts a card from another emulator or a card reader in its place (.mcr, .mcd, .mc, .srm, .gme or .vmp). Your saves are backed up first.",

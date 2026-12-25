@@ -4,11 +4,13 @@
  * Nearly all of it is numbers in tables the game loads from the disc. A table is only touched while it is really there:
  * everything in it has to be the disc's own value or ours. Switching off puts back what the player's disc says, so a
  * saved state made with a switch on is no trouble either. Names are from bof3-decomp. */
+#include "bof3_ap.h"
 #include "bof3_memory.h"
 #include "bof3_options.h"
 #include "bof3_rando.h"
 #include "cpu_state.h"
 #include "func_override.h"
+#include "mod_disc_read_session.h"
 #include "mod_plugins.h"
 #include <algorithm>
 #include <cstdio>
@@ -38,7 +40,7 @@ bool s_on[OPTIONS];
 
 #include "bof3_definitive.inc"
 
-constexpr uint32_t kGameMode = 0x80143B90, kArea = 0x80143F00;
+constexpr uint32_t kGameMode = 0x80143B90, kArea = 0x80143F00, kFrameCount = 0x80143E6C;
 
 /* --- tables ------------------------------------------------------------------------------------------------------ */
 
@@ -52,17 +54,26 @@ struct Table {
 /* Part `slot` of one of the game's archives: sixteen bytes of heading, then size and address of every part; the parts
  * follow from 0x800 on, each at the start of a sector. */
 bool archive_part(const std::string &path, uint32_t slot, std::vector<uint8_t> &out, uint32_t &load) {
-    uint32_t size = 0;
-    if (!psx_mod_read_disc_file(path.c_str(), nullptr, 0, &size) || size < 0x800) return false;
-    std::vector<uint8_t> file(size);
-    if (!psx_mod_read_disc_file(path.c_str(), file.data(), size, &size)) return false;
-    const auto word = [&](uint32_t at) { uint32_t v; std::memcpy(&v, &file[at], 4); return v; };
-    if (std::memcmp(&file[8], "MATH_TBL", 8) || slot >= word(0) || slot > 126) return false;
+    const PSXRecompV4::ModDiscReadSession one_file;                 /* both reads from the same open disc */
+    std::vector<uint8_t> head(0x800);
+    uint32_t lba = 0, size = 0;
+    if (!psx_mod_disc_file_extent(path.c_str(), &lba, &size) || size < 0x800 ||
+        !psx_mod_read_disc_file_span(path.c_str(), lba, head.data(), 0x800)) return false;
+    const auto word = [&](uint32_t at) { uint32_t v; std::memcpy(&v, &head[at], 4); return v; };
+    if (std::memcmp(&head[8], "MATH_TBL", 8) || slot >= word(0) || slot > 126) return false;
     uint32_t at = 0x800;
     for (uint32_t i = 0; i < slot; ++i) at += (word(16 + 16 * i) + 0x7FF) & ~0x7FFu;
-    const uint32_t length = word(16 + 16 * slot);
+    const uint32_t length = word(16 + 16 * slot), whole = (length + 0x7FF) & ~0x7FFu;
     load = word(20 + 16 * slot);
     if (at > size || length > size - at) return false;
+    if (whole <= size - at) {                                       /* only the part itself, sector by sector */
+        out.resize(whole);
+        if (!length || !psx_mod_read_disc_file_span(path.c_str(), lba + at / 0x800, out.data(), whole)) return false;
+        out.resize(length);
+        return true;
+    }
+    std::vector<uint8_t> file(size);                                /* the last part of a file that ends inside a sector */
+    if (!psx_mod_read_disc_file(path.c_str(), file.data(), size, &size)) return false;
     out.assign(file.begin() + at, file.begin() + at + length);
     return true;
 }
@@ -307,7 +318,7 @@ int ability_cost(CPUState *cpu) {                      /* (member or character, 
 constexpr uint32_t kNoEffect = 0x801E7C70, kCanStart = 0x801B3EB0, kEncounterSteps = 0x80143F22, kPlaySound = 0x8015DF18;
 constexpr int kSmokeSteps = 128;
 enum { BUNYANS_WOODS = 3, BUNYANS_HOUSE = 12, MOMOS_TOWER_BASE = 40, MOMOS_TOWER_YARD = 42 };
-int s_smoke;
+const Bof3Kept s_smoke{Bof3Kept::SMOKE};              /* steps left without a battle */
 
 int no_effect(CPUState *cpu) {
     if (!s_on[SKILLS] || psx_mod_read_word(kNoEffect) != 0x03E00008 || psx_mod_read_word(kNoEffect + 4) != 0x24020004) return 0;
@@ -322,7 +333,10 @@ bool bof3_definitive_quiet(CPUState *cpu) {            /* no battle at this step
     const int area = psx_mod_read_half(kArea);
     const bool quiet = s_on[QUIET] && (area == BUNYANS_WOODS || area == BUNYANS_HOUSE || area == MOMOS_TOWER_BASE || area == MOMOS_TOWER_YARD);
     if (!quiet && !s_smoke) return false;
-    if (s_smoke && !--s_smoke) psx_mod_call_guest(cpu, kPlaySound, kCanStart, 0x10C, 0, 0, 0);
+    if (s_smoke) {
+        s_smoke = s_smoke - 1;
+        if (!s_smoke) psx_mod_call_guest(cpu, kPlaySound, kCanStart, 0x10C, 0, 0, 0);
+    }
     psx_mod_write_half(kEncounterSteps, 0);
     return true;
 }
@@ -389,10 +403,10 @@ uint32_t find_skill(int who, uint8_t ability) {
 }
 bool on_world_map() { return (psx_mod_read_byte(kAreaFlags) & 0x21) == 1; }
 
-enum { NOTHING, CAST, ASKING } s_warp;
-int s_page, s_pick;                                    /* s_pick: a town, -1 none, -2 the next page */
-std::vector<int> s_shown;
-uint32_t s_paid_at, s_paid;
+enum { NOTHING, CAST, ASKING };
+enum { NOWHERE = -1, NEXT_PAGE = -2 };                 /* choices that are no town */
+const Bof3Kept s_warp{Bof3Kept::WARP}, s_page{Bof3Kept::WARP_PAGE}, s_pick{Bof3Kept::WARP_PICK, NOWHERE};
+const Bof3Kept s_who{Bof3Kept::WARP_WHO}, s_price{Bof3Kept::WARP_PRICE};     /* who paid for it, and how much */
 
 std::vector<int> towns() {
     std::vector<int> all;
@@ -402,6 +416,15 @@ std::vector<int> towns() {
     return all;
 }
 
+std::vector<int> choices() {                           /* what the box offers now */
+    const std::vector<int> all = towns();
+    const size_t from = std::min<size_t>(all.size(), s_page * kPage), to = std::min<size_t>(all.size(), from + kPage);
+    std::vector<int> shown(all.begin() + from, all.begin() + to);
+    if ((int)all.size() > kPage) shown.push_back(NEXT_PAGE);
+    shown.push_back(NOWHERE);
+    return shown;
+}
+
 int use_ability(CPUState *cpu) {                       /* (who, on whom, ability, in battle?) from the camp menu */
     if (!s_on[SKILLS] || (cpu->gpr[6] & 0xFF) != WARP) return 0;
     const uint32_t ap = character(cpu->gpr[4] & 0xFF) + kApOf;
@@ -409,8 +432,8 @@ int use_ability(CPUState *cpu) {                       /* (who, on whom, ability
     cpu->gpr[2] = NOT_USED;
     if (s_warp != NOTHING || have < cost || !on_world_map() || towns().empty()) return 1;
     psx_mod_write_half(ap, (uint16_t)(have - cost));
-    s_paid_at = ap;
-    s_paid = cost;
+    s_who = cpu->gpr[4] & 0xFF;
+    s_price = cost;
     s_warp = CAST;
     s_page = 0;
     cpu->gpr[2] = USED;
@@ -421,17 +444,11 @@ int use_ability(CPUState *cpu) {                       /* (who, on whom, ability
 void ask(CPUState *cpu) {
     const uint32_t text = bof3_memory(MEMORY_WARP);
     if (!text) { s_warp = NOTHING; return; }
-    std::vector<int> all = towns();
-    if (s_page * kPage >= (int)all.size()) s_page = 0;
-    const bool more = (int)all.size() > kPage;
-    s_shown.assign(all.begin() + s_page * kPage, all.begin() + std::min<size_t>(all.size(), (s_page + 1) * kPage));
+    if (s_page * kPage >= (int)towns().size()) s_page = 0;
+    const std::vector<int> shown = choices();
     std::string s = "Where do you want\1to warp\\\x14\1\x0c";
-    s += (char)(0x10 | (s_shown.size() + (more ? 2 : 1)));
-    for (const int t : s_shown) (s += kTowns[t].name) += '\0';
-    if (more) (s += "More") += '\0';
-    (s += "Cancel") += '\0';
-    if (more) s_shown.push_back(-2);
-    s_shown.push_back(-1);
+    s += (char)(0x10 | shown.size());
+    for (const int t : shown) (s += t == NEXT_PAGE ? "More" : t == NOWHERE ? "Cancel" : kTowns[t].name) += '\0';
     for (size_t i = 0; i < s.size(); ++i) psx_mod_write_byte(text + (uint32_t)i, s[i] == ' ' ? 0xFF : (uint8_t)s[i]);
     psx_mod_call_guest(cpu, kHoldParty, kUpdateField, 0, 0, 0, 0);
     psx_mod_write_word(kMessageScript, text);
@@ -439,14 +456,15 @@ void ask(CPUState *cpu) {
     psx_mod_write_half(kMessageRequest, 0);
     psx_mod_call_guest(cpu, kMessageOpen, kUpdateField, 0, 0, 0, 0);
     psx_mod_write_byte(kRequest, 2);
-    s_pick = -1;
+    s_pick = NOWHERE;
     s_warp = ASKING;
 }
 
 int answer(CPUState *cpu) {                            /* what follows a choice in the box: ours belongs to no map */
     if (s_warp != ASKING) return 0;
     const int at = (int8_t)psx_mod_read_byte(kMessageChoice);
-    s_pick = at >= 0 && at < (int)s_shown.size() ? s_shown[at] : -1;
+    const std::vector<int> shown = choices();
+    s_pick = at >= 0 && at < (int)shown.size() ? shown[at] : NOWHERE;
     psx_mod_write_half(kMessageRequest, 0xFFFF);
     psx_mod_write_byte(kChoicePanel, 3);
     psx_mod_write_byte(kMessageStep, 7);
@@ -461,15 +479,16 @@ void warp(CPUState *cpu) {
         if (!on_world_map()) s_warp = NOTHING;
         else if (!request) ask(cpu);
     } else if (s_warp == ASKING && request != 2) {
-        if (s_pick == -2) {
-            ++s_page;
+        if (s_pick == NEXT_PAGE) {
+            s_page = s_page + 1;
             ask(cpu);
             return;
         }
         s_warp = NOTHING;
         psx_mod_call_guest(cpu, kFreeParty, kUpdateField, 0, 0, 0, 0);
         if (s_pick < 0) {                              /* not going after all: the price back */
-            psx_mod_write_half(s_paid_at, (uint16_t)(psx_mod_read_half(s_paid_at) + s_paid));
+            const uint32_t ap = character(s_who) + kApOf;
+            psx_mod_write_half(ap, (uint16_t)(psx_mod_read_half(ap) + s_price));
             return;
         }
         const Town &t = kTowns[s_pick];
@@ -552,14 +571,18 @@ bool bof3_definitive_skills() { return s_on[SKILLS]; }
 
 void bof3_definitive_step() {
     static unsigned seen = ~0u, steps = 0;
-    static uint32_t was = ~0u;
+    static uint32_t was = ~0u, count = 0;
+    static bool any = false;
     const uint32_t place = (uint32_t)psx_mod_read_half(kGameMode) << 16 | psx_mod_read_half(kArea);
+    const uint32_t now = psx_mod_read_word(kFrameCount);
     ++steps;
-    const bool news = seen != bof3_options_generation || place != was;
+    const bool news = seen != bof3_options_generation || place != was || (now != count && now != count + 1);      /* the last: a saved state, or rewind */
+    count = now;
     if (seen != bof3_options_generation) {
         seen = bof3_options_generation;
         const bool all = bof3_option_index("definitive.all") == 1;
-        for (int i = 0; i < OPTIONS; ++i) s_on[i] = all || bof3_option_index(kOptions[i]) == 1;
+        any = bof3_rando_on() || bof3_ap_on();
+        for (int i = 0; i < OPTIONS; ++i) any |= s_on[i] = all || bof3_option_index(kOptions[i]) == 1;
         if (!s_on[SKILLS]) s_smoke = 0;
     }
     was = place;
@@ -569,7 +592,7 @@ void bof3_definitive_step() {
             const int left = (int8_t)psx_mod_read_byte(clock);
             if (left > 3) psx_mod_write_byte(clock, 3);
         }
-    if (!news && steps % 16) return;
+    if (!news && (!any || steps % 16)) return;                      /* with nothing on, only to undo what an older save brought along */
     static bool made = false;
     if (!made) {
         if (mode < 2 || mode > 6) return;                           /* the disc is mounted and the game runs */

@@ -85,7 +85,7 @@ public static class Packs
                 using var stream = File.Create(to);
                 Copy(from, stream, item.Size);
             }
-            Directory.Move(fresh, target);
+            Hacks.MoveFolder(fresh, target);
         }
         catch { if (Directory.Exists(fresh)) Directory.Delete(fresh, recursive: true); throw; }
         return (kind, Path.GetFileName(target));

@@ -37,6 +37,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         : base(BuildDefinition(startup.Root, startup.Folder, options, hacks), new[] { Original }, startup.Root)
     {
         StartupFolder = startup.Folder;
+        if (OperatingSystem.IsLinux()) BringAppImageSaves(Environment.GetEnvironmentVariable("APPIMAGE"), startup.Folder);
         this.options = options;
         this.hacks = hacks;
         disc = new(gameToml, new FileHashCache(Path.Combine(DataRoot, GameId, "disc-hashes.json")));
@@ -98,14 +99,19 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     /// <summary>Every id and value here must be in options.json; the tests check it.</summary>
     internal static readonly IReadOnlyDictionary<string, JsonElement> EnhancedValues = new Dictionary<string, JsonElement>
     {
-        ["video.internal_resolution"] = OptionValue.From("4x"), ["video.antialiasing_mode"] = OptionValue.From("fxaa"),
+        ["video.internal_resolution"] = OptionValue.From(HostPlatform.Mobile ? "2x" : "4x"), ["video.antialiasing_mode"] = OptionValue.From("fxaa"),
         ["video.geometry_correction"] = OptionValue.From(true), ["video.perspective_texturing"] = OptionValue.From(true),
         ["screen.gaps"] = OptionValue.From(true),
     };
+    /// <summary>These ship shorter than on the PlayStation. The default of every other option is the original.</summary>
+    internal static readonly IReadOnlyDictionary<string, JsonElement> Waits = new Dictionary<string, JsonElement>
+    {
+        ["comfort.loading"] = OptionValue.From("original"), ["comfort.transitions"] = OptionValue.From("original"), ["video.fast_boot"] = OptionValue.From(false),
+    };
     public IReadOnlyList<OptionPreset> Presets => new[]
     {
-        new OptionPreset("original", "Original", "Every option as shipped: the game looks and sounds like the PlayStation. Keys and controllers stay as they are.",
-            options.All.Where(entry => HostPlatform.Offers(entry.Row, options)).ToDictionary(entry => entry.Id, entry => entry.Row.DefaultValue)),
+        new OptionPreset("original", "Original", "Every option as on the PlayStation, the waiting too. Keys and controllers stay as they are.",
+            options.All.Where(entry => HostPlatform.Offers(entry.Row, options)).ToDictionary(entry => entry.Id, entry => Waits.TryGetValue(entry.Id, out var original) ? original : entry.Row.DefaultValue)),
         new OptionPreset("enhanced", "Enhanced", "A sharper 3D world with smooth edges, that does not wobble or bend. Everything else stays as you set it.", EnhancedValues),
     };
 
@@ -281,8 +287,23 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         var folder = Text(values, FolderId)!;
         // Someone may have put another copy of the game in place since the choice was made.
         if (!GameProcess.IsRunning(folder) && SelectionEdit(folder, Playing(values)?.Id) is { } selection) Commit(new[] { selection }, () => { });
-        var arguments = new[] { "--no-launcher", "--disc", disc.Look(Text(values, DiscId)).Mount! };
-        return HostPlatform.Mobile ? new(HostPlatform.PackageRoute, folder, arguments.Concat(new[] { "--data-dir", folder }).ToArray()) : new(Path.Combine(folder, GameProcess.ExeName), folder, arguments, new Dictionary<string, string> { ["BOF3_LOG"] = "1" });
+        CheckWritable(folder);
+        // The folder is named, so that nothing in the environment (RECOMP_DATA_DIR, RecompLauncher's own) sends the game to other settings and saves than these.
+        var arguments = new List<string> { "--no-launcher", "--disc", disc.Look(Text(values, DiscId)).Mount!, "--data-dir", folder };
+        if (!HostPlatform.Mobile) return new(Path.Combine(folder, GameProcess.ExeName), folder, arguments, new Dictionary<string, string> { ["BOF3_LOG"] = "1" });
+        arguments.AddRange(new[] { "--log-file", Path.Combine(folder, "logs", "game.log") });
+        return new(HostPlatform.PackageRoute, folder, arguments);
+    }
+
+    internal const string WriteTest = ".write-test";
+    /// <summary>The game ends at once in a folder it cannot save in, and could not even write down why.</summary>
+    private static void CheckWritable(string folder)
+    {
+        try { using var file = new FileStream(Path.Combine(folder, WriteTest), FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException($"The game cannot write in its folder, so nothing would be saved. Move the whole folder to a place of your own, such as Documents: {folder}", error);
+        }
     }
 
     /// <summary>The game folder in the saved launcher settings (a new one is used once it is saved).</summary>

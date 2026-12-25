@@ -54,7 +54,53 @@ public final class GameActivity extends SDLActivity {
         if (Build.VERSION.SDK_INT >= 33)
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         immersive();
+        if (Build.VERSION.SDK_INT >= 35) getWindow().setFrameRateBoostOnTouchEnabled(false);
+        mSurface.getHolder().addCallback(new android.view.SurfaceHolder.Callback() {
+            @Override public void surfaceCreated(android.view.SurfaceHolder h) { sixty(h.getSurface()); }
+            @Override public void surfaceChanged(android.view.SurfaceHolder h, int format, int w, int height) { final android.view.Display d = screen(); if (d != null) rate = d.getRefreshRate(); }     // SDL has just read it too
+            @Override public void surfaceDestroyed(android.view.SurfaceHolder h) { }
+        });
+        getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(screens, null);
     }
+
+    @SuppressWarnings("deprecation") private android.view.Display screen() { return Build.VERSION.SDK_INT >= 30 ? getDisplay() : getWindowManager().getDefaultDisplay(); }
+
+    /** The game makes just under 60 pictures a second. A screen that shows 90 or 144 shows them unevenly, and every faster one warms the phone for nothing. */
+    private void sixty(android.view.Surface surface) {
+        final android.view.Display d = screen();
+        // A television or a screen on a cable goes black for a second or two when its rate changes: only where nobody sees it.
+        final boolean outside = d == null || d.getDisplayId() != android.view.Display.DEFAULT_DISPLAY || getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK);
+        if (Build.VERSION.SDK_INT >= 31) surface.setFrameRate(60, android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
+                outside ? android.view.Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS : android.view.Surface.CHANGE_FRAME_RATE_ALWAYS);
+        else if (Build.VERSION.SDK_INT >= 30) surface.setFrameRate(60, android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+        if (outside) return;
+        final android.view.Display.Mode now = d.getMode();
+        android.view.Display.Mode best = null;
+        for (android.view.Display.Mode m : d.getSupportedModes())
+            if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight() && Math.abs(m.getRefreshRate() - 60) < 1
+                    && (best == null || Math.abs(m.getRefreshRate() - 60) < Math.abs(best.getRefreshRate() - 60))) best = m;
+        final WindowManager.LayoutParams p = getWindow().getAttributes();
+        if (best == null || p.preferredDisplayModeId == best.getModeId()) return;
+        p.preferredDisplayModeId = best.getModeId();
+        getWindow().setAttributes(p);
+    }
+
+    /** SDL only looks at the screen's rate when the size of its surface changes; the engine keeps time by it. */
+    private float rate;
+    private final android.hardware.display.DisplayManager.DisplayListener screens = new android.hardware.display.DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) { }
+        @Override public void onDisplayRemoved(int id) { }
+        @Override public void onDisplayChanged(int id) {
+            final android.view.Display d = screen();
+            if (d == null || d.getDisplayId() != id || rate == 0 || Math.abs(d.getRefreshRate() - rate) < 0.05f || mSurface == null || mSurface.getWidth() == 0) return;
+            rate = d.getRefreshRate();
+            final android.util.DisplayMetrics size = new android.util.DisplayMetrics();
+            realSize(d, size);
+            SDLActivity.nativeSetScreenResolution(mSurface.getWidth(), mSurface.getHeight(), size.widthPixels, size.heightPixels, size.densityDpi / 160f, rate);
+            SDLActivity.onNativeResize();
+        }
+    };
+    @SuppressWarnings("deprecation") private static void realSize(android.view.Display d, android.util.DisplayMetrics into) { d.getRealMetrics(into); }
 
     /** In portrait the picture takes the top and the controls get the rest; in landscape it fills the screen. */
     void setPicture(int top, int height) {
@@ -74,8 +120,8 @@ public final class GameActivity extends SDLActivity {
     /** Back opens the settings menu, and closes whatever is open; it never throws the player out of the game. */
     private void back() {
         if (mBrokenLibraries) { finish(); return; }
-        if (overlay != null && overlay.closePanel()) return;
-        tapKey(KeyEvent.KEYCODE_ESCAPE);
+        if (overlay == null) tapKey(KeyEvent.KEYCODE_ESCAPE);
+        else if (!overlay.closePanel()) overlay.command(KeyEvent.KEYCODE_ESCAPE);
     }
 
     /** One press of a key of the keyboard: the port's own menus have them (Esc settings, F7 save states, F8 rewind). */
@@ -84,8 +130,18 @@ public final class GameActivity extends SDLActivity {
         mLayout.postDelayed(() -> SDLActivity.onNativeKeyUp(key), 60);
     }
 
-    /** SDL makes its window with the bars of Android showing. Asked for this way it also hides them again after a swipe. */
-    void fillScreen() { SDLActivity.setWindowStyle(true); }
+    /** SDL makes its window with the bars of Android showing, and then waits half a second for a change of size that never comes.
+     *  This window has the whole screen from its first moment. */
+    @Override protected boolean sendCommand(int command, Object data) {
+        if (command != COMMAND_CHANGE_WINDOW_STYLE) return super.sendCommand(command, data);
+        runOnUiThread(() -> {
+            mFullscreenModeActive = true;                                   // SDL hides the bars again after a swipe
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN);
+            immersive();
+        });
+        return true;
+    }
 
     /** The game closes as when its window is closed: everything is saved first. */
     void quit() { SDLActivity.nativeSendQuit(); }
@@ -128,6 +184,7 @@ public final class GameActivity extends SDLActivity {
     /** The process ends with the game: the engine keeps too much to begin again in the same one. */
     @Override protected void onDestroy() {
         if (voice != null) voice.shutdown();
+        getSystemService(android.hardware.display.DisplayManager.class).unregisterDisplayListener(screens);
         super.onDestroy();                                                  // waits for the game to end
         if (isFinishing()) android.os.Process.killProcess(android.os.Process.myPid());
     }

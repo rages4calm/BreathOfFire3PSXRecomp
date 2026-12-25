@@ -476,6 +476,7 @@ void bof3_voice_close() {
     { std::lock_guard<std::mutex> lock(s_lock); s_quit = true; s_wake.notify_all(); }
     if (s_thread.joinable()) s_thread.join();
 }
+static struct AtEnd { ~AtEnd() { bof3_voice_close(); } } s_at_end;      /* the game can end without its menu ever having been there */
 
 std::vector<std::pair<std::string, std::string>> bof3_voices() {
     std::vector<std::pair<std::string, std::string>> out;

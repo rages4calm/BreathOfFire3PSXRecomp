@@ -51,6 +51,11 @@ try
             foreach (var (id, value) in preset.Values)
                 Check(options.Find(id) is { } entry && OptionValidation.ValidateValue(entry.Row, value) is null, $"preset {preset.Id}: {id} is in options.json with this value");
         Check(adapter.Presets[0].Values.Count == listed.Count && adapter.Presets[1].Values.Count == 5, "two presets");
+        // "Original" means the PlayStation, also where something else is shipped.
+        Check(GameAdapter.Waits.All(wait => adapter.Presets[0].Values[wait.Key].GetRawText() == wait.Value.GetRawText() && options.Find(wait.Key)!.Row.DefaultValue.GetRawText() != wait.Value.GetRawText()), "the preset Original gives the PlayStation's waiting back");
+        foreach (var (id, value) in adapter.Presets[0].Values)
+            if (options.Find(id)!.Row.Choices?.FirstOrDefault(choice => choice.Label.StartsWith("Original", StringComparison.Ordinal)) is { } original)
+                Check(GameOptions.TextOf(value) == original.Value, "the preset Original leaves " + id + " as on the PlayStation");
         // Setting everything Enhanced sets leaves none of its rows greyed out.
         var all = options.All.ToDictionary(entry => entry.Id, entry => entry.Row.DefaultValue);
         foreach (var (id, value) in adapter.Presets[1].Values) all[id] = value;
@@ -180,7 +185,13 @@ try
         Check(Adapter(folder, "disc-data").CheckReady(profile, values).Ready, "remembered at the next start");
         With(Path.Combine(root, "disc", "two.bin"));
         var plan = adapter.BuildLaunchPlan(profile, values, false);
-        Check(plan.Arguments.SequenceEqual(new[] { "--no-launcher", "--disc", cue }) && plan.WorkingDirectory == folder && plan.Executable == Path.Combine(folder, GameProcess.ExeName), "picking any .bin starts the game with the cue sheet");
+        var gameFolder = plan.WorkingDirectory; var writeTest = Path.Combine(gameFolder, GameAdapter.WriteTest);
+        Check(!File.Exists(writeTest), "the write test leaves no file");
+        Directory.CreateDirectory(writeTest);       // the same answer from Windows as a folder without write access
+        try { adapter.BuildLaunchPlan(profile, values, false); Check(false, "no start from a folder the game cannot write in"); }
+        catch (InvalidOperationException error) { Check(error.Message.Contains("cannot write") && error.Message.Contains(gameFolder), "a folder without write access is named"); }
+        Directory.Delete(writeTest);
+        Check(plan.Arguments.SequenceEqual(new[] { "--no-launcher", "--disc", cue, "--data-dir", folder }) && plan.WorkingDirectory == folder && plan.Executable == Path.Combine(folder, GameProcess.ExeName), "picking any .bin starts the game with the cue sheet");
         Check(adapter.CheckOptions(profile, values).Notes[GameAdapter.DiscId].Contains("right"), "the disc row says so too");
 
         async Task Refused(string name, byte[] bytes, string says)
@@ -583,7 +594,11 @@ try
         File.WriteAllText(Path.Combine(folder, "settings.toml"), "[memcard]\ndir = \"saves/ap/4242-MyName\"\n");
         File.WriteAllText(Path.Combine(folder, "bof3.ini"), "[archipelago]\nserver = my.room:12345\nslot = MyName\n[comfort]\ntext_speed = fast\n");
         Check((await adapter.Tools.Single(tool => tool.Id == "report").RunForResultAsync(new LauncherToolContext(profile, controller.Snapshot.Values, null, null, default)))!.Succeeded, "the problem report is written");
-        var report = File.ReadAllText(opened);
+        File.WriteAllText(Path.Combine(folder, "psx_last_run_report.json"), System.Text.Json.JsonSerializer.Serialize(new { reason = "atexit", start_refused = new { message = "cannot read " + Path.Combine(folder, "game.toml") + ", already running:\n4242-MyName\n\nTwo at a time" } }));
+        var report = ProblemReport.Text(folder, "1.2.3", "a device");
+        Check(report.Contains("\"reason\":\"atexit\"") && report.Contains("cannot read [game]") && report.Contains("already running:\\n[room]") && !report.Contains("4242") && !report.Contains("MyName"), "how the last run ended is in it, without the room: " + report);
+        File.Delete(Path.Combine(folder, "psx_last_run_report.json"));
+        report = File.ReadAllText(opened);
         Check(report.Contains("the end") && report.Contains("text_speed = fast") && report.Contains("[game]/game.toml") && report.Length < 14000, "it holds the log, shortened, and the settings");
         Check(!report.Contains(folder.Replace('\\', '/')) && !report.Contains("my.room") && !report.Contains("12345") && !report.Contains("4242") && !report.Contains("MyName"), "it holds no folder name and no room");
         Check(report.Contains("[ap] Connecting to [server]") && report.Contains("[ap] Connected as [slot]"), "what happened to the connection is still there");
@@ -655,6 +670,30 @@ try
         running = false;
         File.WriteAllText(Path.Combine(folder, "settings.toml"), "[memcard]\ncard2 = \"elsewhere/two.mcd\"\n");
         Check(adapter.SaveSources(profile).SequenceEqual(new[] { Path.Combine(folder, "saves"), Path.Combine(folder, "elsewhere", "two.mcd") }), "a card kept elsewhere is backed up too");
+
+        // What the 0.1.4 game of the Linux AppImage left beside the .AppImage file.
+        var beside = Path.Combine(root, "appimage");
+        var image = Path.Combine(beside, "BreathOfFire3.AppImage");
+        var home = NewGame("appimage-home");
+        string At(string name) => Path.Combine(home, "saves", name);
+        void Bring(string? from = null) => GameAdapter.BringAppImageSaves(from ?? image, home);
+        Directory.CreateDirectory(Path.Combine(beside, "openbios"));
+        Bring(); Bring("");
+        Check(!File.Exists(At("card1.mcd")), "nothing beside the AppImage, nothing brought");
+        File.WriteAllBytes(Path.Combine(beside, "card1.mcd"), mine);
+        File.WriteAllBytes(Path.Combine(beside, "card2.mcd"), old);
+        File.WriteAllText(Path.Combine(beside, "openbios", "state_8014AA0C_slot00.pst"), "a state");
+        Directory.CreateDirectory(Path.Combine(home, "saves"));
+        File.WriteAllBytes(At("card1.mcd"), old);   // the empty one a first start made
+        Directory.Delete(At("openbios"), true);
+        Bring();
+        Check(File.ReadAllBytes(At("card1.mcd")).SequenceEqual(mine) && !File.Exists(At("card2.mcd")) && File.ReadAllText(At("openbios/state_8014AA0C_slot00.pst")) == "a state", "the saves beside the AppImage are brought");
+        var newer = (byte[])mine.Clone();
+        newer[3 * 8192] = 9;
+        File.WriteAllBytes(At("card1.mcd"), newer);
+        File.Delete(At("openbios/state_8014AA0C_slot00.pst"));
+        Bring();
+        Check(File.ReadAllBytes(At("card1.mcd")).SequenceEqual(newer) && !File.Exists(At("openbios/state_8014AA0C_slot00.pst")) && File.ReadAllBytes(Path.Combine(beside, "card1.mcd")).SequenceEqual(mine), "never over a card with saves, and the old one stays");
     }
 
     // ---- an update keeps everything the player made

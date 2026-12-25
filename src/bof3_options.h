@@ -29,7 +29,7 @@ const char *bof3_page_about(int page);
 
 /* The game's own options (own == 1). The value is the text in bof3.ini, or the default. */
 const char *bof3_option_get(const char *id);
-int bof3_option_set(const char *id, const char *value);  /* saved at once; 0 = not a value of this option */
+int bof3_option_set(const char *id, const char *value);  /* 1 = saved; 2 = only until the game ends, bof3.ini cannot be written; 0 = not a value of this option */
 /* The place of the value in the option's list of choices: 0 is off for a bool. For the game's code, which
  * asks every frame: `generation` changes whenever any value does. */
 int bof3_option_index(const char *id);
@@ -43,6 +43,8 @@ int bof3_hack_blocks(const Bof3Option *option);
 void bof3_descriptions_step(void);
 void bof3_screen_step(void);
 void bof3_mouse_wheel(int steps);
+void bof3_mouse_clicked();
+void bof3_mouse_spent();                /* what is pressed now does not count in the game until it was let go */
 void bof3_pictures_step(void);
 void bof3_fixes_step(void);
 void bof3_notices_step(void);
@@ -53,6 +55,8 @@ int bof3_cheats_on(void);
 
 /* The folder the program is in, with a slash at the end. */
 const char *bof3_folder(void);
+/* Whether this word is on the command line. */
+int bof3_started_with(const char *word);
 
 #ifdef __cplusplus
 }

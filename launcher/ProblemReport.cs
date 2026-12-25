@@ -36,7 +36,7 @@ public static class ProblemReport
     {
         foreach (var (folder, name) in new[] { (gameFolder, "[game]"), (Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "[home]") })
             if (folder.TrimEnd('/', '\\') is { Length: > 3 } path)
-                foreach (var form in new[] { path, path.Replace('\\', '/') }) text = text.Replace(form, name, StringComparison.OrdinalIgnoreCase);
+                foreach (var form in new[] { path, path.Replace('\\', '/'), path.Replace("\\", "\\\\") }) text = text.Replace(form, name, StringComparison.OrdinalIgnoreCase);
         return text;
     }
 
@@ -50,9 +50,12 @@ public static class ProblemReport
         string Row(string key) => lines.Where(line => line.IndexOf('=') is > 0 and var at && line[..at].Trim() == key).Select(line => line[(line.IndexOf('=') + 1)..].Trim()).LastOrDefault() ?? "";
         if (Host(Row("server")) is { Length: > 0 } host)
             text = Regex.Replace(text, @"(?<!\w)\[?" + Regex.Escape(host) + @"\]?(:\d+| port \d+)?(?![\w-])", "[server]", RegexOptions.IgnoreCase);
+        if (Row("slot") is not { Length: > 0 } slot) return text;
+        // The save folder is called after the room and the player (bof3_ap.cpp), and a message can name it without the "ap/" before it. In the run report a new line is a backslash and an n.
+        var inFolders = string.Concat(Encoding.UTF8.GetBytes(slot).Select(letter => char.IsAsciiLetterOrDigit((char)letter) || letter is (byte)'-' or (byte)'_' ? (char)letter : '_').Take(60));
+        text = Regex.Replace(text, @"(?<=\\n|(?<![\w\\-]))\w+-" + Regex.Escape(inFolders) + @"(?![\w-])", "[room]");
         // Only the lines about the room name the player. A name can be any word, or a number, and the rest of the report has to stay readable.
-        if (Row("slot") is { Length: > 0 } slot) text = Regex.Replace(text, @"(?<!\w)" + Regex.Escape(slot) + @"(?!\w)(?<=\[ap\] .*)", "[slot]");
-        return text;
+        return Regex.Replace(text, @"(?<!\w)" + Regex.Escape(slot) + @"(?!\w)(?<=\[ap\] .*)", "[slot]");
     }
 
     /// <summary>The address in a Server row: without ws:// or wss://, the port and a path. An IPv6 address has colons of its own.</summary>
@@ -71,7 +74,8 @@ public static class ProblemReport
             .SelectMany(folder => new DirectoryInfo(folder).EnumerateFiles("*.log")).OrderByDescending(file => file.LastWriteTimeUtc).FirstOrDefault();
         if (newest is not null) Add("Game log", newest.FullName);
         if (newest is { Name: "game.log" }) Add("Game log of the run before", Path.Combine(newest.DirectoryName!, "game-previous.log"));
-        if (HostPlatform.GameLog?.Invoke() is { Length: > 0 } log) text.Append($"\n--- Game log ---\n{(log.Length > LogHead + LogTail ? log[..LogHead] + "\n[...]\n" + log[^LogTail..] : log)}\n");
+        Add("How the last run ended", Path.Combine(gameFolder, "psx_last_run_report.json"));
+        if (HostPlatform.GameLog?.Invoke() is { Length: > 0 } log) text.Append($"\n--- System log ---\n{(log.Length > LogHead + LogTail ? log[..LogHead] + "\n[...]\n" + log[^LogTail..] : log)}\n");
         foreach (var name in new[] { "bof3.ini", "settings.toml" }) Add("Settings, " + name, Path.Combine(gameFolder, name));
         return WithoutRoom(Anonymous(text.ToString(), gameFolder), gameFolder);
 

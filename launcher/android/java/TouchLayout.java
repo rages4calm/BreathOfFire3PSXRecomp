@@ -35,6 +35,8 @@ final class TouchLayout {
     int form;
     boolean mirrored;
     float userScale = 1;
+    /** The settings of the game are open and every line of them can be tapped: sideways the buttons would only lie on top of them. */
+    boolean away;
     private float density = 1, left, top, right, bottom;
 
     TouchLayout() { for (int i = 0; i < COUNT; i++) items[i] = new Item(i); }
@@ -114,6 +116,8 @@ final class TouchLayout {
         }
     }
 
+    boolean shows(int id, int state) { return !away && shownIn(id, state); }
+
     static boolean walking(int state) { return state == FIELD || state == WORLD; }
     static boolean ownPanel(int state) { return state == PANEL || state == STATES; }
 
@@ -154,7 +158,7 @@ final class TouchLayout {
         Item best = null; float bestD = Float.MAX_VALUE;
         final float reach = 12 * density, min = 24 * density;
         for (Item i : items) {
-            if (i.id == PAD || i.hidden || !shownIn(i.id, state)) continue;
+            if (i.id == PAD || i.hidden || !shows(i.id, state)) continue;
             final float dx = Math.abs(px - i.cx), dy = Math.abs(py - i.cy);
             if (dx > Math.max(min, i.hw + reach) || dy > Math.max(min, i.hh + reach)) continue;
             final float nx = dx / i.hw, ny = dy / i.hh, d = nx * nx + ny * ny;
@@ -165,6 +169,7 @@ final class TouchLayout {
 
     /** Where a new thumb starts the floating pad: its own side, below the top quarter. In portrait, only the deck. */
     boolean inPadZone(float px, float py, float deckTop, int state) {
+        if (away) return false;
         final Item p = items[PAD];
         if (Math.abs(px - p.cx) <= p.hw * 1.15f && Math.abs(py - p.cy) <= p.hh * 1.15f) return true;
         if (form != PORTRAIT && ownPanel(state)) return false;       // the settings lie there, and their lines can be tapped

@@ -10,7 +10,7 @@ std::string bof3_ini_row(const char *id);               /* a row of bof3.ini, be
 std::string bof3_rando_name(const Bof3Thing &thing);    /* from the game's own tables */
 const std::string &bof3_rando_seed();
 std::string bof3_rando_new_seed();                      /* a fresh one for the next start, written to bof3.ini */
-void bof3_rando_step();                                 /* the spoiler file */
+void bof3_rando_step();                                 /* every step of the game */
 void bof3_rando_spot(uint32_t record);                  /* a hiding place is about to be put on the map */
 int bof3_rando_lesson(int ability);                      /* what a master teaches in place of it */
 int bof3_rando_track(int track);                         /* the song a place plays in place of it */

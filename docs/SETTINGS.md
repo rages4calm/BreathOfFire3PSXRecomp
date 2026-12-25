@@ -25,7 +25,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 |---|---|---|
 | Picture shape | **Original (4:3)** · Wide (16:9) · Ultrawide (21:9) · Super ultrawide (32:9) · Match the window | Wider shows more of the maps and battles at both sides. Menus and movies stay as they are. |
 | Smooth motion | **Original (30)** · Smooth (60) | The game draws 30 pictures a second. This draws the ones in between, so walking and fights look smoother. The game itself runs as always. |
-| 3D sharpness | **Original** · 2x · 3x · 4x · 5x · 6x · 8x · 12x · 16x · Match the screen | Draws the 3D world with more detail. 1x is the PlayStation. Higher needs a faster graphics card. |
+| 3D sharpness | **Original** · 2x · 3x · 4x · 5x · 6x · 8x · 12x · 16x · Match the screen | Draws the 3D world with more detail. 1x is the PlayStation. Higher needs a faster graphics card; on a phone 2x is a good choice, and more costs battery. |
 | Smooth edges | **Off** · On · High quality | Softens stair-steps on the edges of 3D shapes. |
 | Steady 3D | **Off** · On | Stops the 3D world from wobbling when the camera moves. The PlayStation rounded every corner to a whole pixel. |
 | Straight textures | **Off** · On | Stops floors and walls from bending near the camera. |
@@ -41,6 +41,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 |---|---|---|
 | Volume | Off · 10% · 20% · 30% · 40% · 50% · 60% · 70% · 80% · 90% · **100%** | How loud the whole game is. |
 | Cleaner sound | **Off** · On | Mixes the music and sounds with more precision than the PlayStation did. |
+| Sound delay | **Automatic** · 40 ms · 60 ms · 80 ms · 120 ms · 180 ms (safest) | How long a sound waits before you hear it. Shorter fits the picture better. If the sound crackles or drops out, choose a longer one. A change needs a restart. |
 
 ## Reading
 
@@ -56,6 +57,9 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
+| Loading | Original · **Fast** | Fast leaves out the wait for the disc and the memory card, so the start, doors, menus, battles and saving are quick. Original waits as long as the PlayStation did. The game counts on while it waits, so random battles can come at other steps. |
+| Transitions | Original · **Quick** | Quick makes the dark at doors and around menus shorter and turns pages faster, and a button ends messages in battle and the night at an inn. Scenes of the story keep their time. |
+| Opening | **Play** · Skip | Skip goes straight to the title. Any button also ends the opening movie while it plays. |
 | Reduce flashing | **Off** · On | Darkens the picture when a large part of it flashes. Lowers the risk for people sensitive to light, but cannot promise the game is safe. |
 | Colour filter | **None** · Red-blind (protanopia) · Green-blind (deuteranopia) · Blue-blind (tritanopia) · See as red-blind · See as green-blind · See as blue-blind | Moves colours that are hard to tell apart. The last three show others what it is like. |
 | Filter strength | 25% · 50% · 75% · **100%** | How far the colours are moved. |
@@ -166,9 +170,9 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Yes and back buttons | **Cross, triangle** · Cross, circle or triangle · Circle, cross | Which buttons choose and go back in menus, shops and battles. Walking and talking stay as they are. |
 | Stick dead zone | 10% · 15% · 20% · **24%** · 30% · 40% · 50% | How far the stick must be moved before it counts. Raise it if you walk without touching anything. In the Companion it is on the page Controller. |
 | Skip the start-up screen | Off · **On** | Goes straight to the game instead of the console's start-up screen. |
-| Fast-forward speed | 1.5x · 2x · 3x · **4x** · 5x | How fast the game runs while you fast-forward (Tab, or Select and L1). |
+| Fast-forward speed | 1.5x · 2x · 3x · **4x** · 5x | How fast the game runs while you fast-forward (Tab, or Select and L1). There is no sound meanwhile. |
 | Fast-forward button | **Hold** · Press once | Hold it down, or press once to start and once more to stop. |
-| Rewind | **Off** · On | Keeps the last seconds of play so you can step back. Uses more memory. |
+| Rewind | **Off** · On | Keeps the last seconds of play so you can step back. Uses more memory, and on an older phone or computer some speed. |
 | Rewind length | Short · **Normal** · Long · Longest | How many steps back are kept. |
 
 ## RetroAchievements

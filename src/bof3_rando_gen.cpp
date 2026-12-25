@@ -120,13 +120,20 @@ std::vector<uint8_t> bof3_rando_genes(uint64_t key, const Bof3RandoChoice &c) {
     return out;
 }
 
-const std::vector<uint8_t> kRandoLessons = {170, 39, 3, 20, 196, 163, 172, 203, 58, 36, 185, 166, 173, 216, 15, 26, 153, 10, 164, 165, 140, 41, 63,
+/* Functions: a seed is made before main(), when a table of another file may still be empty. */
+const std::vector<uint8_t> &bof3_rando_lesson_list() {
+    static const std::vector<uint8_t> all = {170, 39, 3, 20, 196, 163, 172, 203, 58, 36, 185, 166, 173, 216, 15, 26, 153, 10, 164, 165, 140, 41, 63,
     179, 207, 169, 188, 6, 40, 195, 198, 201, 206, 62, 154, 157, 42, 156, 43, 19, 158, 171, 38};
+    return all;
+}
 
 /* Track numbers as in bof3_song_names.inc. */
-const std::vector<uint8_t> kRandoTracks = {0, 5, 7, 8, 11, 15, 16, 19, 20, 126, 100, 23, 116, 24, 27, 33, 34, 40,
+const std::vector<uint8_t> &bof3_rando_track_list() {
+    static const std::vector<uint8_t> all = {0, 5, 7, 8, 11, 15, 16, 19, 20, 126, 100, 23, 116, 24, 27, 33, 34, 40,
     45, 46, 48, 63, 64, 50, 85, 54, 55, 56, 59, 66, 103, 69, 91, 51, 80, 70,
     121, 123, 90, 107, 108, 131, 132, 134, 139, 111, 140, 112, 142, 98, 114, 145};
+    return all;
+}
 
 static std::vector<uint8_t> among(uint64_t key, bool on, const char *what, const std::vector<uint8_t> &all) {
     std::vector<uint8_t> out(256), mixed = all;
@@ -136,8 +143,8 @@ static std::vector<uint8_t> among(uint64_t key, bool on, const char *what, const
     for (size_t i = 0; i < all.size(); ++i) out[all[i]] = mixed[i];
     return out;
 }
-std::vector<uint8_t> bof3_rando_lessons(uint64_t key, const Bof3RandoChoice &c) { return among(key, c.masters, "lessons", kRandoLessons); }
-std::vector<uint8_t> bof3_rando_tracks(uint64_t key, const Bof3RandoChoice &c) { return among(key, c.music, "tracks", kRandoTracks); }
+std::vector<uint8_t> bof3_rando_lessons(uint64_t key, const Bof3RandoChoice &c) { return among(key, c.masters, "lessons", bof3_rando_lesson_list()); }
+std::vector<uint8_t> bof3_rando_tracks(uint64_t key, const Bof3RandoChoice &c) { return among(key, c.music, "tracks", bof3_rando_track_list()); }
 
 bool bof3_rando_groups(uint64_t key, const Bof3RandoChoice &c, int map, uint8_t *groups) {
     if (!c.groups) return false;

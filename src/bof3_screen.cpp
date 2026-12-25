@@ -3,6 +3,7 @@
  * and handed over whenever one of them changes. With all of them off there is no list and nothing runs. The settings menu
  * and messages are drawn afterwards, so they stay plain. */
 #include "bof3_options.h"
+#include "gpu_render.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -120,7 +121,7 @@ void main() {
         : vec3(mod(x, 2.0) == 0.0, mod(x, 2.0) == 1.0, mod(x, 2.0) == 0.0);
     c *= mix(vec3(0.72), vec3(1.35), stripe);
     if (u_curve > 0.0) {
-        vec2 edge = at * (1.0 - at);
+        vec2 edge = max(at * (1.0 - at), 0.0);
         c *= clamp(pow(edge.x * edge.y * 22.0, 0.22), 0.0, 1.05);
     }
     o = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
@@ -207,7 +208,7 @@ void bof3_screen_step() {
     static std::string shown;
 
     /* The toolkit widens each surface by a hair. Its depth buffer keeps the wider edge behind what lies in front. */
-    const bool gaps = !std::strcmp(bof3_option_get("screen.gaps"), "true");
+    const bool gaps = !std::strcmp(bof3_option_get("screen.gaps"), "true") && gr_scale() >= 2;      /* at the console's own size there is nothing to close */
     if (gaps != (gl_renderer_get_pgxp_seam() != 0)) {
         gl_renderer_set_pgxp_depth(gaps);
         gl_renderer_set_pgxp_seam(gaps);

@@ -5,7 +5,8 @@
  * entered or a step of the story; the built-in list is every boss of the story in any order and ends with the last one.
  * A runner's own list is speedrun/splits.json, in the shape of speedrun/splits.example.json. A save state,
  * rewinding or the page Cheats makes the run practice: it still times, but sets no record. Written: speedrun/current.json,
- * speedrun/pb.json, and speedrun/pb-own.json for the runner's own list. */
+ * speedrun/pb.json, and speedrun/pb-own.json for the runner's own list. Runs with the console's own loading times and runs
+ * with faster ones cannot be compared, so the latter have files of their own: pb-fast.json and pb-own-fast.json. */
 #include "bof3_lifetime.h"
 #include "bof3_options.h"
 
@@ -42,7 +43,7 @@ enum { OFF, WAITING, RUNNING, FINISHED };
 std::mutex t_lock;
 std::vector<Split> t_split;
 int t_state = OFF;
-bool t_own = false, t_ordered = false, t_practice = false;
+bool t_own = false, t_ordered = false, t_practice = false, t_fast = false;
 uint32_t t_frames = 0, t_best = 0;
 std::chrono::steady_clock::time_point t_from, t_to;
 unsigned t_seen = ~0u;
@@ -109,12 +110,14 @@ bool own_list() {
     t_ordered = value_of(t, 0, t.find("\"splits\""), "ordered") == "true";
     return true;
 }
-const char *best_file() { return t_own ? "speedrun/pb-own.json" : "speedrun/pb.json"; }
+bool fast_now() { return bof3_option_index("comfort.loading") || bof3_option_index("comfort.transitions"); }
+std::string best_file() { return std::string("speedrun/pb") + (t_own ? "-own" : "") + (t_fast ? "-fast" : "") + ".json"; }
 void read_best() {
     t_best = 0;
+    for (Split &s : t_split) s.best = s.gold = 0;
     std::string t = read_text("speedrun/pb.json");       /* up to version 0.1.2 either list was kept there: out of the way of the other one's runs */
     if (value_of(t, 0, t.size(), "list") == "own" && read_text("speedrun/pb-own.json").empty()) bof3_write_file("speedrun/pb-own.json", t);
-    if (t_own) t = read_text(best_file());
+    if (t_own || t_fast) t = read_text(best_file().c_str());
     if (value_of(t, 0, t.size(), "list") != (t_own ? "own" : "bosses")) return;
     t_best = (uint32_t)std::strtoul(value_of(t, 0, t.size(), "best_total").c_str(), nullptr, 10);
     each_split(t, [&](size_t from, size_t to) {
@@ -133,14 +136,14 @@ void write_best() {
         o << "    {\"name\": \"" << t_split[i].name << "\", \"event\": \"" << t_split[i].event << "\", \"best\": " << t_split[i].best << ", \"shortest\": " << t_split[i].gold
           << (i + 1 < t_split.size() ? "},\n" : "}\n");
     o << "  ]\n}\n";
-    bof3_write_file(best_file(), o.str());
+    bof3_write_file(best_file().c_str(), o.str());
 }
 void write_current() {
     static const char *const state[] = {"off", "waiting", "running", "finished"};
     std::ostringstream o;
     char n[64];
     std::snprintf(n, sizeof n, "%.3f,\n  \"real_seconds\": %.3f", t_frames / kFps, real_time());
-    o << "{\n  \"state\": \"" << state[t_state] << "\",\n  \"practice\": " << (t_practice ? "true" : "false") << ",\n  \"game_frames\": " << t_frames << ",\n  \"game_seconds\": " << n
+    o << "{\n  \"state\": \"" << state[t_state] << "\",\n  \"practice\": " << (t_practice ? "true" : "false") << ",\n  \"loading\": \"" << (t_fast ? "fast" : "original") << "\",\n  \"game_frames\": " << t_frames << ",\n  \"game_seconds\": " << n
       << ",\n  \"splits\": [\n";
     for (size_t i = 0; i < t_split.size(); ++i) {
         const Split &s = t_split[i];
@@ -198,6 +201,8 @@ void bof3_timer_apply() {
     const int show = bof3_option_index("game.timer"), list = bof3_option_index("game.timer_list");
     t_start = bof3_option_index("game.timer_start");
     t_corner = bof3_option_index("game.timer_corner");
+    const bool other = fast_now() != t_fast && (!t_fast || t_state != RUNNING);     /* a run that was fast for a while stays one */
+    if (other) t_fast = !t_fast;
     if (show && (!t_show || list != t_list)) {
         t_list = list;
         t_own = list && own_list();
@@ -206,7 +211,7 @@ void bof3_timer_apply() {
         if (!t_show) write_example();
         t_show = show;
         clear_run();
-    }
+    } else if (show && other) read_best();
     if (!show && t_state == RUNNING) write_current();
     t_show = show;
     if (!show) t_state = OFF;
@@ -216,6 +221,7 @@ void bof3_timer_started(bool new_game) {
     std::lock_guard<std::mutex> lock(t_lock);
     if (!t_show || (!new_game && (!t_start || t_state == RUNNING))) return;     /* loading goes on with the run */
     clear_run();
+    if (fast_now() != t_fast) { t_fast = !t_fast; read_best(); }
     t_state = RUNNING;
     t_from = std::chrono::steady_clock::now();
     write_current();

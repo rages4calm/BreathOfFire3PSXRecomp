@@ -69,8 +69,10 @@ constexpr uint32_t kBlock = kSave + 0x1040, kIndex = kBlock + 4, kHeld = kBlock 
 constexpr uint32_t kMagic = 0x33504142;                 /* "BAP3" */
 
 struct Place { Kind kind; int number; bool sent = false; };
-std::vector<Place> s_places;
-std::string s_slot;
+/* bof3_ap_start() fills them before main(): made at first use, because a constructor of this file could still run after it. */
+std::vector<Place> &our_places() { static std::vector<Place> places; return places; }
+std::string &our_slot() { static std::string slot; return slot; }
+const char *s_off = "Off";
 bool s_on = false, s_quiet = true, s_goal = false, s_wrong_room = false;
 int s_me = 0;                                           /* our slot, also while the connection is lost */
 uint32_t s_room = 0;                                    /* the room the save folder is for; 0 while no server has ever answered */
@@ -255,14 +257,14 @@ bool found(const Place &p) {
 }
 void scan() {
     if (Bof3ApNetLocationInRoom(BASE) < 0) return;      /* the room's list is not there yet */
-    for (const Place &p : s_places)
+    for (const Place &p : our_places())
         if (p.sent && !found(p)) {                      /* an older save was loaded */
-            for (Place &q : s_places) q.sent = false;
+            for (Place &q : our_places()) q.sent = false;
             s_quiet = true;
             break;
         }
     std::vector<int64_t> ids;
-    for (Place &p : s_places) {
+    for (Place &p : our_places()) {
         if (p.sent || !found(p)) continue;
         p.sent = true;
         if (!in_room(p.kind, p.number)) continue;
@@ -365,7 +367,7 @@ int update_party(CPUState *) {
 int game_over(CPUState *) {
     if (!s_on || psx_mod_read_half(kGameMode) != 5 || (r8(kResult) & 3) != 1) return 0;
     if (s_death != 2 && Bof3ApNetDeathLink()) {
-        Bof3ApNetSendDeath((s_slot + "'s party fell in battle").c_str());
+        Bof3ApNetSendDeath((our_slot() + "'s party fell in battle").c_str());
         say(5000, "DeathLink sent: your party fell");
     }
     return 0;
@@ -400,8 +402,8 @@ uint32_t sum(const std::string &seed) {
 }
 std::string refusal(const std::string &why) {
     if (why.find("InvalidPassword") != std::string::npos) return "the password is wrong. The launcher takes a new one";
-    if (why.find("InvalidSlot") != std::string::npos) return "nobody in this room is called " + s_slot;
-    if (why.find("InvalidGame") != std::string::npos) return s_slot + " plays another game in this room";
+    if (why.find("InvalidSlot") != std::string::npos) return "nobody in this room is called " + our_slot();
+    if (why.find("InvalidGame") != std::string::npos) return our_slot() + " plays another game in this room";
     if (why.find("IncompatibleVersion") != std::string::npos) return "the server is too old or too new for this game";
     return why;
 }
@@ -418,10 +420,10 @@ void connection() {
             s_wrong_room = sum(seed) != s_room;
         }
         if (const int link = Bof3ApNetSlotDeathLink(); link >= 0) { bof3_option_set("archipelago.deathlink", link ? "true" : "false"); Bof3ApNetSetDeathLink(link); }
-        say(5000, "Archipelago: connected as %s%s", s_slot.c_str(), Bof3ApNetDeathLink() ? ". DeathLink is on" : "");
+        say(5000, "Archipelago: connected as %s%s", our_slot().c_str(), Bof3ApNetDeathLink() ? ". DeathLink is on" : "");
         if (s_wrong_room) say(9000, "Archipelago: the server has a new room. Restart the game to play in it");
         s_quiet = true;
-        for (Place &p : s_places) p.sent = false;
+        for (Place &p : our_places()) p.sent = false;
     } else if (state == kBof3ApNet_Refused) say(9000, "Archipelago: %s", refusal(text).c_str());
     else if (last == kBof3ApNet_Connected) say(5000, "Archipelago: connection lost, trying again");
     last = state;
@@ -444,7 +446,7 @@ std::string first_line(const std::filesystem::path &path) {
 void write_line(const std::filesystem::path &path, const std::string &line) { std::ofstream(path, std::ios::binary) << line << "\n"; }
 /* What this slot knows of its rooms: "last", the room it played in last, and "offline", the room that took over the saves made
  * before any server had answered. They stay in the folder they are in, ap/offline-<slot>. */
-std::filesystem::path room_note(const char *what) { return in_folder(std::string("saves/ap/") + what + "-" + clean(s_slot) + ".txt"); }
+std::filesystem::path room_note(const char *what) { return in_folder(std::string("saves/ap/") + what + "-" + clean(our_slot()) + ".txt"); }
 void first_room(const std::string &room) { write_line(room_note("last"), room); write_line(room_note("offline"), room); }
 
 /* archipelago.key beside bof3.ini, written by the launcher: base64 of what Windows encrypted for this user. Elsewhere there is no such
@@ -513,16 +515,21 @@ void goal() {
 }  // namespace
 
 bool bof3_ap_on() { return s_on; }
+void bof3_ap_off() {
+    s_on = false;
+    s_off = "Off: the game could not switch to the saves of this room.";
+    Bof3ApNetStop();
+}
 
 std::string bof3_ap_start() {
     if (bof3_ini_row("archipelago.enabled") != "true") return "";
-    s_slot = bof3_ini_row("archipelago.slot");
-    if (s_slot.empty() || bof3_hack_blocks(bof3_option_find("archipelago.enabled"))) { std::fprintf(stderr, "[ap] off: %s\n", s_slot.empty() ? "no slot name" : "not with this hack"); return ""; }
-    for (const Bof3Place &p : bof3_rando_places()) s_places.push_back({p.hidden ? HIDDEN : CHEST, p.flag});
-    for (int g = 0; g < kRandoGenes; ++g) if (bof3_rando_gene_moves(g)) s_places.push_back({GENE, g});
-    for (const Key &k : kKeys) s_places.push_back({KEY, k.id});
+    our_slot() = bof3_ini_row("archipelago.slot");
+    if (our_slot().empty() || bof3_hack_blocks(bof3_option_find("archipelago.enabled"))) { std::fprintf(stderr, "[ap] off: %s\n", our_slot().empty() ? "no slot name" : "not with this hack"); return ""; }
+    for (const Bof3Place &p : bof3_rando_places()) our_places().push_back({p.hidden ? HIDDEN : CHEST, p.flag});
+    for (int g = 0; g < kRandoGenes; ++g) if (bof3_rando_gene_moves(g)) our_places().push_back({GENE, g});
+    for (const Key &k : kKeys) our_places().push_back({KEY, k.id});
     std::vector<int64_t> ids;
-    for (const Place &p : s_places) ids.push_back(id_of(p));
+    for (const Place &p : our_places()) ids.push_back(id_of(p));
 
     Bof3ApNetConfig net{};
     std::error_code error;
@@ -536,7 +543,7 @@ std::string bof3_ap_start() {
     }
     std::snprintf(net.uuid, sizeof net.uuid, "%s", first_line(uuid).c_str());
     std::snprintf(net.host, sizeof net.host, "%s", bof3_ini_row("archipelago.server").c_str());
-    std::snprintf(net.slot, sizeof net.slot, "%s", s_slot.c_str());
+    std::snprintf(net.slot, sizeof net.slot, "%s", our_slot().c_str());
     std::snprintf(net.game, sizeof net.game, "%s", kGame);
     net.port = 38281;
     net.version[1] = 6; net.version[2] = 8;
@@ -551,7 +558,7 @@ std::string bof3_ap_start() {
     std::string room;
     if (Bof3ApNetWaitRoom(5000, seed, sizeof seed) && seed[0]) {
         room = seed;
-        if (first_line(last).empty() && std::filesystem::exists(in_folder("saves/ap/offline-" + clean(s_slot)), error)) first_room(room);
+        if (first_line(last).empty() && std::filesystem::exists(in_folder("saves/ap/offline-" + clean(our_slot())), error)) first_room(room);
         else write_line(last, room);
     } else {
         room = first_line(last);
@@ -560,15 +567,15 @@ std::string bof3_ap_start() {
     if (!room.empty()) s_room = sum(room);
     s_on = true;
     const bool offline = room.empty() || first_line(room_note("offline")) == room;
-    const std::string folder = "ap/" + clean(offline ? "offline" : room) + "-" + clean(s_slot);
-    std::fprintf(stderr, "[ap] %d places, saves in %s\n", (int)s_places.size(), folder.c_str());
+    const std::string folder = "ap/" + clean(offline ? "offline" : room) + "-" + clean(our_slot());
+    std::fprintf(stderr, "[ap] %d places, saves in %s\n", (int)our_places().size(), folder.c_str());
     return folder;
 }
 
 bool bof3_ap_place(bool hidden, int flag) {
     if (!s_on) return false;
     const Kind kind = hidden ? HIDDEN : CHEST;
-    for (const Place &p : s_places) if (p.kind == kind && p.number == flag) return in_room(kind, flag);
+    for (const Place &p : our_places()) if (p.kind == kind && p.number == flag) return in_room(kind, flag);
     return false;
 }
 int bof3_ap_open(CPUState *cpu) {
@@ -605,7 +612,7 @@ void bof3_ap_step() {
     if (!mode && r32(kBlock) == kMagic && !r32(kClock)) {       /* a new game, not a loaded one: not with the last one's numbers */
         w32(kBlock, 0);
         s_quiet = true;
-        for (Place &p : s_places) p.sent = false;
+        for (Place &p : our_places()) p.sent = false;
     }
 }
 void bof3_ap_field(CPUState *cpu) {
@@ -616,12 +623,13 @@ void bof3_ap_field(CPUState *cpu) {
 }
 std::vector<Bof3GuideRow> bof3_ap_rows() {
     std::vector<Bof3GuideRow> rows;
-    char text[160] = "Off";
+    char text[160];
+    std::snprintf(text, sizeof text, "%s", s_off);
     if (s_on && Bof3ApNetStatus(text, sizeof text) == kBof3ApNet_Refused) std::snprintf(text, sizeof text, "%s", refusal(text).c_str());
     rows.push_back({"Now", text, "Server and slot name are set in the launcher."});
     if (s_on) {
         int places = 0, all = 0;
-        for (const Place &p : s_places) if (in_room(p.kind, p.number)) { ++all; places += found(p); }
+        for (const Place &p : our_places()) if (in_room(p.kind, p.number)) { ++all; places += found(p); }
         const int came = Bof3ApNetReceivedCount();
         rows.push_back({"Items taken", std::to_string(std::min(taken(), came)) + " of " + std::to_string(came), "They come one at a time while you can walk or sail."});
         rows.push_back({"Places searched", std::to_string(places) + " of " + std::to_string(all), "Chests, hiding places, dragon genes and story items."});

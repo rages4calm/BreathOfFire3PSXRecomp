@@ -66,13 +66,13 @@ int main(int argc, char **argv) {
 
         const auto lessons = bof3_rando_lessons(key, c);
         found.clear();
-        for (const uint8_t a : kRandoLessons) { found.insert(lessons[a]); need(c.masters || lessons[a] == a, "lessons stay"); }
-        need(found == std::set<int>(kRandoLessons.begin(), kRandoLessons.end()), "every lesson once");
+        for (const uint8_t a : bof3_rando_lesson_list()) { found.insert(lessons[a]); need(c.masters || lessons[a] == a, "lessons stay"); }
+        need(found == std::set<int>(bof3_rando_lesson_list().begin(), bof3_rando_lesson_list().end()), "every lesson once");
 
         const auto tracks = bof3_rando_tracks(key, c);
         found.clear();
-        for (const uint8_t t : kRandoTracks) { found.insert(tracks[t]); need(c.music || tracks[t] == t, "songs stay"); }
-        need(found == std::set<int>(kRandoTracks.begin(), kRandoTracks.end()), "every song once");
+        for (const uint8_t t : bof3_rando_track_list()) { found.insert(tracks[t]); need(c.music || tracks[t] == t, "songs stay"); }
+        need(found == std::set<int>(bof3_rando_track_list().begin(), bof3_rando_track_list().end()), "every song once");
 
         uint8_t groups[72], made[72];
         for (int i = 0; i < 72; ++i) groups[i] = made[i] = i % 9 == 8 ? (uint8_t)(i / 9 % 4) : (s_seed + i * 7) % 3 ? 0xFF : (uint8_t)((s_seed * 31 + i * i) % 8);

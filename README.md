@@ -1,10 +1,10 @@
 <h1 align="center"><img src="docs/images/logo.png" alt="Breath of Fire III Recomp" width="720"></h1>
 
-**Breath of Fire III** (PlayStation, USA) as a native game for Windows, Linux and Android: widescreen up to 32:9, 3D up to 16 times sharper, smooth
-motion, save anywhere, rewind, a Field Guide, a randomizer, Archipelago, music and picture packs, hacks and translations, and about a hundred
-settings, all changed in the launcher or **while you play with Esc**. It is built on [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) from your own disc.
+**Breath of Fire III** (PlayStation, USA) as a native game for Windows, Linux and Android: loading in moments, widescreen up to 32:9, 3D up to 16 times
+sharper, smooth motion, save anywhere, rewind, a Field Guide, a randomizer, Archipelago, music and picture packs, hacks and translations, and about a
+hundred settings, all changed in the launcher or **while you play with Esc**. It is built on [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) from your own disc.
 
-**It plays like the original until you turn something on.** You never edit a file.
+**It plays like the original until you turn something on. Only the PlayStation's waiting is gone,** and even that you can have [back](#less-waiting). You never edit a file.
 
 [**Download**](https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/latest) · [**Is it supported?**](#is-it-supported) · [Quick start](#quick-start) · [Esc menu](#the-in-game-menu-press-esc) ·
 [Features](#features) · [Controls](#controls) · [Launcher](#the-companion-launcher) · [**FAQ**](#faq) · [Every setting](docs/SETTINGS.md) · [Report a bug](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/new/choose)
@@ -28,8 +28,8 @@ settings, all changed in the launcher or **while you play with Esc**. It is buil
 | | Supported? | How |
 |---|---|---|
 | **Windows 10 and 11** (64-bit) | **Yes** | [Quick start](#quick-start) |
-| **Linux** (64-bit), Steam Deck | **Yes, new** | It starts on six distributions in our tests. Nobody has played it there yet: [docs/LINUX.md](docs/LINUX.md) |
-| **Android 8 or newer** (64-bit ARM) | **Yes, new: please test** | We could only try it in an emulator, never on a real phone: [docs/ANDROID.md](docs/ANDROID.md) |
+| **Linux** (64-bit), Steam Deck | **Yes, new** | It starts on six distributions in our tests, and players have it running. A Steam Deck has not been tried yet: [docs/LINUX.md](docs/LINUX.md) |
+| **Android 8 or newer** (64-bit ARM) | **Yes, new: please test** | Players have it running on their phones; we ourselves can only try it in an emulator: [docs/ANDROID.md](docs/ANDROID.md) |
 | **Mac** | **No** | |
 | **Widescreen** 16:9, 21:9, 32:9 | **Yes** | Page **Picture** |
 | **Definitive Edition's changes**, one by one | **Yes, built in** | 14 switches on the page **Definitive** |
@@ -73,7 +73,7 @@ More in [docs/LINUX.md](docs/LINUX.md).
 
 **Android:** open `breathoffire3-x.y.z-android-arm64.apk` on the phone or tablet, and choose your disc in the app. More in [docs/ANDROID.md](docs/ANDROID.md).
 
-**RecompLauncher:** the download has the file [RecompLauncher](https://recomplauncher.com) needs, with 97 of the settings. Add the unzipped folder there as a build of your own.
+**RecompLauncher:** the download has the file [RecompLauncher](https://recomplauncher.com) needs, with most of the settings. Add the unzipped folder there as a build of your own.
 
 ## The original and this, at the same spot
 
@@ -132,6 +132,7 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
 | | |
 |---|---|
 | **Picture** | [Widescreen up to 32:9](#picture) · 3D up to 16x · steady 3D · smooth motion · old-screen looks · colour-blind filters |
+| **Less waiting** | [Fast loading and short fades](#less-waiting), on from the start · battles and text at any speed · straight to the title |
 | **Play** | [Always run](#play) · fast or instant text · battle speed to 4x · random battles from none to 4x · experience and zenny to 16x · mouse |
 | **Cheats** | [Nobody falls](#cheats) · endless AP · max stats · one-hit battles · items that stay · sure finds |
 | **Saving and time** | [12 save states with pictures](#saving-and-time) · rewind · fast-forward · speedrun timer · lifetime numbers |
@@ -172,6 +173,21 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
 <p align="center">
   <img src="docs/images/looks.jpg" alt="The same place with no look, as on a curved television and as on a handheld" width="98%">
 </p>
+
+### Less waiting
+
+The PlayStation read everything from a disc, bit by bit, behind a black picture. Here nothing waits for a disc and the fades are short, from the first start:
+
+| | PlayStation | Here |
+|---|---|---|
+| The menu opens | 1.5 s | 0.3 s |
+| Through a door into a town | 3.8 s | 0.7 s |
+| Through a door, with other music behind it | 5 to 6 s | 0.8 s |
+| From START at the title to your saved game | 25 s | 5.5 s |
+
+- **Loading** and **Transitions** on the page **Comfort** (**Esc**) bring the original waiting back, each on its own. Story scenes keep their own pace either way.
+- Nights at an inn or a camp pass at the press of a button.
+- **Opening: Skip** goes straight to the title.
 
 ### Play
 
@@ -292,9 +308,11 @@ interpreter, and the console's picture and sound chips are recreated in software
 
 **The game does not start, or the window stays black.** Update your graphics driver; the game needs OpenGL 3.3. Then make a [problem report](#the-project).
 
-**It runs slowly.** Lower **3D sharpness** first, then turn off **Smooth motion** and the looks.
+**It runs slowly.** Lower **3D sharpness** first, then turn off **Smooth motion** and the looks. If that does not help, send a [problem report](#the-project): it says how fast the game ran and where it was slow.
 
-**Is there a version for Android, Mac or Steam Deck?** Android: yes, since 0.1.1, with touch controls: [docs/ANDROID.md](docs/ANDROID.md). It has not been tried on a real phone yet, so please say how it runs on yours. The Linux version is for the Steam Deck too, but nobody has tried it on one yet. There is none for Mac.
+**The sound crackles.** Choose a longer **Sound delay** on the page **Sound**.
+
+**Is there a version for Android, Mac or Steam Deck?** Android: yes, since 0.1.1, with touch controls: [docs/ANDROID.md](docs/ANDROID.md). We have no phone to test on, so please say how it runs on yours. The Linux version is for the Steam Deck too, but nobody has tried it on one yet. There is none for Mac.
 
 **How do I update?** Companion, **Updates**. Or unzip the new version over the old one. Saves and settings stay.
 
@@ -313,7 +331,7 @@ a copy** does the opposite. Save states from emulators don't work.
 
 ### Playing
 
-**Everything looks like the original. Where are the features?** They are off until you turn them on. Press **Esc**.
+**Everything looks like the original. Where are the features?** All but the faster loading are off until you turn them on. Press **Esc**.
 
 **How do I open the settings on a controller?** The guide button (Xbox or PS button), both sticks pressed in, or Select+R1.
 

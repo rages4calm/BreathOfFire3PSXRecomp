@@ -10,9 +10,11 @@
   <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
   <application android:allowBackup="false" android:label="Breath of Fire III" android:icon="@mipmap/icon" android:roundIcon="@mipmap/icon"
       android:appCategory="game" android:isGame="true" android:supportsRtl="true" android:hardwareAccelerated="true">
+    <!-- The game keeps its own size and speed: no smaller picture and no fewer pictures made for it by the phone. -->
+    <meta-data android:name="android.game_mode_config" android:resource="@xml/game_mode_config" />
     <activity android:name="org.breathoffire3.companion.GameActivity" android:process=":game" android:exported="false"
-        android:theme="@style/GameTheme" android:launchMode="singleTop" android:screenOrientation="fullUser" android:resizeableActivity="true"
-        android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|navigation|layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|density" />
+        android:theme="@style/GameTheme" android:launchMode="singleTop" android:screenOrientation="fullUser" android:resizeableActivity="true" android:preferMinimalPostProcessing="true"
+        android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|navigation|layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|density|mcc|mnc|touchscreen|colorMode" />
     <!-- Before .NET's own provider in the game's process: see FolderFirst.java. -->
     <provider android:name="org.breathoffire3.companion.FolderFirst" android:authorities="org.breathoffire3.companion.folder" android:process=":game"
         android:exported="false" android:initOrder="2147483647" />

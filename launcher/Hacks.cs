@@ -161,9 +161,17 @@ public sealed class Hacks(string folder)
             var place = PackageFolder(game, entry.Id);
             Directory.CreateDirectory(Path.GetDirectoryName(place)!);
             if (Directory.Exists(place)) Directory.Delete(place, recursive: true);
-            Directory.Move(package, place);
+            MoveFolder(package, place);
         }
         finally { try { Directory.Delete(work, recursive: true); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { } }
+    }
+
+    /// <summary>Windows does not move a folder while a virus scanner looks through its new files.</summary>
+    internal static void MoveFolder(string from, string to)
+    {
+        for (var left = 30; ; left--)
+            try { Directory.Move(from, to); return; }
+            catch (Exception error) when (left > 0 && error is IOException or UnauthorizedAccessException) { Thread.Sleep(200); }
     }
 
     private IDiscBytes Changed(Entry entry, DiscImage disc, IDiscBytes own, string temporary, IProgress<double>? progress, CancellationToken cancel)

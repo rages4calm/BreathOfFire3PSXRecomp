@@ -56,6 +56,24 @@ internal static class Program
                 shape.Close();
                 Check(true, $"the launcher comes to rest at {wide} x {high}");
             }
+            // And on every page of every shape no words lie on others or leave the screen. The narrow ones are phones with the largest display zoom.
+            var pages = controller.Definition.Options.Select(option => "section:" + option.Section).Distinct().Where(page => page != "section:RetroAchievements").Concat(new[] { "play", "saves", "retroachievements", "tools" }).ToArray();
+            var tangled = new List<string>();
+            foreach (var (wide, high) in new[] { (320, 640), (360, 740), (384, 832), (412, 915), (640, 320), (740, 360), (832, 384), (915, 412), (600, 960), (1067, 576), (800, 1280) })
+            {
+                var all = new CompanionView(new LauncherController(Adapter()), launches);
+                var shape = new Window { Width = wide, Height = high, Content = all };
+                shape.Show();
+                foreach (var page in pages)
+                {
+                    all.Navigate(page);
+                    for (var i = 0; i < 6; i++) { Pump(); Thread.Sleep(5); }
+                    tangled.AddRange(Tangled(shape).Select(what => $"{wide} x {high}, {page}: {what}"));
+                }
+                shape.Close();
+            }
+            foreach (var what in tangled.Take(60)) Console.WriteLine("WORDS " + what);
+            Check(tangled.Count == 0, $"no words lie on others or leave the screen ({tangled.Count} do)");
             var window = new Window { Width = 412, Height = 915, Content = view };
             window.Show(); Pump();
             Button? Find(string name) => window.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == name);
@@ -88,7 +106,7 @@ internal static class Program
             Check(again.CheckReady(GameAdapter.Original, again.ReadSettings(GameAdapter.Original).Values).Ready, "it is still right after a restart");
             Look("play");
             Press("play");
-            Check(launches.Plans.Single() is { Executable: HostPlatform.PackageRoute } plan && plan.WorkingDirectory == game && plan.Arguments.Contains("--disc") && plan.Arguments.Contains("--data-dir"), "Play starts the game with it");
+            Check(launches.Plans.Single() is { Executable: HostPlatform.PackageRoute } plan && plan.WorkingDirectory == game && plan.Arguments.Contains("--disc") && plan.Arguments.Contains("--data-dir") && plan.Arguments[plan.Arguments.Count - 1].EndsWith("game.log"), "Play starts the game with it");
 
             foreach (var id in new[] { GameAdapter.FolderId, "video.fullscreen", "video.window_width", "game.mouse", "voice.name", "keys.up", ArchipelagoTools.StoryItemsId })
                 Check(controller.Definition.Options.All(option => option.Id != id), id + " is not shown on a phone");
@@ -143,6 +161,38 @@ internal static class Program
         OptionKind.Key => OptionValue.From("F12"),
         _ => OptionValue.From("something"),
     };
+
+    /// <summary>Texts that lie on each other or leave the window at a side. What a list has scrolled away is looked at too, beside its own neighbours.</summary>
+    private static IEnumerable<string> Tangled(Window window)
+    {
+        var words = new List<(string Text, Visual Block, Visual? List, Rect All, Rect Seen)>();
+        foreach (var block in window.GetVisualDescendants().OfType<TextBlock>())
+        {
+            var text = block.Text ?? block.Inlines?.Text;
+            if (!block.IsEffectivelyVisible || string.IsNullOrWhiteSpace(text) || block.TransformToVisual(window) is not { } place) continue;
+            if (block.GetSelfAndVisualAncestors().Any(up => up.Opacity < 0.05)) continue;      // the other word of a switch
+            var seen = new Rect(0, 0, window.Width, window.Height);
+            foreach (var up in block.GetVisualAncestors())
+                if (up.ClipToBounds && up.TransformToVisual(window) is { } there) seen = seen.Intersect(new Rect(up.Bounds.Size).TransformToAABB(there));
+            var y = block.Padding.Top;
+            foreach (var line in block.TextLayout.TextLines)
+            {
+                var at = new Rect(block.Padding.Left + line.Start, y, line.Width, line.Height).TransformToAABB(place);
+                y += line.Height;
+                if (at.Width < 1) continue;
+                if (at.X < -1 || at.Right > window.Width + 1) yield return $"\"{text}\" leaves the screen";
+                words.Add((text, block, block.FindAncestorOfType<ScrollViewer>(), at, at.Intersect(seen)));
+            }
+        }
+        for (var i = 0; i < words.Count; i++)
+            for (var k = i + 1; k < words.Count; k++)
+            {
+                var (a, b) = (words[i], words[k]);
+                if (a.Block == b.Block) continue;
+                var both = a.List == b.List ? a.All.Intersect(b.All) : a.Seen.Intersect(b.Seen);
+                if (both.Width > 1.5 && both.Height > 2.5) yield return $"\"{a.Text}\" on \"{b.Text}\" by {both.Width:0} x {both.Height:0}";
+            }
+    }
 
     private static void Pump() { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); }
 }

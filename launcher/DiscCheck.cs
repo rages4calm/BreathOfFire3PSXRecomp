@@ -50,7 +50,7 @@ public sealed class DiscCheck
             if (game.Serial != Serial) return Wrong(Other(game));
             if (disc.Kind == DiscFileKind.Image) return Wrong("The .cue file that belongs to this .bin is missing. Put it in the same folder and choose it.");
             if (!RightLength(track.Length)) return Wrong("This copy is not the size it should be. It is incomplete, or it was changed with a patch. The game needs an unchanged copy.");
-            if (cache.Find(track.FilePath, track.Offset, track.Length) is not { } hashes)
+            if (cache.Find(track.FilePath, track.Offset, track.Length, FileHashKinds.Sha1) is not { } hashes)
                 return new(Kind.NotChecked, "Your disc has not been checked yet. The first check takes a moment.", disc.Path, track);
             if (sha1s.Contains(hashes.Sha1)) return new(Kind.Right, $"Your disc is right: {Wanted}, version 1.0.", disc.Path);
             return Wrong("This copy differs from the disc the game needs (version 1.0). It is another version, it was changed with a patch, or it was not copied correctly.");
@@ -98,5 +98,5 @@ public sealed class DiscCheck
 
     /// <summary>Reads the whole track once and remembers the result.</summary>
     public Task CheckAsync(DiscTrack track, IProgress<double>? progress, CancellationToken cancellationToken) =>
-        cache.GetAsync(track.FilePath, track.Offset, track.Length, progress, cancellationToken);
+        cache.GetAsync(track.FilePath, track.Offset, track.Length, progress, cancellationToken, FileHashKinds.Sha1);
 }

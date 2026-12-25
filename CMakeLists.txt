@@ -7,6 +7,10 @@ set(PSX_RECOMP_UI OFF CACHE BOOL "Never used in this project" FORCE)
 set(PSXRECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/psxrecomp" CACHE PATH "Shared engine")
 include("${PSXRECOMP_ROOT}/cmake/PsxTitle.cmake")
 psxrecomp_add_title()
+if(ANDROID)                                       # inside the library, calls and variables are reached directly, not through its table of names
+    target_compile_options(psx-runtime PRIVATE -fno-semantic-interposition -fvisibility=hidden $<$<COMPILE_LANGUAGE:CXX>:-fvisibility-inlines-hidden>)
+    target_link_options(psx-runtime PRIVATE -Wl,-Bsymbolic)
+endif()
 
 # The one list of options, for the in-game settings. The launcher reads the same file.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

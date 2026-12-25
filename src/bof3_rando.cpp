@@ -9,7 +9,12 @@
 #include "cpu_state.h"
 #include "func_override.h"
 #include "mod_plugins.h"
+#include "psx_player_file.h"
+#include "psx_sdl.h"
+#include "savestate.h"
+#include "start_refusal.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -50,14 +55,18 @@ std::string fresh_seed() {
     return bof3_rando_hash(bits * 0x9E3779B97F4A7C15u >> 7);
 }
 
-/* [memcard] dir of settings.toml: the toolkit keeps cards and save states there. Everything else in the file stays as it is. */
-void save_folder(const std::string &sub) {
+/* The save folder of this seed or room; empty: the ordinary one. Set before main(), as bof3_options.cpp starts this: made at first use, because a constructor of this file could still run after it. */
+std::string &our_folder() { static std::string folder; return folder; }
+
+/* [memcard] dir of settings.toml: the toolkit keeps cards and save states there. Everything else in the file stays as it is.
+ * False when that did not work. */
+bool save_folder(const std::string &sub) {
     const auto path = in_folder("settings.toml");
-    std::ifstream in(path, std::ios::binary);
-    if (!in.good()) return;
+    std::string all;
+    if (const auto found = psx::read_player_file(path, all); found != psx::PlayerFile::Read) return found == psx::PlayerFile::Missing && sub.empty();
     std::vector<std::string> lines;
+    std::istringstream in(all);
     for (std::string line; std::getline(in, line);) { if (!line.empty() && line.back() == '\r') line.pop_back(); lines.push_back(line); }
-    in.close();
     const auto text = [](const std::string &s) { const auto a = s.find_first_not_of(" \t"); return a == std::string::npos ? std::string() : s.substr(a); };
     int section = -1, row = -1;
     bool inside = false;
@@ -67,36 +76,40 @@ void save_folder(const std::string &sub) {
         else if (inside && line.rfind("dir", 0) == 0 && text(line.substr(3)).rfind("=", 0) == 0) row = i;
     }
     std::string dir;
+    char quote = '"';
     if (row >= 0) {
-        const auto a = lines[row].find('"'), b = lines[row].rfind('"');
-        if (a == std::string::npos || a == b) return;       /* written in a way this does not know: leave it */
+        const auto a = lines[row].find_first_of("\"'"), b = a == std::string::npos ? a : lines[row].find(lines[row][a], a + 1);
+        if (b == std::string::npos) return false;           /* written in a way this does not know: leave it */
+        quote = lines[row][a];
         dir = lines[row].substr(a + 1, b - a - 1);
     }
     const std::string before = dir;
+    our_folder().clear();
     for (const std::string own : {"/rando/", "/ap/"})
         if (const auto mark = dir.rfind(own); mark != std::string::npos && dir.find('/', mark + own.size()) == std::string::npos) dir.erase(mark);
     if (!sub.empty()) dir = (dir.empty() ? "saves" : dir) + "/" + sub;
-    if (dir == before || (before.empty() && dir == "saves")) return;
+    if (dir == before || (before.empty() && dir == "saves")) { our_folder() = sub; return true; }
     if (dir == "saves" && sub.empty()) { if (row >= 0) lines.erase(lines.begin() + row); }
     else {
-        const std::string line = "dir = \"" + dir + "\"";
+        const std::string line = std::string("dir = ") + quote + dir + quote;
         if (row >= 0) lines[row] = line;
         else if (section >= 0) lines.insert(lines.begin() + section + 1, line);
         else { lines.push_back("[memcard]"); lines.push_back(line); }
     }
-    const auto next = in_folder("settings.toml.new");
-    { std::ofstream out(next, std::ios::binary); for (const auto &line : lines) out << line << "\n"; if (!out.good()) return; }
-    std::error_code error;
-    std::filesystem::rename(next, path, error);
+    all.clear();
+    for (const auto &line : lines) all += line + "\n";
+    if (!psx::write_player_file(path, all)) return false;
+    our_folder() = sub;
+    return true;
 }
 
 /* seed.txt: what lies where in this seed. It is written once and read ever after, so an update of the game never moves
  * anything in a game that has begun. */
-bool read_placement(Session &s, const std::filesystem::path &path) {
+bool read_placement(Session &s, const std::filesystem::path &path, bool &old) {
     std::ifstream in(path);
     std::string line;
     if (!std::getline(in, line) || line.rfind("BOF3RANDO/", 0) != 0) return false;
-    size_t places = 0, foes = 0, genes = 0;
+    size_t places = 0, foes = 0, genes = 0, lessons = 0, songs = 0;
     while (std::getline(in, line)) {
         std::istringstream words(line);
         std::string what;
@@ -110,11 +123,20 @@ bool read_placement(Session &s, const std::filesystem::path &path) {
             words >> e;
             for (Bof3Foe &f : s.foes) if (f.name == a) { f.drops[0] = {(uint8_t)b, (uint8_t)c}; f.drops[1] = {(uint8_t)d, (uint8_t)e}; ++foes; }
         } else if (what == "gene" && words >> a >> b && a < kRandoGenes && b < kRandoGenes) { s.genes[a] = (uint8_t)b; ++genes; }
+        else if (what == "lesson" && words >> a >> b && a < 256 && b < 256) { s.lessons[a] = (uint8_t)b; ++lessons; }
+        else if (what == "song" && words >> a >> b && a < 256 && b < 256) { s.tracks[a] = (uint8_t)b; ++songs; }
     }
+    if (!lessons && !songs && (s.choice.masters || s.choice.music)) {
+        /* A file of version 0.1.4 or older. Those left the lessons and the songs where they were on Linux and on phones: a game that began so goes on so. */
+#if !defined(_WIN32)
+        for (int i = 0; i < 256; ++i) s.lessons[i] = s.tracks[i] = (uint8_t)i;
+#endif
+        old = true;
+    } else if (lessons != (s.choice.masters ? bof3_rando_lesson_list().size() : 0) || songs != (s.choice.music ? bof3_rando_track_list().size() : 0)) return false;
     return places == s.things.size() && foes == s.foes.size() && genes == s.genes.size();
 }
 void write_placement(const Session &s, const std::filesystem::path &path) {
-    std::ofstream out(path, std::ios::binary);
+    std::ostringstream out;
     out << BOF3_RANDO_GENERATOR " " << s.hash << "\n# What lies where in this seed. Do not change it: the game reads it at every start.\n";
     const auto &places = bof3_rando_places();
     for (size_t i = 0; i < places.size(); ++i)
@@ -122,6 +144,9 @@ void write_placement(const Session &s, const std::filesystem::path &path) {
     for (const Bof3Foe &f : s.foes)
         out << "foe " << std::hex << f.name << std::dec << " " << (int)f.drops[0].type << " " << (int)f.drops[0].item << " " << (int)f.drops[1].type << " " << (int)f.drops[1].item << "\n";
     for (size_t i = 0; i < s.genes.size(); ++i) out << "gene " << i << " " << (int)s.genes[i] << "\n";
+    if (s.choice.masters) for (const int a : bof3_rando_lesson_list()) out << "lesson " << a << " " << (int)s.lessons[a] << "\n";
+    if (s.choice.music) for (const int t : bof3_rando_track_list()) out << "song " << t << " " << (int)s.tracks[t] << "\n";
+    psx::write_player_file(path, out.str());
 }
 
 const Bof3Thing *thing_at(bool hidden, int flag) {
@@ -173,6 +198,31 @@ int is_gene_found(CPUState *cpu) {
     return 1;
 }
 
+/* The toolkit reads settings.toml for itself, later. When it could not, it took the ordinary save folder; and a file that
+ * nobody can change still names the folder of another seed or room. Better no game than one that saves over the saves of
+ * another. */
+void check_save_folder() {
+    std::string root = savestate_root_dir();
+    std::replace(root.begin(), root.end(), '\\', '/');
+    while (!root.empty() && root.back() == '/') root.pop_back();
+    if (root.empty() || bof3_started_with("--memcard-dir")) return;
+    const auto last = root.rfind('/'), above = last && last != std::string::npos ? root.rfind('/', last - 1) : last;
+    std::string taken = above == std::string::npos ? "" : root.substr(above + 1);
+    const bool seed = taken.rfind("rando/", 0) == 0 && taken.size() == 6 + 8, room = taken.rfind("ap/", 0) == 0 && taken.find('-') != std::string::npos;
+    if (!seed && !room) taken.clear();
+    if (taken == our_folder()) return;
+    const char *title = "Breath of Fire III", *text =
+        "The game was closed to keep your saves safe.\n\n"
+        "It was about to save among the saves of another game, because the save folder could not be read from settings.toml or not be changed there.\n\n"
+        "Start it again. If this comes back, close other programs that use that file, or take away its write protection.";
+    psx_start_refusal_set("foreign_saves", title, text);
+    std::fprintf(stderr, "[rando] %s\n[rando] saves in \"%s\", wanted \"%s\"\n", text, taken.c_str(), our_folder().c_str());
+    if (std::getenv("BOF3_NO_BOXES") == nullptr) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, title, text, nullptr);
+    SDL_Event quit{};
+    quit.type = SDL_QUIT;
+    SDL_PushEvent(&quit);
+}
+
 struct Register {
     Register() {
         func_override_add("bof3.rando.chest", kChest, open_chest, FO_CREDIT_SELF);
@@ -215,8 +265,9 @@ std::string bof3_rando_new_seed() {
 std::string bof3_ini_row(const char *id) {
     static std::map<std::string, std::string> rows;
     static bool read = false;
-    std::string line, section;
-    if (!read) for (std::ifstream in(in_folder("bof3.ini")); std::getline(in, line);) {
+    std::string text, line, section;
+    if (!read) psx::read_player_file(in_folder("bof3.ini"), text);
+    for (std::istringstream in(text); std::getline(in, line);) {
         const auto trim = [](const std::string &t) { const auto a = t.find_first_not_of(" \t\r"); return a == std::string::npos ? std::string() : t.substr(a, t.find_last_not_of(" \t\r") - a + 1); };
         line = trim(line);
         if (!line.empty() && line[0] == '[') section = line.substr(1, line.find(']') - 1);
@@ -231,13 +282,18 @@ void bof3_rando_start() {
     Session &s = session();
     const auto get = bof3_ini_row;
     const auto on = [&](const char *id) { return get(id) == "true"; };
+    const auto saves_in = [](const std::string &sub) {
+        if (save_folder(sub)) return true;
+        std::fprintf(stderr, "[rando] settings.toml could not be changed for the saves in \"%s\"\n", sub.c_str());
+        return false;
+    };
     if (const std::string folder = bof3_ap_start(); !folder.empty()) {
-        save_folder(folder);
+        if (!saves_in(folder)) { bof3_ap_off(); return; }
         std::error_code error;
         std::filesystem::create_directories(in_folder("saves/" + folder), error);
         return;
     }
-    if (!on("randomizer.enabled") || bof3_hack_blocks(bof3_option_find("randomizer.enabled"))) { save_folder(""); return; }
+    if (!on("randomizer.enabled") || bof3_hack_blocks(bof3_option_find("randomizer.enabled"))) { saves_in(""); return; }
     s.seed = get("randomizer.seed").substr(0, 64);
     if (s.seed.empty()) { s.seed = fresh_seed(); s.fresh = true; }
     s.choice = {on("randomizer.chests"), on("randomizer.hidden"), on("randomizer.shops"), on("randomizer.drops"), on("randomizer.genes"), on("randomizer.spells"),
@@ -253,14 +309,15 @@ void bof3_rando_start() {
     std::fill(std::begin(s.hidden), std::end(s.hidden), -1);
     const auto &places = bof3_rando_places();
     for (size_t i = 0; i < places.size(); ++i) (places[i].hidden ? s.hidden : s.chest)[places[i].flag] = (int)i;
-    save_folder("rando/" + s.hash);
+    if (!saves_in("rando/" + s.hash)) return;
     std::error_code error;
     std::filesystem::create_directories(in_folder("saves/rando/" + s.hash), error);
     const auto path = in_folder("saves/rando/" + s.hash + "/seed.txt");
     if (std::filesystem::exists(path, error)) {
         Session kept = s;
-        if (read_placement(kept, path)) s = kept;
-        else std::fprintf(stderr, "[rando] %s is damaged; made again from the seed\n", s.hash.c_str());
+        bool old = false;
+        if (!read_placement(kept, path, old)) std::fprintf(stderr, "[rando] %s is damaged; made again from the seed\n", s.hash.c_str());
+        else { s = kept; if (old) write_placement(s, path); }
     } else write_placement(s, path);
     s.on = true;
     std::fprintf(stderr, "[rando] on, saves in rando/%s\n", s.hash.c_str());
@@ -298,9 +355,10 @@ bool bof3_rando_foe(const uint8_t *nine, Bof3Thing (&drops)[2]) {
     return false;
 }
 
-/* The spoiler file, once the names are in memory. */
+/* The save folder, at the first step. The spoiler file, once the names are in memory. */
 void bof3_rando_step() {
-    static bool done = false;
+    static bool looked = false, done = false;
+    if (!looked) { looked = true; check_save_folder(); }
     if (session().fresh) { session().fresh = false; bof3_option_set("randomizer.seed", session().seed.c_str()); }
     const int mode = psx_mod_read_byte(kGameMode);
     if (done || !bof3_rando_on() || mode < 2 || mode > 6) return;

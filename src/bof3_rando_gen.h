@@ -33,10 +33,10 @@ std::vector<uint8_t> bof3_rando_genes(uint64_t key, const Bof3RandoChoice &choic
 bool bof3_rando_gene_moves(int gene);
 /* lessons[a]: what a master teaches in place of ability a. */
 std::vector<uint8_t> bof3_rando_lessons(uint64_t key, const Bof3RandoChoice &choice);
-extern const std::vector<uint8_t> kRandoLessons;        /* everything masters teach */
+const std::vector<uint8_t> &bof3_rando_lesson_list();   /* everything masters teach */
 /* tracks[t]: what a place plays in place of track t. Only the long songs of places take part. */
 std::vector<uint8_t> bof3_rando_tracks(uint64_t key, const Bof3RandoChoice &choice);
-extern const std::vector<uint8_t> kRandoTracks;
+const std::vector<uint8_t> &bof3_rando_track_list();
 /* The eight groups of nine bytes that a map's random battles are drawn from: eight places and how often. Whoever stands in a
  * group that can be drawn changes places with others of the same map; a group for a scene has 0 in the last byte and stays. */
 bool bof3_rando_groups(uint64_t key, const Bof3RandoChoice &choice, int map, uint8_t *groups);

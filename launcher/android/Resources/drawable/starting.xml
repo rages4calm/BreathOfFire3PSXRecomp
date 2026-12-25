@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the game's window shows until the game itself runs (then java/TouchOverlay.java takes over with the same picture). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:drawable="@color/ground" />
+  <item><bitmap android:src="@mipmap/icon_foreground" android:gravity="center" /></item>
+</layer-list>

@@ -43,3 +43,4 @@ With `"ordered": true`, a split reached before an earlier one is marked as out o
 | --- | --- |
 | `speedrun/current.json` | the run, written at every split: a stream overlay can read it |
 | `speedrun/pb.json` | the best run and the shortest stretch to each split; `pb-own.json` is the same for your own list |
+| `speedrun/pb-fast.json` | the same for runs with **Loading: Fast** or **Transitions: Quick**, which are how the game is shipped since 0.2.0. Such a run saves minutes, so it is never compared with one at the PlayStation's pace; `pb-own-fast.json` is the one for your own list |

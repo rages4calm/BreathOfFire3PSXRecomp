@@ -3,8 +3,8 @@
 The same game and the same Companion, as an app. You need your own **Breath of Fire III (USA)** PlayStation disc as a file, as on
 Windows. Nothing of the game is included.
 
-**New in 0.1.1, and tested in an Android emulator only.** Nobody has tried it on a real phone yet, so speed and sound there are unknown. If you do,
-please [say how it went](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues).
+**We test it in an Android emulator only.** What we know about real phones comes from players, so please
+[say how it went](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues), with the name of the phone.
 
 1. Copy your disc to the phone or tablet: a `.chd`, or the big `.bin` file (Track 1).
 2. Download `breathoffire3-x.y.z-android-arm64.apk` there and open it. Android asks once to allow installing from your browser or file
@@ -19,13 +19,25 @@ changes who leads, the one at the top right looks around, and both turn pages in
 
 The **…** button opens the pause panel: settings, save states, rewind, START and SELECT, **Touch controls** (size, visibility,
 vibration, labels, left-handed, high contrast) and **Move buttons**, where you drag each button where you want it, make it bigger or hide it.
-**Settings** there is the same menu as Esc on a computer.
+**Settings** there is the same menu as Esc on a computer. Tap a line to read about it, tap its value to change it, and slide the list for
+more. With the phone held sideways the touch buttons step aside while it is open; **Close** brings them back.
 
 Tap the picture to use the game's own menus. It can be switched off under **Touch controls**.
 
 **Buttons that do nothing?** Get the newest version first. If they still do nothing: Companion, **Tools**, **Problem report**, and send the text to us.
 
 With a controller connected, the buttons on the screen go away when you use it. Touch the screen to bring them back.
+
+## If it is slow
+
+- **3D sharpness** (Picture) is what costs most. Try **2x** or **Original** first, and switch **Smooth edges** off.
+- Switch your phone's **power saving** off. It slows the processor down.
+- A hot phone slows itself down. Take it off the charger or out of its case, and let it cool.
+- **Smooth motion** and **Rewind** cost speed on older phones. Both are off as shipped.
+- The app asks for a 60 Hz screen, which fits the game. If your phone has a setting of its own for it, 60 Hz is the right one.
+
+Still slow? Play for a few minutes where it is slow, close the game, then Companion, **Tools**, **Problem report**. It says how fast the game
+ran, how hot the phone was and how much memory was free. You choose who gets it.
 
 ## Saves
 

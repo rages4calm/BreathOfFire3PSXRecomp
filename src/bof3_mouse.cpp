@@ -8,6 +8,7 @@
 #include "bof3_touch.h"
 #include "cpu_state.h"
 #include "func_override.h"
+#include "host_overlay.h"
 #include "mod_plugins.h"
 #include "psx_sdl.h"
 
@@ -30,6 +31,8 @@ struct Hand { int x = 0, y = 0; uint32_t from = 0; int age = 99; } s_hand;
 struct Pointer { float x = 0, y = 0; bool left = false, right = false, there = false; } s_test;
 bool s_testing = false;
 int s_wheel = 0;
+Uint64 s_clicked = 0;                                  /* a quick click or tap is over before the game looks */
+bool s_spent = false;                                  /* the press that closed our own menu is not one for the game */
 std::map<uint32_t, bool> s_columns;                    /* screens where left and right move the hand */
 
 int cursor_draw(CPUState *cpu) {
@@ -47,31 +50,31 @@ uint32_t button(int place) {
 }
 
 /* The pointer in the game's own 320 x 240 picture; in a wide picture x goes on past both sides. */
+Pointer unspent(Pointer p) {
+    s_spent = s_spent && (p.left || p.right);
+    if (s_spent) p.left = p.right = false;
+    return p;
+}
 Pointer pointer() {
-    if (s_testing) return s_test;
+    if (s_testing) return unspent(s_test);
     Pointer p;
+    const bool clicked = s_clicked && SDL_GetTicks() - s_clicked < 250;
+    s_clicked = 0;
     SDL_Window *window = SDL_GetMouseFocus();
-    if (!window || SDL_GetKeyboardFocus() != window) return p;
-    int ww = 0, wh = 0;
-    SDL_GetWindowSize(window, &ww, &wh);
-    if (ww < 1 || wh < 1) return p;
+    PsxHostPicture at;
+    if (!window || SDL_GetKeyboardFocus() != window || !psx_host_picture(&at) || at.w < 1 || at.h < 1) return p;
 #if defined(PSX_SDL3)
     float mx = 0, my = 0;
 #else
     int mx = 0, my = 0;
 #endif
     const uint32_t buttons = SDL_GetMouseState(&mx, &my);
-    double shape = 4.0 / 3;
-    const char *wish = bof3_option_get("picture.shape");
-    if (!std::strcmp(wish, "window")) shape = std::min(32.0 / 9, std::max(4.0 / 3, (double)ww / wh));
-    else if (const char *colon = std::strchr(wish, ':')) shape = std::atof(wish) / std::atof(colon + 1);
-    const double size = std::min((double)wh, ww / shape) / 240;
-    p.x = (float)((mx - ww / 2.0) / size + 160);
-    p.y = (float)((my - wh / 2.0) / size + 120);
-    p.left = buttons & SDL_BUTTON(SDL_BUTTON_LEFT);
+    p.x = at.column + (mx - at.x) / at.w * at.columns;
+    p.y = at.line + (my - at.y) / at.h * at.lines;
+    p.left = clicked || buttons & SDL_BUTTON(SDL_BUTTON_LEFT);
     p.right = buttons & SDL_BUTTON(SDL_BUTTON_RIGHT);
     p.there = true;
-    return p;
+    return unspent(p);
 }
 
 /* Moving the hand: one press, a look at what it did, the next press. */
@@ -201,6 +204,7 @@ uint32_t mouse() {
     static int held = 0, click = 0, click_age = 0, shown = 0;
     if (s_hand.age < 99) ++s_hand.age;
     if (s_other.age < 99) ++s_other.age;
+    if (s_spent) { was.left = was.right = false; held = click = 0; }
     const Pointer p = pointer();
     uint32_t out = 0;
     if (p.there) {
@@ -312,4 +316,9 @@ struct Register {
 } s_register;
 }  // namespace
 
+/* Whether the mouse button, or a finger on the picture, is down. The opening movie asks, whatever the option Mouse says. */
+bool bof3_mouse_click(void) { return pointer().left; }
+
+void bof3_mouse_clicked() { s_clicked = SDL_GetTicks(); }
+void bof3_mouse_spent() { s_spent = true; }
 void bof3_mouse_wheel(int steps) { s_wheel = std::clamp(s_wheel + steps, -12, 12); }

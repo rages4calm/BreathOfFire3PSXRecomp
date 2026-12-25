@@ -130,20 +130,31 @@ public sealed class MainActivity : AvaloniaMainActivity
     private string DescribeDevice()
     {
         var text = new System.Text.StringBuilder($"{Build.Manufacturer} {Build.Model}, Android {Build.VERSION.Release}, page size {Environment.SystemPageSize}");
+        // What makes a game slow on a phone that is fast enough: heat, power saving, too little memory.
+        if (OperatingSystem.IsAndroidVersionAtLeast(31)) text.Append($", {Build.SocManufacturer} {Build.SocModel}");
+        var memory = new ActivityManager.MemoryInfo();
+        ((ActivityManager)GetSystemService(ActivityService)!).GetMemoryInfo(memory);
+        var power = (PowerManager)GetSystemService(PowerService)!;
+        text.Append($"\nmemory {memory.AvailMem >> 20} of {memory.TotalMem >> 20} MB free, power saving {(power.IsPowerSaveMode ? "on" : "off")}");
+        if (OperatingSystem.IsAndroidVersionAtLeast(29)) text.Append($", heat {power.CurrentThermalStatus}");
+        if ((OperatingSystem.IsAndroidVersionAtLeast(30) ? Display : WindowManager?.DefaultDisplay) is { } screen)
+            text.Append($"\nscreen {screen.GetMode()?.PhysicalWidth} x {screen.GetMode()?.PhysicalHeight}, density {Resources?.DisplayMetrics?.Density}, {screen.RefreshRate:0.#} Hz of {string.Join(" ", (screen.GetSupportedModes() ?? []).Select(mode => $"{mode.RefreshRate:0.#}").Distinct())}");
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
             foreach (var end in ((ActivityManager)GetSystemService(ActivityService)!).GetHistoricalProcessExitReasons(PackageName, 0, 5))
                 text.Append($"\n{DateTimeOffset.FromUnixTimeMilliseconds(end.Timestamp).LocalDateTime:g} {(end.ProcessName?.EndsWith(GameLauncher.ProcessSuffix) == true ? "game" : "launcher")} ended: reason {end.Reason}, status {end.Status}, {end.Description}");
         return text.ToString();
     }
 
-    /// <summary>What the game wrote about itself. Android keeps it in the system's log for a while, and an app may read its own lines there.</summary>
+    /// <summary>What the game and SDL wrote since the game's last start. Android keeps it for a while, and an app may read its own lines there.
+    /// The game keeps a log of its own too (logs/game.log), but not of what goes wrong before that is open.</summary>
     private static string? GameLog()
     {
         try
         {
-            using var log = Java.Lang.Runtime.GetRuntime()!.Exec(new[] { "logcat", "-d", "-v", "time", "-t", "2000", "psxrecomp:V", "SDL:W", "*:S" });
+            using var log = Java.Lang.Runtime.GetRuntime()!.Exec(new[] { "logcat", "-d", "-v", "time", "psxrecomp:V", "SDL:W", "*:S" });
             using var reader = new StreamReader(log!.InputStream!);
-            return reader.ReadToEnd();
+            var all = reader.ReadToEnd();
+            return all.LastIndexOf("psxrecomp: main() entered", StringComparison.Ordinal) is > 0 and var start ? all[(all.LastIndexOf('\n', start) + 1)..] : all;
         }
         catch (Java.Lang.Exception) { return null; }
         catch (IOException) { return null; }
@@ -193,18 +204,32 @@ internal sealed class GameLauncher(Activity owner) : IGameLaunchService
         if (code != RequestCode) return false;
         if (result == Restart && pending is not null && last is not null)
         {
-            // The old process is on its way out; a moment later its name is free for the new one.
-            new Handler(Looper.MainLooper!).PostDelayed(() => owner.StartActivityForResult(last, RequestCode), 1500);
+            StartAgain(last, 0);
             return true;
         }
         var run = pending; pending = null;
         run?.TrySetResult();
         return true;
     }
+
+    /// <summary>The old process is on its way out. Its name is free for the new one as soon as it is gone.</summary>
+    private void StartAgain(Intent intent, int waited)
+    {
+        var there = ((ActivityManager)owner.GetSystemService(Context.ActivityService)!).RunningAppProcesses?.Any(process => process.ProcessName == owner.PackageName + ProcessSuffix) == true;
+        if (waited > 0 && !there || waited >= 1500) owner.StartActivityForResult(intent, RequestCode);
+        else new Handler(Looper.MainLooper!).PostDelayed(() => StartAgain(intent, waited + 50), 50);
+    }
 }
 
 [Application]
 public sealed class CompanionAndroidApp(nint reference, Android.Runtime.JniHandleOwnership ownership) : AvaloniaAndroidApplication<CompanionApp>(reference, ownership)
 {
+    /// <summary>The game's own process shows nothing of the Companion, so there it is not started at all.</summary>
+    public override void OnCreate()
+    {
+        var process = OperatingSystem.IsAndroidVersionAtLeast(28) ? ProcessName : File.ReadAllText("/proc/self/cmdline").TrimEnd('\0');
+        if (process?.EndsWith(GameLauncher.ProcessSuffix, StringComparison.Ordinal) != true) base.OnCreate();
+    }
+
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) => base.CustomizeAppBuilder(builder).WithInterFont();
 }

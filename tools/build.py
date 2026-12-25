@@ -10,6 +10,7 @@ project. Here only the boot program is extracted, into the ignored build/.
 import argparse
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -30,12 +31,13 @@ def android(mode):
     ndk = Path(os.environ.get("ANDROID_NDK_HOME") or sorted((Path(os.environ.get("ANDROID_HOME") or Path(os.environ["LOCALAPPDATA"]) / "Android/Sdk") / "ndk").iterdir())[-1])
     kept = Path.home() / ".local/share/retcomm/toolchains/cmake-clang-v1/latest/bin"           # where the toolkit keeps its compiler
     tool = {n: shutil.which(n, path=str(kept)) or shutil.which(n) or sys.exit(f"{n} is missing") for n in ("cmake", "ninja", "clang", "clang++")}
+    tool = {n: re.sub(r"(?i)\.exe$", ".exe", path) for n, path in tool.items()}               # another spelling is another compiler for CMake: it starts over, without zlib
     build = ROOT / "build" / (mode + "-android")
     options = {"CMAKE_MAKE_PROGRAM": tool["ninja"], "CMAKE_BUILD_TYPE": "Release", "CMAKE_TOOLCHAIN_FILE": ndk / "build/cmake/android.toolchain.cmake",
                "ANDROID_ABI": "arm64-v8a", "ANDROID_PLATFORM": "android-26", "ANDROID_STL": "c++_static", "PSX_PGO": "", "PSX_ZLIB_FETCH": "ON",
                "PSXRECOMP_HOST_C_COMPILER": tool["clang"], "PSXRECOMP_HOST_CXX_COMPILER": tool["clang++"], "PSXRECOMP_FORCE_SETUP_HOST": "OFF",
                "PSXRECOMP_ALLOW_NO_BIOS": "OFF", "PSXRECOMP_REQUIRE_GAME_C": "ON", "PSXRECOMP_BIOS_EMITTER_BUILD_DIR": ENGINE / "recompiler/build",
-               "PSX_DEBUG_TOOLS": "ON" if mode == "debug" else "OFF", "PSX_RECOMP_UI": "OFF", "PSX_BUILD_MODE": mode, "PSX_HOST_OSD": "ON",
+               "PSX_DEBUG_TOOLS": "ON" if mode == "debug" else "OFF", "PSX_HEADROOM_COUNTERS": "ON" if mode == "debug" else "OFF", "PSX_RECOMP_UI": "OFF", "PSX_BUILD_MODE": mode, "PSX_HOST_OSD": "ON",
                "PSXRECOMP_ROOT": ENGINE, "Python3_EXECUTABLE": sys.executable}
     run(tool["cmake"], "-S", ROOT, "-B", build, "-G", "Ninja", *(f"-D{k}={v.as_posix() if isinstance(v, Path) else str(v).replace(chr(92), '/')}" for k, v in options.items()))
     run(tool["cmake"], "--build", build, "--parallel", os.environ["CMAKE_BUILD_PARALLEL_LEVEL"], "--target", "psx-runtime")
@@ -64,8 +66,8 @@ def main():
     if a.step != "generate" and a.android:
         android(a.mode)
     elif a.step != "generate":
-        # The debug build is the one tools/robot drives: full speed, with the toolkit's remote control in.
-        options = ("-DPSX_RECOMP_UI=OFF", "-DPSX_DEBUG_TOOLS=" + ("ON" if a.mode == "debug" else "OFF"),
+        # The debug build is the one tools/robot drives: full speed, with the toolkit's remote control in. Only that one reads the counters.
+        options = ("-DPSX_RECOMP_UI=OFF", *(f"-D{name}=" + ("ON" if a.mode == "debug" else "OFF") for name in ("PSX_DEBUG_TOOLS", "PSX_HEADROOM_COUNTERS")),
                    "-DPSX_BUILD_MODE=" + a.mode, "-DPSX_HOST_OSD=ON",
                    "-DCMAKE_BUILD_TYPE=" + ("Debug" if a.mode == "quick" else "Release"),
                    "-DPSXRECOMP_ROOT=" + ENGINE.as_posix(),

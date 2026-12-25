@@ -25,6 +25,7 @@
 #include "bof3_touch.h"
 #include "bof3_voice.h"
 #include "host_keymap.h"
+#include "mod_plugins.h"
 #include "psx_menu_host.h"
 #include "psx_sdl.h"
 #if defined(PSX_SDL3)
@@ -64,7 +65,7 @@ struct Menu {
     std::mutex mutex;
     const PsxMenuHost *host = nullptr;
     SDL_Window *window = nullptr;
-    std::atomic<bool> open{false};
+    std::atomic<bool> open{false}, ready{false}, on_saves{false};      /* a phone's own thread asks for these (bof3_touch.cpp) */
     bool dirty = true, restart = false, pad = false;   /* pad: the last input came from a controller */
     int list = 0;                       /* the list of the guide that is open */
     int page = 0, row = 0, top = 0, shown = 1;   /* page 0 is the game page, the last one is the save states */
@@ -80,6 +81,7 @@ struct Menu {
     Act held = NONE;
     Uint64 repeat_at = 0;
     int stick_x = 0, stick_y = 0;
+    bool finger = false;                               /* one is down, and it went down in this menu */
     /* canvas */
     int w = 0, h = 0, scale = 1;
     std::vector<uint32_t> px;
@@ -87,13 +89,30 @@ struct Menu {
     int thumb_slot = -1;
     /* GL */
     GLuint program = 0, vao = 0, texture = 0, clock = 0, caption = 0;
-    int tex_w = 0, tex_h = 0;
-} m;
+    GLint place_of_t = 0;                              /* the picture, in the shader */
+};
+Menu &m = *new Menu;                    /* never destroyed: a phone still asks while the game ends */
 
 #if defined(__ANDROID__)
 constexpr const char *kYes = "OK";
 #else
 constexpr const char *kYes = "Enter";
+#endif
+
+/* A phone in the player's hands: rows that a finger can hit, and letters as large on a screen of many dots as on one of few. */
+#if defined(__ANDROID__)
+bool by_touch() { return !m.pad; }
+bool upright() { return bof3_touch_below() != 0; }     /* the touch buttons lie under the picture; sideways they are gone while this is open (TouchLayout.java) */
+float dots() { return m.window ? SDL_GetDisplayContentScale(SDL_GetDisplayForWindow(m.window)) : 0; }      /* in one of Android's own points */
+#elif !defined(PSX_NO_DEBUG_TOOLS)
+struct { float dots = 0; bool upright = false; } s_phone;      /* the test at the end of this file plays a phone */
+bool by_touch() { return s_phone.dots > 0; }
+bool upright() { return s_phone.upright; }
+float dots() { return s_phone.dots; }
+#else
+constexpr bool by_touch() { return false; }
+constexpr bool upright() { return false; }
+constexpr float dots() { return 0; }
 #endif
 int page_count() { return bof3_page_count() + 3 + bof3_masters_on() + bof3_guide_on() + bof3_stats_page_on(); }
 int slots_page() { return page_count() - 1; }
@@ -143,9 +162,10 @@ bool usable(const Bof3Option &o) {
 }
 void set_value(const Bof3Option &o, const std::string &value) {
     if (o.own) {
-        bof3_option_set(o.id, value.c_str());
-        if (!std::strcmp(o.id, "archipelago.enabled")) { m.restart = true; m.note = "Starts working after a restart."; }
+        const int done = bof3_option_set(o.id, value.c_str());
+        if (!std::strcmp(o.id, "archipelago.enabled") || !std::strcmp(o.id, "sound.delay")) { m.restart = true; m.note = "Starts working after a restart."; }
         if (!std::strncmp(o.id, "randomizer.", 11)) { m.restart = true; m.note = "Starts a new game when the game restarts."; }
+        if (done == 2) m.note = "Not saved: bof3.ini is in use or write-protected.";
         return;
     }
     const int done = value.empty() ? m.host->setting_reset(o.id) : m.host->setting_set(o.id, value.c_str());
@@ -221,6 +241,8 @@ void build() {
             if (o->page != m.page - 1) continue;
 #if defined(__ANDROID__)
             if (o->desktop) continue;
+#else
+            if (o->desktop && dots() > 0) continue;
 #endif
             Row r; r.kind = Row::OPTION; r.option = o; r.label = o->label; r.help = o->help; r.live = usable(*o);
             const std::string value = bof3_hack_blocks(o) ? o->def : value_of(*o);
@@ -259,7 +281,18 @@ void fill(int x, int y, int w, int h, uint32_t c) {
         }
 }
 int width(const std::string &s, int size = 1) { return (int)s.size() * 8 * size; }
+std::string cut(const std::string &s, int room) { return width(s) <= room ? s : s.substr(0, (size_t)std::max(3, room / 8 - 2)) + ".."; }
+#if !defined(PSX_NO_DEBUG_TOOLS)
+struct Said { int x, y, w, h; std::string text; };
+std::vector<Said> *s_said = nullptr;                   /* a test wants to know what stands where */
+#endif
 void write(int x, int y, const std::string &s, uint32_t c, int size = 1) {
+#if !defined(PSX_NO_DEBUG_TOOLS)
+    if (s_said && s.find_first_not_of(' ') != std::string::npos) {
+        const int first = (int)s.find_first_not_of(' '), last = (int)s.find_last_not_of(' ');
+        s_said->push_back({x + first * 8 * size, y, (last - first + 1) * 8 * size, 8 * size, s});
+    }
+#endif
     for (const char ch : s) {
         if (ch > 32 && ch < 127)
             for (int row = 0; row < 8; ++row)
@@ -273,49 +306,70 @@ std::vector<std::string> wrap(const std::string &s, size_t across) {
     size_t at = 0;
     while (at < s.size()) {
         const size_t space = std::min(s.find(' ', at), s.size());
-        const std::string word = s.substr(at, space - at);
+        std::string word = s.substr(at, space - at);
         if (!lines.back().empty() && lines.back().size() + 1 + word.size() > across) lines.emplace_back();
         if (!lines.back().empty()) lines.back() += ' ';
+        while (word.size() > across && across) {           /* an address longer than the line goes on behind a dot */
+            const size_t dot = word.rfind('.', across - 1), end = dot == std::string::npos ? across : dot + 1;
+            lines.back() += word.substr(0, end);
+            word.erase(0, end);
+            lines.emplace_back();
+        }
         lines.back() += word;
         at = space + 1;
     }
     return lines;
 }
-constexpr int kRowHeight = 16, kHead = 54, kFoot = 24, kHelp = 60;
+constexpr int kHelp = 60;
 constexpr int kThumbW = 128, kThumbH = 96;     /* the toolkit gives this size only (savestate.h) */
-struct Box { int x, w, tabs_y; } box;
+/* Where everything lies. The rows end at `edge`; on a phone held sideways the help has a column of its own beside them. */
+struct Shape { int x, w, left, edge, head, foot, row; } shape = {0, 0, 0, 0, 54, 24, 16};     /* asked for before the first picture: the mouse moves while the menu opens */
 struct Tab { int x, w; };
 std::vector<Tab> g_tabs;
+struct Spot { int x, y, w, h; Act act; };              /* the menu's own buttons, for a finger */
+std::vector<Spot> g_spots;
+
+int scale_for(int fb_w, int fb_h) {
+    const int scale = std::max(1, std::min((fb_h + 60) / 300, fb_w / 300));
+    /* Many dots on a small screen: letters of twelve points, where there is room for them. */
+    return dots() > 0 ? std::max(scale, std::min({(int)(1.5f * dots() + 0.5f), fb_w / 320, fb_h / 236})) : scale;
+}
 
 void paint(int fb_w, int fb_h) {
-    m.scale = std::max(1, (fb_h + 60) / 300);
-    m.scale = std::max(1, std::min(m.scale, fb_w / 300));
+    m.scale = scale_for(fb_w, fb_h);
     m.w = fb_w / m.scale; m.h = fb_h / m.scale;
     m.px.assign((size_t)m.w * m.h, kShade);
-    box.w = std::min(m.w - 8, 440); box.x = (m.w - box.w) / 2;
-    const int x = box.x, w = box.w, left = x + 14, right = x + w - 14;
-#if defined(__ANDROID__)
-    const bool touch = !m.pad, beside = touch && !bof3_touch_below();
-#else
-    const bool touch = false, beside = false;
-#endif
-    /* On a narrow screen the direction pad and the Back button lie over the lower corners: the text there keeps between them. */
-    const int text_left = beside ? std::max(left, 104) : left, text_right = beside ? std::min(right, m.w - 112) : right;
-    for (int j = 0; j < m.h; ++j) std::fill_n(m.px.begin() + (size_t)j * m.w + x, w, j < 30 || j >= m.h - kFoot ? kBar : kPanel);
+    const bool slots = m.page == slots_page(), touch = by_touch(), wide = touch && !upright(), split = wide && m.w >= 480;
+    const int side = wide && m.w * 10 > m.h * 19 ? 24 : 4;             /* the round corners and the camera of a long phone */
+    const int w = std::min(m.w - 2 * side, split ? 640 : 440), x = (m.w - w) / 2, left = x + 14, right = x + w - 14;
+    const int edge = split ? left + (right - left) * 62 / 100 : right, head = touch ? 28 : 54, foot = wide ? 28 : 24, row = wide ? 22 : touch ? 20 : 16;
+    shape = {x, w, left, edge, head, foot, row};
+    g_spots.clear();
+    const auto button = [](int bx, int by, int bw, int bh, const char *text, Act act, bool lit = false) {
+        fill(bx, by, bw, bh, lit ? kGold : kStoneDark); fill(bx + 1, by + 1, bw - 2, bh - 2, kSelected);
+        write(bx + (bw - width(text)) / 2, by + (bh - 8) / 2, text, lit ? kGold : kText);
+        g_spots.push_back({bx, by, bw, bh, act});
+    };
+    for (int j = 0; j < m.h; ++j) std::fill_n(m.px.begin() + (size_t)j * m.w + x, w, j < (touch ? head : 30) || j >= m.h - foot ? kBar : kPanel);
     fill(x, 0, 1, m.h, kStoneDark); fill(x + 1, 0, 1, m.h, kStone); fill(x + w - 2, 0, 1, m.h, kStone); fill(x + w - 1, 0, 1, m.h, kStoneDark);
-    write(left, 8, "SETTINGS", kGold, 2);
-    if (m.restart) write(right - width("Restart to apply"), 12, "Restart to apply", kDim);
-    else if (const std::string playing = (bof3_rando_on() ? "Seed " + bof3_rando_seed() : std::string(bof3_hack_name())).substr(0, (size_t)(right - left - 144) / 8); !playing.empty()) write(right - width(playing), 12, playing, kDim);
-    fill(x + 2, 30, w - 4, 1, kStoneDark);
+    if (touch) {
+        button(x + 4, 3, 32, head - 6, "<", PREV);
+        button(x + w - 36, 3, 32, head - 6, ">", NEXT);
+    } else {
+        write(left, 8, "SETTINGS", kGold, 2);
+        if (m.restart) write(right - width("Restart to apply"), 12, "Restart to apply", kDim);
+        else if (const std::string playing = (bof3_rando_on() ? "Seed " + bof3_rando_seed() : std::string(bof3_hack_name())).substr(0, (size_t)(right - left - 144) / 8); !playing.empty()) write(right - width(playing), 12, playing, kDim);
+        fill(x + 2, 30, w - 4, 1, kStoneDark);
+    }
     /* tabs */
     g_tabs.clear();
-    const int pages = page_count();
+    const int pages = page_count(), tabs = touch ? x + 44 : left, tabs_end = touch ? x + w - 44 : right, tabs_y = touch ? 9 : 37;
     int total = 0;
     for (int p = 0; p < pages; ++p) total += width(page_label(p));
-    int gap = (right - left - total) / std::max(1, pages - 1), first = 0, last = pages - 1;
+    int gap = (tabs_end - tabs - total) / std::max(1, pages - 1), first = 0, last = pages - 1;
     if (gap < 8) {                                   /* too many for the panel: the ones around the chosen page */
         gap = 10;
-        const int room = right - left - 24;
+        const int room = tabs_end - tabs - (touch ? 0 : 24);
         int used = width(page_label(m.page));
         for (first = last = m.page;;) {
             const int before = first > 0 ? gap + width(page_label(first - 1)) : 1 << 20, after = last < pages - 1 ? gap + width(page_label(last + 1)) : 1 << 20;
@@ -323,25 +377,24 @@ void paint(int fb_w, int fb_h) {
             else if (used + before <= room) { used += before; --first; }
             else break;
         }
-        if (first > 0) write(left, 37, "<", kDim);
-        if (last < pages - 1) write(right - 8, 37, ">", kDim);
+        if (first > 0 && !touch) write(left, tabs_y, "<", kDim);
+        if (last < pages - 1 && !touch) write(right - 8, tabs_y, ">", kDim);
     }
-    int tx = left + (first > 0 ? 14 : 0);
-    box.tabs_y = 36;
+    int tx = tabs + (first > 0 && !touch ? 14 : 0);
     for (int p = 0; p < pages; ++p) {
         if (p < first || p > last) { g_tabs.push_back({-1000, 0}); continue; }
         const std::string name = page_label(p);
-        write(tx, 37, name, p == m.page ? kGold : kText);
-        if (p == m.page) fill(tx, 47, width(name), 1, kGold);
+        write(tx, tabs_y, name, p == m.page ? kGold : kText);
+        if (p == m.page) fill(tx, tabs_y + 10, width(name), 1, kGold);
         g_tabs.push_back({tx, width(name)});
         tx += width(name) + std::min(gap, 24);
     }
-    fill(x + 2, 50, w - 4, 1, kStoneDark);
+    fill(x + 2, touch ? head - 1 : 50, w - 4, 1, kStoneDark);
     /* rows */
-    const bool slots = m.page == slots_page();
-    const size_t help_across = (size_t)std::max(8, (text_right - text_left) / 8);
+    const int help_x = split ? edge + 22 : left;
+    const size_t help_across = (size_t)std::max(8, (right - help_x) / 8);
     std::vector<std::string> help;
-    int help_h = slots ? kThumbH + 12 : touch ? kHelp + 12 : kHelp;
+    int help_h = split ? 0 : slots ? kThumbH + 12 : kHelp;
     if (!slots && !m.rows.empty()) {                 /* room for the longest text of the page, and for a note under it */
         const Row &r = m.rows[m.row];
         std::string say = r.help;
@@ -350,35 +403,46 @@ void paint(int fb_w, int fb_h) {
         help = wrap(say, help_across);
         size_t most = help.size();
         for (const Row &other : m.rows) most = std::max(most, wrap(other.help, help_across).size());
-        help_h = std::max(help_h, std::min(17 + 11 * (int)most, m.h - kHead - kFoot - 6 - 4 * kRowHeight));
+        if (!split) help_h = std::max(help_h, std::min(17 + 11 * (int)most, m.h - head - foot - 6 - 4 * row));
     }
-    m.shown = std::max(1, (m.h - kHead - kFoot - help_h - 6) / kRowHeight);
+    const int count = (int)m.rows.size();
+    m.shown = std::max(1, (m.h - head - foot - help_h - 6) / row);
     if (m.row < m.top) m.top = m.row;
     if (m.row >= m.top + m.shown) m.top = m.row - m.shown + 1;
-    m.top = std::clamp(m.top, 0, std::max(0, (int)m.rows.size() - m.shown));
-    for (int i = m.top; i < std::min((int)m.rows.size(), m.top + m.shown); ++i) {
+    m.top = std::clamp(m.top, 0, std::max(0, count - m.shown));
+    for (int i = m.top; i < std::min(count, m.top + m.shown); ++i) {
         const Row &r = m.rows[i];
-        const int y = kHead + (i - m.top) * kRowHeight;
+        const int y = head + (i - m.top) * row;
         const bool on = i == m.row;
-        if (on) fill(left - 6, y, right - left + 12, kRowHeight, kSelected);
-        if (on) { fill(left - 6, y, right - left + 12, 1, kGold); fill(left - 6, y + kRowHeight - 1, right - left + 12, 1, kGold); }
+        if (on) fill(left - 6, y, edge - left + 12, row, kSelected);
+        if (on) { fill(left - 6, y, edge - left + 12, 1, kGold); fill(left - 6, y + row - 1, edge - left + 12, 1, kGold); }
         const uint32_t c = !r.live ? kDim : on ? kGold : kText;
-        const int from = left + (r.option && r.option->when ? 12 : 0);
-        std::string label = r.label, v = on && (r.kind == Row::OPTION || r.kind == Row::PUPIL) && r.live ? "< " + r.value + " >" : r.value;
-        if (!v.empty()) {                                /* a narrow picture: without the arrows, and then a shorter name */
-            const int room = right - from - 8;
-            if (width(label) + width(v) > room) v = r.value;
-            if (width(label) + width(v) > room) label = label.substr(0, (size_t)std::max(3, (room - width(v)) / 8 - 2)) + "..";
+        const int from = left + (r.option && r.option->when ? 12 : 0), room = edge - from - 8, middle_x = edge - 96 - width(r.middle);
+        const std::string arrows = "< " + r.value + " >";
+        std::string label = r.label, v = on && (r.kind == Row::OPTION || r.kind == Row::PUPIL) && r.live ? arrows : r.value;
+        int label_y = y + (row - 8) / 2, value_y = label_y;
+        if (touch && (width(label) + width(v) > room || (!r.middle.empty() && from + width(label) + 8 > middle_x))) {     /* a line of its own for each */
+            label_y = y + (row - 18) / 2; value_y = label_y + 10;
+            label = cut(label, room); v = cut(v, room);
+        } else if (!v.empty()) {                         /* a narrow picture: without the arrows, and then a shorter name */
+            if (width(label) + width(v) > room) v = cut(r.value, room - 40);
+            label = cut(label, room - width(v));
         }
-        write(from, y + 4, label, c);
-        write(right - width(v), y + 4, v, c);
-        if (!r.middle.empty()) write(right - 96 - width(r.middle), y + 4, r.middle, c);
+        if (!r.middle.empty() && label_y == value_y) label = cut(label, middle_x - 8 - from);
+        write(from, label_y, label, c);
+        write(edge - width(v), value_y, v, c);
+        if (!r.middle.empty()) write(middle_x, value_y, r.middle, c);
     }
-    if (m.top > 0) write(right + 2, kHead, "^", kStone);
-    if (m.top + m.shown < (int)m.rows.size()) write(right + 2, kHead + (m.shown - 1) * kRowHeight + 6, "v", kStone);
+    if (touch && count > m.shown) {                      /* how much more there is: a finger slides the list */
+        const int track = m.shown * row, thumb = std::max(16, track * m.shown / count);
+        fill(edge + 8, head, 3, track, kStoneDark); fill(edge + 8, head + (track - thumb) * m.top / (count - m.shown), 3, thumb, kGold);
+    } else if (!touch) {
+        if (m.top > 0) write(right + 2, head, "^", kStone);
+        if (m.top + m.shown < count) write(right + 2, head + (m.shown - 1) * row + 6, "v", kStone);
+    }
     /* help */
-    int y = m.h - kFoot - help_h;
-    fill(left, y, right - left, 1, kStoneDark);
+    int y = split ? head : m.h - foot - help_h;
+    if (split) fill(edge + 15, head, 1, m.h - head - foot, kStoneDark); else fill(left, y, right - left, 1, kStoneDark);
     y += 6;
     if (slots) {
         if (m.thumb_slot != m.row) {
@@ -386,29 +450,50 @@ void paint(int fb_w, int fb_h) {
             m.thumb_slot = m.row;
             if (!m.host->state_thumb(m.row, m.thumb.data(), kThumbW, kThumbH)) m.thumb.clear();
         }
-        fill(text_left, y, kThumbW, kThumbH, kBar);
+        fill(help_x, y, kThumbW, kThumbH, kBar);
         for (int j = 0; j < kThumbH && !m.thumb.empty(); ++j)
             for (int i = 0; i < kThumbW; ++i) {
                 const unsigned p = m.thumb[j * kThumbW + i];
-                if (y + j < m.h && text_left + i < m.w) m.px[(size_t)(y + j) * m.w + text_left + i] = rgba(p >> 16 & 255, p >> 8 & 255, p & 255);
+                if (y + j < m.h && help_x + i < m.w) m.px[(size_t)(y + j) * m.w + help_x + i] = rgba(p >> 16 & 255, p >> 8 & 255, p & 255);
             }
-        if (m.thumb.empty()) write(text_left + (kThumbW - 40) / 2, y + (kThumbH - 8) / 2, "Empty", kDim);
-        int ty = y;
-        for (const auto &line : wrap(m.host->state_available() ? "A save state keeps the exact moment. The game's own saves at the diary are safer to keep for long." : "Save states are not available right now.", (right - text_left - kThumbW - 12) / 8))
-            { write(text_left + kThumbW + 12, ty, line, kText); ty += 11; }
-        if (!m.note.empty()) for (const auto &line : wrap(m.note, (right - text_left - kThumbW - 12) / 8)) { write(text_left + kThumbW + 12, ty + 8, line, kGold); ty += 9; }
+        if (m.thumb.empty()) write(help_x + (kThumbW - 40) / 2, y + (kThumbH - 8) / 2, "Empty", kDim);
+        const int text_x = split ? help_x : help_x + kThumbW + 12, across = (right - text_x) / 8;
+        int ty = split ? y + kThumbH + 8 : y;
+        const auto note = m.note.empty() ? std::vector<std::string>() : wrap(m.note, across);
+        if (split && !note.empty()) for (const auto &line : note) { write(text_x, ty, line, kGold); ty += 11; }       /* no room for both */
+        else {
+            for (const auto &line : wrap(!m.host->state_available() ? "Save states are not available right now." : split ? "The game's own saves are safer to keep for long."
+                                         : "A save state keeps the exact moment. The game's own saves at the diary are safer to keep for long.", across))
+                { write(text_x, ty, line, kText); ty += 11; }
+            for (const auto &line : note) { write(text_x, ty + 8, line, kGold); ty += 9; }
+        }
     } else if (!m.rows.empty()) {
+        const auto note = m.note.empty() ? std::vector<std::string>() : wrap(m.note, split ? help_across : 1000);
+        const int end = m.h - foot - 11 * (int)note.size();
         int ty = y;
-        for (const auto &line : help) { if (ty + 8 < m.h - kFoot - (m.note.empty() ? 0 : 11)) write(text_left, ty, line, kText); ty += 11; }
-        if (!m.note.empty()) write(text_left, m.h - kFoot - 11, m.note, kGold);
+        for (const auto &line : help) { if (ty + 8 < end) write(help_x, ty, line, kText); ty += 11; }
+        for (size_t i = 0; i < note.size(); ++i) write(help_x, end + 11 * (int)i, note[i], kGold);
     }
     /* foot */
-    fill(x + 2, m.h - kFoot, w - 4, 1, kStoneDark);
-    const std::string foot = touch ? (slots ? "Tap: load   Save: save here   Back: close" : "Tap a line, or use the buttons") : m.pad ? (slots ? "A: load   X: save   L1/R1: page   B: back" : "D-pad: choose   L1/R1: page   B: back") : slots ? "Enter: load   S: save   Q/E: page   Esc: back" : "Arrows: choose   Q/E: page   Esc: back";
-    write(left, m.h - kFoot + 8, foot, kDim);
+    fill(x + 2, m.h - foot, w - 4, 1, kStoneDark);
+    if (wide) {
+        const Row *r = m.rows.empty() ? nullptr : &m.rows[m.row];
+        int bx = right + 8;
+        const auto add = [&](const char *text, Act act) { const int bw = width(text) + 24; bx -= bw; button(bx, m.h - foot + 4, bw, foot - 7, text, act); bx -= 8; };
+        add(m.list ? "Back" : "Close", m.list ? BACK : TOGGLE);
+        if (slots && m.host->state_available()) { add("Save here", SAVE); if (r && r->live) add("Load", OK); }
+        else if (r && r->kind == Row::PUPIL && r->live) add(kYes, OK);
+        const std::string hint = m.restart ? "Restart to apply" : count > m.shown ? "Slide for more" : "";
+        if (left + width(hint) < bx) write(left, m.h - foot + 10, hint, kDim);
+    } else {
+        const std::string say = touch ? (m.restart ? "Restart to apply" : slots ? "Tap a slot, then Load or Save" : "Tap a line, or use the buttons")
+                              : m.pad ? (slots ? "A: load   X: save   L1/R1: page   B: back" : "D-pad: choose   L1/R1: page   B: back") : slots ? "Enter: load   S: save   Q/E: page   Esc: back" : "Arrows: choose   Q/E: page   Esc: back";
+        write(left, m.h - foot + 8, say, kDim);
+    }
     /* signing in */
     if (m.typing) {
-        const int qw = 330, qh = 96, qx = (m.w - qw) / 2, qy = (m.h - qh) / 2;
+        const int qw = std::min(330, m.w - 8), qh = 96, qx = (m.w - qw) / 2, qy = touch ? 4 : (m.h - qh) / 2;      /* above the phone's keyboard */
+        g_spots.clear();
         fill(qx - 2, qy - 2, qw + 4, qh + 4, kStone); fill(qx, qy, qw, qh, kBar);
         write(qx + 14, qy + 10, m.typing == 1 ? "Your name on retroachievements.org" : "Password", kGold);
         std::string shown = m.typing == 2 ? std::string(m.typed.size(), '*') : m.typed;
@@ -423,13 +508,29 @@ void paint(int fb_w, int fb_h) {
     /* question */
     if (!m.question.empty()) {
         const auto lines = wrap(m.question, 34);
-        const int qw = 300, qh = 40 + (int)lines.size() * 11, qx = (m.w - qw) / 2, qy = (m.h - qh) / 2;
+        const int qw = 300, qh = (touch ? 56 : 40) + (int)lines.size() * 11, qx = (m.w - qw) / 2, qy = (m.h - qh) / 2;
         fill(qx - 2, qy - 2, qw + 4, qh + 4, kStone); fill(qx, qy, qw, qh, kBar);
         int ty = qy + 10;
         for (const auto &line : lines) { write(qx + 14, ty, line, kText); ty += 11; }
-        write(qx + 70, qy + qh - 16, m.answer ? "  No" : "> No", m.answer ? kText : kGold);
-        write(qx + 180, qy + qh - 16, m.answer ? "> Yes" : "  Yes", m.answer ? kGold : kText);
+        if (touch) {
+            g_spots.clear();
+            button(qx + 14, qy + qh - 34, 128, 26, "No", BACK, !m.answer);
+            button(qx + qw - 142, qy + qh - 34, 128, 26, "Yes", OK, m.answer != 0);
+        } else {
+            write(qx + 70, qy + qh - 16, m.answer ? "  No" : "> No", m.answer ? kText : kGold);
+            write(qx + 180, qy + qh - 16, m.answer ? "> Yes" : "  Yes", m.answer ? kGold : kText);
+        }
     }
+}
+
+/* Why a saved state does not load, in a player's words; empty when it does. The log has the rest. */
+std::string refused(int slot) {
+    char why[256] = "";
+    if (savestate_slot_compatible(slot, why, sizeof why)) return "";
+    std::fprintf(stderr, "bof3: the state in slot %d does not load: %s\n", slot + 1, why);
+    const auto says = [&](const char *word) { return std::strstr(why, word) != nullptr; };
+    return says("missing") || says("too_large") || says("header") || says("magic") ? "This file is damaged and does not load."
+         : says("bios=") ? "Made with another BIOS, does not load." : "From another version, does not load.";
 }
 
 /* ---- acting ---- */
@@ -437,8 +538,9 @@ void ask(const std::string &text, int kind, int slot = 0) { m.question = text; m
 void type_in(int what);
 void show(bool open) {
     if (open == m.open) return;
-    m.note.clear(); m.question.clear(); m.held = NONE; m.stick_x = m.stick_y = 0;
+    m.note.clear(); m.question.clear(); m.held = NONE; m.stick_x = m.stick_y = 0; m.finger = false;
     if (!open && m.typing) type_in(0);
+    if (!open) bof3_mouse_spent();
     if (open) { m.page = 0; m.row = m.top = m.list = 0; m.thumb_slot = -1; build(); }
     m.open = open;
     m.host->set_paused(open ? 1 : 0);
@@ -573,7 +675,7 @@ void act(Act a) {
             build();
         } else if (r.kind == Row::SLOT) {
             if (!m.host->state_available()) break;
-            if (r.live && !savestate_slot_compatible(r.number, nullptr, 0)) m.note = "From another version, does not load.";
+            if (std::string no; r.live && !(no = refused(r.number)).empty()) m.note = no;
             else if (r.live) ask("Load slot " + std::to_string(r.number + 1) + "? What you did since your last save is lost.", ASK_LOAD, r.number);
             else if (m.host->state_save(r.number)) show(false);
         } else if (r.number == DO_CLOSE) show(false);
@@ -661,14 +763,56 @@ void click(float px, float py, bool press) {
         if (press && std::abs(y - m.h / 2) < 60 && std::abs(x - m.w / 2) < 150) act(OK);
         return;
     }
-    if (press && y >= box.tabs_y - 4 && y < box.tabs_y + 14)
+    if (press && y >= 32 && y < 50)
         for (int p = 0; p < (int)g_tabs.size(); ++p)
             if (x >= g_tabs[p].x - 4 && x < g_tabs[p].x + g_tabs[p].w + 4) { go_page(p); return; }
-    const int row = m.top + (y - kHead) / kRowHeight;
-    if (x < box.x || x >= box.x + box.w || y < kHead || row >= std::min((int)m.rows.size(), m.top + m.shown)) return;
+    const int row = m.top + (y - shape.head) / shape.row;
+    if (x < shape.x || x >= shape.x + shape.w || y < shape.head || row >= std::min((int)m.rows.size(), m.top + m.shown)) return;
     if (row != m.row) { m.row = row; m.note.clear(); m.dirty = true; }
-    if (press && m.rows[m.row].kind == Row::PUPIL) act(x > box.x + box.w / 2 ? RIGHT : OK);
-    else if (press) act(m.rows[m.row].kind == Row::OPTION && x < box.x + box.w - 14 - 8 * ((int)m.rows[m.row].value.size() + 2) && x > box.x + box.w / 2 ? LEFT : OK);
+    if (press && m.rows[m.row].kind == Row::PUPIL) act(x > shape.x + shape.w / 2 ? RIGHT : OK);
+    else if (press) act(m.rows[m.row].kind == Row::OPTION && x < shape.edge - 8 * ((int)m.rows[m.row].value.size() + 2) && x > shape.x + shape.w / 2 ? LEFT : OK);
+}
+
+/* A finger that did not slide. A line is chosen first, so its help can be read; its value changes when the value itself is tapped. */
+void tap(int x, int y) {
+    for (const Spot &s : g_spots)
+        if (x >= s.x - 4 && x < s.x + s.w + 4 && y >= s.y - 4 && y < s.y + s.h + 4) {
+            if (!m.question.empty()) m.answer = s.act == OK;
+            act(s.act);
+            return;
+        }
+    if (!m.question.empty() || m.typing) return;
+    if (y < shape.head) {
+        for (int p = 0; p < (int)g_tabs.size(); ++p)
+            if (x >= g_tabs[p].x - 6 && x < g_tabs[p].x + g_tabs[p].w + 6) { go_page(p); return; }
+        return;
+    }
+    const int row = m.top + (y - shape.head) / shape.row;
+    if (x < shape.x || x > shape.edge + 12 || row >= std::min((int)m.rows.size(), m.top + m.shown)) return;
+    m.row = row; m.note.clear(); m.dirty = true;
+    const Row &r = m.rows[row];
+    if (r.kind == Row::OPTION || r.kind == Row::PUPIL) {
+        const int value_x = shape.edge - std::max(56, width(r.value) + 32) - 8;
+        if (x >= value_x) act(x < value_x + 32 ? LEFT : RIGHT);
+    } else if (r.kind != Row::SLOT) act(OK);           /* a save state has buttons of its own */
+}
+enum Touch { FINGER_DOWN, FINGER_MOVED, FINGER_UP };
+void finger(float px, float py, Touch what) {
+    bool &down = m.finger;
+    static bool slid = false;
+    static int from_x = 0, from_y = 0, from_top = 0;
+    int ww = 1, wh = 1;
+    SDL_GetWindowSize(m.window, &ww, &wh);
+    const int x = (int)(px * m.w / std::max(1, ww)), y = (int)(py * m.h / std::max(1, wh));
+    if (what == FINGER_DOWN) { down = true; slid = false; from_x = x; from_y = y; from_top = m.top; return; }
+    if (!down) return;
+    if (what == FINGER_UP) { down = false; if (!slid) tap(from_x, from_y); return; }
+    if (std::abs(y - from_y) > 7 && from_y >= shape.head && m.question.empty() && !m.typing) slid = true;
+    if (std::abs(x - from_x) > 24) slid = true;         /* not a tap any more, wherever it goes */
+    if (!slid || from_y < shape.head || !m.question.empty() || m.typing) return;
+    const int top = std::clamp(from_top + (from_y - y) / shape.row, 0, std::max(0, (int)m.rows.size() - m.shown));
+    if (top == m.top) return;
+    m.top = top; m.row = std::clamp(m.row, top, top + m.shown - 1); m.note.clear(); m.dirty = true;
 }
 
 /* The save state key (F7 unless the player chose another) goes straight to the saves, and closes them again. */
@@ -691,6 +835,7 @@ int take_event(const SDL_Event *e) {
     }
     if (!m.open) {
         if (e->type == SDL_MOUSEWHEEL) bof3_mouse_wheel(e->wheel.y > 0 ? 1 : e->wheel.y < 0 ? -1 : 0);
+        if (e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT) bof3_mouse_clicked();
         const bool key = e->type == SDL_KEYDOWN && !KEY_REPEAT(e) && KEY_OF(e) == SDLK_ESCAPE;
         const bool pad = e->type == PAD_DOWN && (PAD_BUTTON(e) == B_GUIDE || (l3 && r3)), saves = saves_key(e);
         if ((!key && !pad && !saves) || psx_savestate_menu_is_open()) return 0;
@@ -699,7 +844,7 @@ int take_event(const SDL_Event *e) {
         if (saves) go_page(slots_page());
         return 1;
     }
-    const bool from_controller = e->type == PAD_DOWN || (e->type == PAD_MOVE && std::abs(PAD_VALUE(e)) > 18000);
+    const bool from_controller = e->type == PAD_DOWN || (e->type == PAD_MOVE && std::abs(PAD_VALUE(e)) > 18000), by_pad = m.pad;
     if (from_controller != m.pad && (from_controller || e->type == SDL_KEYDOWN || e->type == SDL_MOUSEBUTTONDOWN)) {
         m.pad = from_controller;
         m.dirty = true;
@@ -740,8 +885,10 @@ int take_event(const SDL_Event *e) {
         act(a); hold(a);
         return 1;
     }
-    case SDL_MOUSEMOTION: click((float)e->motion.x, (float)e->motion.y, false); return 1;
+    case SDL_MOUSEMOTION: if (by_touch()) finger((float)e->motion.x, (float)e->motion.y, FINGER_MOVED); else click((float)e->motion.x, (float)e->motion.y, false); return 1;
+    case SDL_MOUSEBUTTONUP: if (!by_touch()) { m.finger = false; return 0; } finger((float)e->button.x, (float)e->button.y, FINGER_UP); return 1;
     case SDL_MOUSEBUTTONDOWN:
+        if (by_touch()) { m.finger = false; if (!by_pad) finger((float)e->button.x, (float)e->button.y, FINGER_DOWN); return 1; }       /* after a controller, the first touch only changes the look */
         if (e->button.button == SDL_BUTTON_LEFT) click((float)e->button.x, (float)e->button.y, true);
         else if (e->button.button == SDL_BUTTON_RIGHT) act(BACK);
         return 1;
@@ -772,7 +919,6 @@ int on_event(void *, const void *raw) {
 #define DECLARE(type, name) type p_##name = nullptr;
 GL_FUNCTIONS(DECLARE)
 
-constexpr GLfloat kMark = 123.25f;
 #if defined(__ANDROID__)
 const char *s_no_menu = "";        /* why it did not start: a phone's problem report is all we get to see */
 #endif
@@ -802,35 +948,13 @@ bool load_gl() {
     p_glDeleteShader(v); p_glDeleteShader(f);
     GLint linked = 0;
     p_glGetProgramiv(m.program, GL_LINK_STATUS, &linked);
+    m.place_of_t = p_glGetUniformLocation(m.program, "t");
 #if defined(__ANDROID__)
     if (!linked) s_no_menu = "the phone refused the menu's shader";
 #endif
     p_glGenVertexArrays(1, &m.vao);
     glGenTextures(1, &m.texture);
-    m.tex_w = m.tex_h = 0;
-    GLint bound = 0;
-    glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
-    glBindTexture(GL_TEXTURE_2D, m.texture);
-    glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_LOD, kMark);
-    glBindTexture(GL_TEXTURE_2D, (GLuint)bound);
     return linked != 0;
-}
-
-/* A phone may throw everything in the graphics chip away while the game is in the background, and the engine then starts
- * afresh. Our own picture carries a mark nobody else uses, so a stranger with the same number is not mistaken for it. */
-void keep_gl() {
-    GLfloat mark = 0;
-    if (glIsTexture(m.texture)) {
-        GLint bound = 0;
-        glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
-        glBindTexture(GL_TEXTURE_2D, m.texture);
-        glGetTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_MAX_LOD, &mark);
-        glBindTexture(GL_TEXTURE_2D, (GLuint)bound);
-    }
-    if (mark == kMark) return;
-    m.program = m.vao = m.texture = m.clock = m.caption = 0;
-    m.dirty = true;
-    load_gl();
 }
 
 #if !defined(PSX_NO_DEBUG_TOOLS)
@@ -914,7 +1038,7 @@ void blit(GLuint tex, const std::vector<uint32_t> &px, int w, int h, int scale, 
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
     glViewport(x, y, w * scale, h * scale);
-    p_glUseProgram(m.program); p_glUniform1i(p_glGetUniformLocation(m.program, "t"), 0);
+    p_glUseProgram(m.program); p_glUniform1i(m.place_of_t, 0);
     p_glBindVertexArray(m.vao);
     glDrawArrays(GL_TRIANGLES, 0, 3);
 
@@ -936,7 +1060,7 @@ void draw_clock(int fb_w, int fb_h) {
     static std::vector<uint32_t> px;
     const auto lines = bof3_timer_lines();
     if (lines.empty()) return;
-    const int scale = std::max(1, (fb_h + 60) / 300), corner = bof3_timer_corner();
+    const int scale = dots() > 0 ? scale_for(fb_w, fb_h) : std::max(1, (fb_h + 60) / 300), corner = bof3_timer_corner();
     std::string now;
     for (const auto &l : lines) now += l.text + (char)('0' + l.tone);
     const bool fresh = now != was || !m.clock;
@@ -1004,8 +1128,9 @@ void draw_ours(int fb_w, int fb_h) {
     if (static Uint64 next = 0; m.page == achievements_page() && !m.list && SDL_GetTicks() >= next) { next = SDL_GetTicks() + 500; build(); }   /* the answer of the site */
     if (m.held != NONE && SDL_GetTicks() >= m.repeat_at) { act(m.held); m.repeat_at = SDL_GetTicks() + 90; }
     static int last_w = 0, last_h = 0;
-    const bool redraw = m.dirty || fb_w != last_w || fb_h != last_h;
-    if (redraw) { paint(fb_w, fb_h); last_w = fb_w; last_h = fb_h; m.dirty = false; }
+    static bool last_upright = false;
+    const bool redraw = m.dirty || fb_w != last_w || fb_h != last_h || last_upright != upright();
+    if (redraw) { last_upright = upright(); paint(fb_w, fb_h); last_w = fb_w; last_h = fb_h; m.dirty = false; }
 
     blit(m.texture, m.px, m.w, m.h, m.scale, 0, fb_h - m.h * m.scale, redraw);
 }
@@ -1016,7 +1141,7 @@ void on_draw(void *, int fb_w, int fb_h) {
 #endif
     if (fb_w <= 0 || fb_h <= 0) return;
     std::lock_guard<std::mutex> lock(m.mutex);
-    keep_gl();
+    m.on_saves = m.open && m.page == slots_page() && m.question.empty();
     bof3_playtest_before_menu(fb_w, fb_h);
     draw_ours(fb_w, fb_h);
     bof3_playtest_after_menu(fb_w, fb_h);
@@ -1034,37 +1159,99 @@ int on_attach(void *, void *window, void *, const PsxMenuHost *host) {
     std::lock_guard<std::mutex> lock(m.mutex);
     m.window = static_cast<SDL_Window *>(window);
     m.host = host;
-    m.dirty = true;
+    m.dirty = m.ready = true;
     return 1;
 }
+/* The game ends, or a phone took back what lay in its graphics chip while the game was in the background. Then on_attach
+ * comes next, and everything but the pictures stays: the page that is open, the voice, the site's session. */
 void on_detach(void *) {
-    std::lock_guard<std::mutex> lock(m.mutex);
-    if (m.program) p_glDeleteProgram(m.program);
-    if (m.vao) p_glDeleteVertexArrays(1, &m.vao);
-    if (m.texture) glDeleteTextures(1, &m.texture);
-    if (m.clock) glDeleteTextures(1, &m.clock);
-    if (m.caption) glDeleteTextures(1, &m.caption);
-    m.program = m.vao = m.texture = m.clock = m.caption = 0;
-    bof3_playtest_detach();
+    {
+        std::lock_guard<std::mutex> lock(m.mutex);
+        if (m.program) p_glDeleteProgram(m.program);
+        if (m.vao) p_glDeleteVertexArrays(1, &m.vao);
+        if (m.texture) glDeleteTextures(1, &m.texture);
+        if (m.clock) glDeleteTextures(1, &m.clock);
+        if (m.caption) glDeleteTextures(1, &m.caption);
+        m.program = m.vao = m.texture = m.clock = m.caption = 0;
+        m.dirty = true;
+        bof3_playtest_detach();
+        if (m.host && !m.host->session_ending) return;
+        m.host = nullptr;
+        m.open = m.ready = m.on_saves = false;
+    }
+    /* What is quick and matters most comes first: a phone does not wait long. */
     bof3_lifetime_close();
     bof3_voice_close();
     bof3_achievements_close();
-    m.host = nullptr; m.open = false;
 }
-int is_open(void *) { return m.open || bof3_touch_paused(); }
+int is_open(void *) { return m.open; }
 void set_open(void *, int open) { std::lock_guard<std::mutex> lock(m.mutex); if (m.host) show(open != 0); }
+
+#if !defined(PSX_NO_DEBUG_TOOLS)
+/* Tests only. "check W H DOTS UPRIGHT" draws every line of every page for that screen and answers which texts touch each other or leave
+ * the window; "paint W H DOTS UPRIGHT PAGE ROW FILE" writes one as RGBA; "tap X Y" is a finger on the last one. DOTS 0 is a computer. */
+std::string judge(const std::vector<Said> &all) {
+    std::string found;
+    for (size_t i = 0; i < all.size(); ++i) {
+        const Said &a = all[i];
+        if (a.x < shape.x + 2 || a.x + a.w > shape.x + shape.w - 2 || a.y < 0 || a.y + a.h > m.h) found += " [leaves: " + a.text + "]";
+        for (size_t k = i + 1; k < all.size(); ++k) {
+            const Said &b = all[k];
+            if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) found += " [" + a.text + " x " + b.text + "]";
+        }
+    }
+    return found;
+}
+int command(const char *args, char *reply, int cap) {
+    std::lock_guard<std::mutex> lock(m.mutex);
+    char what[16] = "", file[260] = "";
+    int w = 0, h = 0, up = 0, page = 0, row = 0;
+    float d = 0;
+    if (!m.host || std::sscanf(args, "%15s", what) != 1) { std::snprintf(reply, (size_t)cap, "not ready"); return 0; }
+    std::vector<Said> all;
+    if (!std::strcmp(what, "tap") && std::sscanf(args, "%*s %d %d", &w, &h) == 2) {
+        tap(w, h);
+        std::snprintf(reply, (size_t)cap, "page %d list %d row %d top %d of %d, note %s, question %s", m.page, m.list, m.row, m.top, (int)m.rows.size(), m.note.c_str(), m.question.c_str());
+        return 0;
+    }
+    if (std::sscanf(args, "%*s %d %d %f %d %d %d %259s", &w, &h, &d, &up, &page, &row, file) < 4 || w < 100 || h < 100) { std::snprintf(reply, (size_t)cap, "check W H DOTS UPRIGHT | paint W H DOTS UPRIGHT PAGE ROW FILE | tap X Y"); return 0; }
+    s_phone.dots = d; s_phone.upright = up != 0;
+    if (!std::strcmp(what, "paint")) {
+        if (page != m.page) go_page(page);
+        m.row = std::clamp(row, 0, std::max(0, (int)m.rows.size() - 1));
+        s_said = &all; paint(w, h); s_said = nullptr;
+        if (std::ofstream out(file, std::ios::binary); *file && out) out.write((const char *)m.px.data(), (std::streamsize)(m.px.size() * 4));
+        std::snprintf(reply, (size_t)cap, "%d %d %d shown %d of %d%s", m.w, m.h, m.scale, m.shown, (int)m.rows.size(), judge(all).c_str());
+        return 0;                                       /* the phone stays, for a tap */
+    }
+    std::string found;
+    int drawn = 0;
+    const int was = m.page;
+    for (int p = 0; p < page_count(); ++p) {
+        go_page(p);
+        for (int r = 0; r < (int)m.rows.size(); ++r) {
+            all.clear(); m.row = r;
+            s_said = &all; paint(w, h); s_said = nullptr;
+            ++drawn;
+            const std::string bad = judge(all);
+            if (!bad.empty() && found.size() < 600) found += std::string("\\n") + page_label(p) + " " + std::to_string(r) + bad;
+        }
+    }
+    s_phone = {};
+    go_page(was);
+    std::snprintf(reply, (size_t)cap, "%d x %d, %d dots each, %d pictures: %s", m.w, m.h, m.scale, drawn, found.empty() ? "nothing touches" : found.c_str());
+    return 0;
+}
+struct Register { Register() { psx_mod_register_command("bof3.menu", command); } } s_register;
+#endif
 
 const PsxMenuProvider kProvider = {PSX_MENU_ABI_VERSION, "bof3", nullptr, on_attach, on_event, is_open, set_open, on_draw, on_detach};
 const int g_registered = psx_menu_set_provider(&kProvider);
 }  // namespace
 
 int bof3_menu_is_open(void) { return m.open; }
-int bof3_menu_on_saves(void) { std::lock_guard<std::mutex> lock(m.mutex); return m.open && m.page == slots_page() && m.question.empty(); }
-int bof3_menu_is_ready(void) { std::lock_guard<std::mutex> lock(m.mutex); return m.host != nullptr; }
+int bof3_menu_on_saves(void) { return m.on_saves; }
+int bof3_menu_is_ready(void) { return m.ready; }
 #if defined(__ANDROID__)
 const char *bof3_menu_missing(void) { return s_no_menu; }
 #endif
-void bof3_menu_pause(void) {
-    std::lock_guard<std::mutex> lock(m.mutex);
-    if (m.host && !m.open) m.host->set_paused(bof3_touch_paused());
-}

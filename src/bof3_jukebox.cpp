@@ -1,6 +1,7 @@
 /* The jukebox: plays any song of the game while the party walks around. The game does the work itself, with the calls its
  * own music room in the fairy village makes. A chosen song goes on in the next places too, until it is stopped here; a
  * scene that asks for a song of its own still gets it. */
+#include "bof3_memory.h"
 #include "bof3_music.h"
 #include "bof3_options.h"
 #include "bof3_rando.h"
@@ -26,11 +27,11 @@ const struct { const char *name; int track; } kNames[] = {
 };
 constexpr int kCount = (int)(sizeof kNames / sizeof *kNames);
 
-int s_song = 0;             /* the song chosen here, 0: the game's own choice */
-int s_place = kNone;        /* the track the place would play */
-int s_looked = -1;          /* the track of the door looked at last */
-int s_next = -1;            /* the track to put on, -1 none */
-bool s_loading = false;
+const Bof3Kept s_song{Bof3Kept::SONG};                 /* the song chosen here, 0: the game's own choice */
+const Bof3Kept s_place{Bof3Kept::SONG_PLACE, kNone};   /* the track the place would play */
+const Bof3Kept s_looked{Bof3Kept::SONG_LOOKED, -1};    /* the track of the door looked at last */
+const Bof3Kept s_next{Bof3Kept::SONG_NEXT, -1};        /* the track to put on, -1 none */
+const Bof3Kept s_loading{Bof3Kept::SONG_LOADING};
 
 /* The party leaves for another place, and the game looks up its song: the chosen one stays on instead. */
 int entry_music(CPUState *cpu) {
@@ -54,7 +55,7 @@ int start(CPUState *cpu) {
 
 int command(const char *args, char *reply, int cap) {
     if (args && *args) bof3_jukebox_play(std::atoi(args));
-    std::snprintf(reply, (size_t)cap, "song %d place %d next %d loading %d now %d", s_song, s_place, s_next, s_loading, psx_mod_read_byte(kNowPlaying));
+    std::snprintf(reply, (size_t)cap, "song %d place %d next %d loading %d now %d", (int)s_song, (int)s_place, (int)s_next, (int)s_loading, psx_mod_read_byte(kNowPlaying));
     return 0;
 }
 struct Register {

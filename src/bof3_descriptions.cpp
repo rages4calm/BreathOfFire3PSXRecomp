@@ -60,12 +60,26 @@ uint8_t letter(char c) {
     }
 }
 
+/* A number for all the lines together, which changes with any of them. */
+uint32_t version() {
+    static const uint32_t s_version = [] {
+        uint32_t sum = 2166136261u;
+        for (const Line &l : kLines)
+            for (const char *c = l.text;; ++c) {
+                sum = (sum ^ (uint8_t)*c) * 16777619u;
+                if (!*c) break;
+            }
+        return sum | 1;
+    }();
+    return s_version;
+}
+
 /* Every line goes into memory that the game itself never uses, before the first one is asked for, and again after a
- * loaded save state brought back a time when they were not there. */
+ * loaded save state brought back a time when they were not there, or the lines of an older version of this program. */
 void write_lines() {
     const uint32_t start = bof3_memory(MEMORY_DESCRIPTIONS);
-    if (!start || (!s_by_id.empty() && psx_mod_read_byte(start) == letter(kLines[0].text[0]) &&
-                   psx_mod_read_byte(start + 1) == letter(kLines[0].text[1]))) return;
+    if (!start || (!s_by_id.empty() && psx_mod_memory_data_version() == version())) return;
+    psx_mod_set_memory_data_version(version());
     uint32_t at = start;
     int own = kOwn;
     for (const Line &l : kLines) {
