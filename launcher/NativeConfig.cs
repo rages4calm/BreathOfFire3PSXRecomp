@@ -12,7 +12,7 @@ public sealed record FileEdit(string Path, byte[]? Original, string Revision, by
 /// </summary>
 public static class NativeConfig
 {
-    public const string SettingsFile = "settings.toml", GameFile = "bof3.ini", KeysFile = "keybinds.ini", PadFile = "input.ini", RoomFile = "archipelago.key";
+    public const string SettingsFile = "settings.toml", GameFile = "bof3.ini", KeysFile = "keybinds.ini", PadFile = "input.ini", TitleFile = "game.toml", RoomFile = "archipelago.key";
     public const string KeysPage = "Keyboard", KeyPrefix = "keys.", KeysSection = "player1";
     private const string FormatKey = "settings_format";
     private const long Format = 2;   // without it the game takes video.fast_boot for an old leftover and ignores it
@@ -32,10 +32,10 @@ public static class NativeConfig
     private static (byte[]? Bytes, string Revision) Load(string folder, string name) => new NativeFileStore(Path.Combine(folder, name)).Read();
     private static (string Section, string Key) Split(string id, bool first) { var dot = first ? id.IndexOf('.') : id.LastIndexOf('.'); return (id[..dot], id[(dot + 1)..]); }
 
-    private static TomlDocument Toml(byte[]? bytes)
+    private static TomlDocument Toml(byte[]? bytes, string name = SettingsFile)
     {
         try { return bytes is null ? TomlDocument.Parse("") : TomlDocument.FromBytes(bytes); }
-        catch (InvalidDataException error) { throw new InvalidDataException($"{SettingsFile}: {error.Message}"); }
+        catch (InvalidDataException error) { throw new InvalidDataException($"{name}: {error.Message}"); }
     }
 
     private static string? InFile(GameOptions.Entry entry, TomlDocument settings, IniDocument game)
@@ -164,10 +164,21 @@ public static class NativeConfig
 
     // ---------------------------------------------------------------- the stick deadzone and the memory cards, also in settings.toml
 
-    /// <summary>The player's own deadzone goes over the one in input.ini.</summary>
-    public static double Deadzone(string folder) =>
-        Toml(Load(folder, SettingsFile).Bytes) is var settings && (settings.Get("controller", "p1_deadzone") ?? settings.Get("controller", "deadzone")) is { Kind: TomlKind.Integer } value
-            && long.TryParse(value.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var raw) ? PsxRecompInput.FromRaw(raw) : 0.10;
+    /// <summary>
+    /// The deadzone the game uses: the player's in settings.toml, else the one game.toml comes with, else the toolkit's own 10%.
+    /// input.ini has one too, which the toolkit writes and reads but then always replaces with one of these (main.cpp, after
+    /// load_input_config), so what it says there is not asked.
+    /// </summary>
+    public static double Deadzone(string folder)
+    {
+        var settings = Toml(Load(folder, SettingsFile).Bytes);
+        var raw = Raw(settings, "p1_deadzone") ?? Raw(settings, "deadzone") ?? Raw(Toml(Load(folder, TitleFile).Bytes, TitleFile), "deadzone");
+        return raw is { } known ? PsxRecompInput.FromRaw(known) : 0.10;
+
+        // The game leaves out what is not a whole number from 0 to 32767.
+        static long? Raw(TomlDocument file, string key) => file.Get("controller", key) is { Kind: TomlKind.Integer } value
+            && long.TryParse(value.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) && number is >= 0 and <= 32767 ? number : null;
+    }
 
     public static FileEdit? PlanDeadzone(string folder, double deadzone)
     {

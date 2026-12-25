@@ -37,7 +37,7 @@ try
     {
         var options = GameOptions.Load();
         using var json = JsonDocument.Parse(GameOptions.Resource("options.json"));
-        var listed = json.RootElement.GetProperty("options").EnumerateArray().ToList();
+        var listed = json.RootElement.GetProperty("options").EnumerateArray().Where(option => !option.TryGetProperty("controllers", out _)).ToList();
         var adapter = Adapter(NewGame("rows"));
         var pages = json.RootElement.GetProperty("pages").EnumerateArray().ToDictionary(page => page.GetProperty("id").GetString()!, page => page.GetProperty("label").GetString()!);
         foreach (var option in listed)
@@ -478,6 +478,55 @@ try
         running = true;
         Fails(() => adapter.ExportToRuntime(profile, pads), "changing buttons while the game runs");
         running = false;
+    }
+
+    // ---- the deadzone: settings.toml, then game.toml, as the game has it; and controllers.json follows
+    {
+        var folder = NewGame("deadzone");
+        string settings = Path.Combine(folder, "settings.toml"), title = Path.Combine(folder, "game.toml");
+        double Now() => NativeConfig.Deadzone(folder);
+        File.WriteAllText(Path.Combine(folder, "input.ini"), "[controller]\ndeadzone = 16384\n");
+        Check(Now() == 0.1, "without a word in settings.toml and game.toml it is the toolkit's 10%, whatever input.ini says");
+        File.WriteAllText(title, GameOptions.Resource("game.toml"));
+        Check(Now() == 0.24, "game.toml brings 24%");
+        using (var json = JsonDocument.Parse(GameOptions.Resource("options.json")))
+        {
+            var row = json.RootElement.GetProperty("options").EnumerateArray().Single(option => option.GetProperty("id").GetString() == "controller.p1_deadzone");
+            Check(GameOptions.Resource("game.toml").Contains($"\ndeadzone = {row.GetProperty("default").GetString()}"), "options.json and game.toml have the same default");
+        }
+        foreach (var (text, wanted) in new[] { ("deadzone = 9830", 0.3), ("p1_deadzone = 6554\ndeadzone = 9830", 0.2), ("p1_deadzone = 40000", 0.24), ("p1_deadzone = \"6554\"", 0.24), ("p1_deadzone = 3277", 0.1), ("p1_deadzone = 0", 0) })
+        {
+            File.WriteAllText(settings, "settings_format = 2\n\n[controller]\n" + text + "\n");
+            Check(Now() == wanted, $"{text}: {Now()}");
+        }
+        File.Delete(settings);
+
+        // A player of 0.1.2 who once changed a button: controllers.json has the old 10%, settings.toml nothing.
+        var adapter = Adapter(folder, "deadzone-data");
+        var store = new ControllerConfigurationStore(adapter.ControllerConfigurationPath(profile));
+        var old = ControllerConfiguration.CreateDefault(adapter.InputActions);
+        old.Profiles.Add(old.DefaultProfile with { Id = "own", DeviceKey = "1234:5678", DeviceGuid = "0300AA" });
+        old.DefaultProfile.Bindings["psx.cross"] = new() { new PadBinding(PhysicalControl.West).ToString() };
+        store.Write(old, store.Read().Revision);
+        var controller = new LauncherController(adapter);
+        var page = new ControllerSession(adapter, profile, null);
+        controller.AddExtension(page);
+        Check(page.Draft.Profiles.Count == 2 && page.Draft.Profiles.All(pad => pad.LeftStick.InnerDeadzone == 0.24 && pad.RightStick.InnerDeadzone == 0.24) && page.Draft.DefaultProfile.BindingsFor("psx.cross").Single().Control == PhysicalControl.West, "the old default gives way, the buttons stay");
+        page.ClearBinding("psx.l2", 0);
+        controller.CommitExtensions();
+        controller.Commit("audio.volume", On("80"));
+        Check(!File.ReadAllText(settings).Contains("deadzone") && Now() == 0.24, "changing a button or a setting writes no deadzone nobody chose");
+        page.SetLeftStick(page.Profile.LeftStick with { InnerDeadzone = 0.1 });
+        controller.CommitExtensions();
+        controller.Reload();
+        Check(File.ReadAllText(settings).Contains("p1_deadzone = 3277\n") && Now() == 0.1 && page.Draft.DefaultProfile.LeftStick.InnerDeadzone == 0.1, "10% chosen by the player stays");
+        // The game's menu writes both names (the toolkit's writer).
+        File.WriteAllText(settings, File.ReadAllText(settings).Replace("p1_deadzone = 3277\n", "p1_deadzone = 13107\ndeadzone  = 13107\n"));
+        controller.Reload();
+        Check(page.Draft.Profiles.All(pad => pad.LeftStick.InnerDeadzone == 0.4), "a choice in the game's menu is on the page");
+        page.RestoreBinding("psx.l2");
+        controller.CommitExtensions();
+        Check(File.ReadAllText(settings).Contains("p1_deadzone = 13107\n") && Now() == 0.4, "and saving a button keeps it");
     }
 
     // ---- picture and music packs

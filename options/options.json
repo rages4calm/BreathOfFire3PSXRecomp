@@ -1,5 +1,5 @@
 {
-  "comment": "Every option of the game, once. The launcher (launcher/) and the in-game settings (src/bof3_menu.cpp, through tools/gen_options.py) are both made from this file, so an option is always in both. 'store' says where the value is kept: 'settings' is the toolkit's settings.toml, 'game' is bof3.ini. 'value' of a choice is the text in that file; the first choice is not special, 'default' is. 'number' means the value is written without quotes in settings.toml. 'when' greys a row out until another option has one of the listed values. A default is the original game unless the row only makes the game run properly.",
+  "comment": "Every option of the game, once. The launcher (launcher/) and the in-game settings (src/bof3_menu.cpp, through tools/gen_options.py) are both made from this file, so an option is always in both. 'store' says where the value is kept: 'settings' is the toolkit's settings.toml, 'game' is bof3.ini. 'value' of a choice is the text in that file; the first choice is not special, 'default' is. 'number' means the value is written without quotes in settings.toml. 'when' greys a row out until another option has one of the listed values. 'controllers' marks what the launcher has on its Controllers page instead of as a row, and what game.toml has a default for: it is only written once the player chooses. A default is the original game unless the row only makes the game run properly.",
   "pages": [
     { "id": "display", "label": "Display", "about": "The window and how the finished picture is shown." },
     { "id": "picture", "label": "Picture", "about": "How the 3D world, the sprites and the movies are drawn. As shipped, everything looks like the PlayStation." },
@@ -270,6 +270,9 @@
     { "id": "game.buttons", "page": "game", "label": "Yes and back buttons", "kind": "choice", "store": "game", "default": "usual",
       "help": "Which buttons choose and go back in menus, shops and battles. Walking and talking stay as they are.",
       "choices": [["usual", "Cross, triangle"], ["circle_back", "Cross, circle or triangle"], ["circle_yes", "Circle, cross"]] },
+    { "id": "controller.p1_deadzone", "controllers": true, "page": "game", "label": "Stick dead zone", "kind": "choice", "number": true, "store": "settings", "default": "7849",
+      "help": "How far the stick must be moved before it counts. Raise it if you walk without touching anything.",
+      "choices": [["3277", "10%"], ["4915", "15%"], ["6553", "20%"], ["7849", "24%"], ["9830", "30%"], ["13107", "40%"], ["16384", "50%"]] },
     { "id": "video.fast_boot", "page": "game", "label": "Skip the start-up screen", "kind": "bool", "store": "settings", "default": "true",
       "help": "Goes straight to the game instead of the console's start-up screen." },
     { "id": "hotkeys.fast_forward_speed", "page": "game", "label": "Fast-forward speed", "kind": "choice", "number": true, "store": "settings", "default": "4",

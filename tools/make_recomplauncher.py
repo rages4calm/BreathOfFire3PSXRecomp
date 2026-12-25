@@ -52,7 +52,7 @@ def main(out):
     order = list(pages)
     rows.sort(key=lambda o: order.index(o["page"]))
     first = {o["id"].replace(".", "/"): stored(o, o["default"]) for o in options.values()
-             if o["store"] == "settings" and o["default"]}
+             if o["store"] == "settings" and o["default"] and not o.get("controllers")}
     manifest = {
         "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
         "format": 1,

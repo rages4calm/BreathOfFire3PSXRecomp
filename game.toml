@@ -39,6 +39,9 @@ aspect_ratio = "4:3"
 
 [controller]
 default_mode = "digital"
+# How far a stick must be moved before it counts, of 32767: 24%, what Microsoft recommends for a left stick. The toolkit's own
+# 10% lets a worn stick walk by itself. The same number is the default of controller.p1_deadzone in options/options.json.
+deadzone = 7849
 
 # The tests that leave out tiles and sprites beside the screen, widened with the picture (nothing changes at 4:3):
 # `addiu x, pad` and `sltiu x, 320 + 2 * pad + 1` in Area_DrawObjectSprite, Area_CellDrawRing, Area_DrawPartQuads,

@@ -25,7 +25,8 @@ def text():
             else:
                 choices = " · ".join(f"**{label}**" if value == o["default"] else label
                                      for value, label in o.get("choices") or [["false", "Off"], ["true", "On"]])
-            out.append(f"| {o['label']} | {choices} | {o['help']} |")
+            where = " In the Companion it is on the page Controller." if o.get("controllers") else ""
+            out.append(f"| {o['label']} | {choices} | {o['help']}{where} |")
         out.append("")
     return "\n".join(out)
 

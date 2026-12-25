@@ -67,6 +67,7 @@ struct Menu {
     std::atomic<bool> open{false};
     bool dirty = true, restart = false, pad = false;   /* pad: the last input came from a controller */
     int list = 0;                       /* the list of the guide that is open */
+    int stick = -1;                     /* a dead zone chosen and not written yet */
     int page = 0, row = 0, top = 0, shown = 1;   /* page 0 is the game page, the last one is the save states */
     std::vector<Row> rows;
     std::string note;
@@ -114,12 +115,18 @@ int achievements_page() { return page_called("RetroAchievements"); }
 /* ---- values ---- */
 std::string value_of(const Bof3Option &o) {
     if (o.own) return bof3_option_get(o.id);
+    if (o.stick) return std::to_string(m.stick >= 0 ? m.stick : bof3_deadzone());
     char text[256] = "";
     if (!m.host->setting_get || !m.host->setting_get(o.id, text, sizeof text)) return o.def;
     if (!std::strcmp(o.id, "video.window_width") && !std::strcmp(text, "0")) return "";
     return text;
 }
+int percent(const std::string &raw) { return (std::atoi(raw.c_str()) * 100 + 16383) / 32767; }
 int choice_of(const Bof3Option &o, const std::string &value) {
+    if (o.stick) {                                      /* the launcher and a player's own hand write 20% as 6553 or 6554 */
+        for (int i = 0; i < o.count; ++i) if (percent(value) == percent(o.values[i])) return i;
+        return -1;
+    }
     for (int i = 0; i < o.count; ++i)
         if (value == o.values[i]) return i;
     char *end = nullptr;                                /* 0.50 and 0.5 are the same */
@@ -143,6 +150,7 @@ void set_value(const Bof3Option &o, const std::string &value) {
         if (!std::strncmp(o.id, "randomizer.", 11)) { m.restart = true; m.note = "Starts a new game when the game restarts."; }
         return;
     }
+    if (o.stick) { m.stick = std::atoi(value.c_str()); m.restart = true; m.note = "Starts working after a restart."; return; }
     const int done = value.empty() ? m.host->setting_reset(o.id) : m.host->setting_set(o.id, value.c_str());
     if (done == PSX_MENU_SETTING_AT_RESTART) { m.restart = true; m.note = "Starts working after a restart."; }
     else if (done == PSX_MENU_SETTING_REFUSED) m.note = "This cannot be changed right now.";
@@ -220,7 +228,7 @@ void build() {
             Row r; r.kind = Row::OPTION; r.option = o; r.label = o->label; r.help = o->help; r.live = usable(*o);
             const std::string value = bof3_hack_blocks(o) ? o->def : value_of(*o);
             const int at = choice_of(*o, value);
-            r.value = at >= 0 ? o->labels[at] : value;
+            r.value = at >= 0 ? o->labels[at] : o->stick ? std::to_string(percent(value)) + "%" : value;
             if (!o->count) {                            /* the seed: written in the launcher, drawn anew here */
                 r.value = value.empty() ? "a new one" : value.size() > 24 ? value.substr(0, 22) + ".." : value;
                 r.help = "Left or right makes up a new one. The same seed with the same choices is the same game for everybody. The launcher takes a seed of a friend.";
@@ -486,8 +494,12 @@ void change(const Row &r, int by) {
     m.note.clear();
     const Bof3Option &o = *r.option;
     if (!o.count) { set_value(o, bof3_rando_new_seed()); build(); return; }
-    int at = choice_of(o, value_of(o));
-    at = at < 0 ? 0 : (at + by + o.count) % o.count;
+    const std::string now = value_of(o);
+    int at = choice_of(o, now);
+    if (at < 0 && o.stick) {                            /* from 17% up is 20%, down is 15% */
+        for (at = 0; at < o.count && std::atoi(o.values[at]) < std::atoi(now.c_str());) ++at;
+        at = (at - (by < 0) + o.count) % o.count;
+    } else at = at < 0 ? 0 : (at + by + o.count) % o.count;
     set_value(o, o.values[at]);
     build();
 }
@@ -654,9 +666,15 @@ void click(float px, float py, bool press) {
 bool saves_key(const SDL_Event *e) {
     return e->type == SDL_KEYDOWN && !KEY_REPEAT(e) && host_keymap_match_event(HOST_KEYMAP_SAVE_STATE_MENU, KEY_OF(e), KEY_SCAN(e), (int)KEY_MOD(e));
 }
-int on_event(void *, const void *raw) {
-    const SDL_Event *e = static_cast<const SDL_Event *>(raw);
-    std::lock_guard<std::mutex> lock(m.mutex);
+/* A held direction changes rows from the thread that draws, but settings.toml belongs to the main thread, which hands out the
+ * events: letting go of it is one. */
+void write_stick() {
+    if (m.stick < 0) return;
+    const bool done = bof3_deadzone_save(m.stick);
+    m.stick = -1;
+    if (!done && m.open) { build(); m.note = "This cannot be changed right now."; }
+}
+int take_event(const SDL_Event *e) {
     if (!m.host) return 0;
     if (e->type == SDL_KEYDOWN && !m.typing && !(KEY_MOD(e) & (KMOD_CTRL | KMOD_ALT)) && bof3_playtest_on()) {
         const int k = KEY_OF(e);
@@ -729,6 +747,13 @@ int on_event(void *, const void *raw) {
     case SDL_MOUSEWHEEL: act(e->wheel.y > 0 ? UP : DOWN); return 1;
     default: return 0;
     }
+}
+
+int on_event(void *, const void *raw) {
+    std::lock_guard<std::mutex> lock(m.mutex);
+    const int taken = take_event(static_cast<const SDL_Event *>(raw));
+    write_stick();
+    return taken;
 }
 
 /* ---- OpenGL ---- */
@@ -1003,6 +1028,7 @@ void on_detach(void *) {
     if (m.clock) glDeleteTextures(1, &m.clock);
     if (m.caption) glDeleteTextures(1, &m.caption);
     m.program = m.vao = m.texture = m.clock = m.caption = 0;
+    write_stick();
     bof3_playtest_detach();
     bof3_lifetime_close();
     bof3_voice_close();
