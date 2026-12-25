@@ -150,6 +150,19 @@ const Face *neighbour(const Face &own, uint32_t a, uint32_t b) {
 
 }  // namespace
 
+void bof3_seams_corner(uint32_t at, uint32_t word, int32_t x16, int32_t y16, uint16_t z) {
+    psx_mod_write_word(at, word);
+    PGXPNativeWord exact;
+    if (!pgxp_active() || !pgxp_native_capture_words(&at, &word, &exact, 1)) return;
+    exact.source = 0;
+    exact.word.valid = 1;
+    exact.word.x16 = x16;
+    exact.word.y16 = y16;
+    exact.word.z = z;
+    exact.word.flags = PGXP_F_VXY | (z ? PGXP_F_VZ : 0);
+    pgxp_native_publish_words(&at, &exact, 1);
+}
+
 void bof3_seams_list(uint32_t list) {
     const uint32_t buffer = psx_mod_read_byte(kBuffer) & 1;
     if (buffer != s_buffer) {                          /* the screen has shown what this one held before */

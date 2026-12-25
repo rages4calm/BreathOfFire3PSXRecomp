@@ -105,6 +105,8 @@ const uint8_t *ram(uint32_t at) { return memory_get_ram_ptr() + (at & 0x1FFFFF);
 uint32_t word(uint32_t at) { uint32_t v; std::memcpy(&v, ram(at), 4); return v; }
 int half(uint32_t at) { int16_t v; std::memcpy(&v, ram(at), 2); return v; }
 
+struct Point { int32_t x, y, x16, y16; uint16_t z; };      /* a whole dot, the exact place in 1/65536, the distance */
+
 struct Camera {
     int32_t m[9], t[3], ox, oy, far;
     explicit Camera(const CPUState *cpu) {
@@ -113,14 +115,15 @@ struct Camera {
         for (int i = 0; i < 3; i++) t[i] = (int32_t)word(kCamera + 20 + 4 * i);
     }
     /* what the console's 3D chip makes of a point */
-    bool see(int32_t x, int32_t y, int32_t z, int32_t *sx, int32_t *sy) const {
+    bool see(int32_t x, int32_t y, int32_t z, Point &to) const {
         int64_t v[3];
         for (int r = 0; r < 3; r++)
             v[r] = (((int64_t)t[r] << 12) + (int64_t)m[3 * r] * x + (int64_t)m[3 * r + 1] * y + (int64_t)m[3 * r + 2] * z) >> 12;
         if (v[2] <= 500) return false;
         const int64_t n = (((int64_t)far * 0x20000 / v[2]) + 1) / 2;
-        *sx = (int32_t)((v[0] * n + ox) >> 16);
-        *sy = (int32_t)((v[1] * n + oy) >> 16);
+        const auto exact = [n](int64_t value, int32_t middle) { return (int32_t)std::clamp<int64_t>(value * n + middle, -(4096ll << 16), (4096ll << 16) - 1); };
+        to = {(int32_t)((v[0] * n + ox) >> 16), (int32_t)((v[1] * n + oy) >> 16), exact(v[0], ox), exact(v[1], oy),
+              (uint16_t)std::min<int64_t>(v[2], 0xFFFF)};
         return true;
     }
     /* the same with the chip's own limits: a point behind the camera ends up at an edge, and the game goes by that */
@@ -195,13 +198,13 @@ struct Drawer {
     uint32_t next, end, buffer;
     uint32_t place = 0, side = 0;                      /* for smooth motion: the tile, and which piece of it */
     /* adds a packet to the end of a list of a row, the way the game does */
-    uint32_t add(uint32_t part, int row, uint32_t list, const int32_t (&xy)[4][2]) {
+    uint32_t add(uint32_t part, int row, uint32_t list, const Point (&xy)[4]) {
         if (next + kPacket > end) return 0;
         const uint32_t at = next, last = kLists + 0x30u * (uint32_t)row + 8 * (buffer + list) + 4;
         next += kPacket;
         put_texture(at, part);
         for (uint32_t i = 0; i < 4; i++)
-            psx_mod_write_word(at + 8 + 8 * i, (uint32_t)(uint16_t)xy[i][0] | (uint32_t)xy[i][1] << 16);
+            bof3_seams_corner(at + 8 + 8 * i, (uint32_t)(uint16_t)xy[i].x | (uint32_t)xy[i].y << 16, xy[i].x16, xy[i].y16, xy[i].z);
         const uint32_t before = psx_mod_read_word(last);
         psx_mod_write_word(at, 9u << 24);
         psx_mod_write_word(before, (psx_mod_read_word(before) & 0xFF000000u) | (at & 0xFFFFFF));
@@ -230,14 +233,14 @@ void draw_beyond(const CPUState *cpu, int32_t wide, const uint8_t *held) {      
             const uint32_t at = map.corners(x, y);
             const int8_t *h = (const int8_t *)ram(at);
             const int32_t px = (x << 7) - 0x4040, py = (y << 7) - 0x4040;
-            int32_t top[4][2];
-            if (!camera.see(px, py, -h[0] * 16, &top[0][0], &top[0][1])) continue;
-            if (top[0][0] < -50 - wide || top[0][0] > 370 + wide || top[0][1] < -200 || top[0][1] > 290) continue;
+            Point top[4];
+            if (!camera.see(px, py, -h[0] * 16, top[0])) continue;
+            if (top[0].x < -50 - wide || top[0].x > 370 + wide || top[0].y < -200 || top[0].y > 290) continue;
             const uint32_t tile = (uint16_t)half(map.grid + 2u * (uint32_t)(y * map.width + x));
             if (!tile) continue;
-            if (!camera.see(px + 0x80, py, -h[1] * 16, &top[1][0], &top[1][1]) ||
-                !camera.see(px, py + 0x80, -h[2] * 16, &top[2][0], &top[2][1]) ||
-                !camera.see(px + 0x80, py + 0x80, -h[3] * 16, &top[3][0], &top[3][1])) continue;
+            if (!camera.see(px + 0x80, py, -h[1] * 16, top[1]) ||
+                !camera.see(px, py + 0x80, -h[2] * 16, top[2]) ||
+                !camera.see(px + 0x80, py + 0x80, -h[3] * 16, top[3])) continue;
             uint32_t entry = map.tiles + 4 * tile, part = word(entry);
             out.place = (uint32_t)(y << 8 | x);
             out.side = 0;
@@ -249,18 +252,18 @@ void draw_beyond(const CPUState *cpu, int32_t wide, const uint8_t *held) {      
             entry += 4;
             const int8_t *south = (const int8_t *)ram(map.corners(x, y + 1)), *east = h + 4;
             if (south[0] < h[2] || south[1] < h[3]) {
-                int32_t wall[4][2] = {{top[2][0], top[2][1]}, {top[3][0], top[3][1]}};
+                Point wall[4] = {top[2], top[3]};
                 part = word(entry);
                 entry += 4;
-                if (camera.see(px, py + 0x80, -south[0] * 16, &wall[2][0], &wall[2][1]) &&
-                    camera.see(px + 0x80, py + 0x80, -south[1] * 16, &wall[3][0], &wall[3][1]))
+                if (camera.see(px, py + 0x80, -south[0] * 16, wall[2]) &&
+                    camera.see(px + 0x80, py + 0x80, -south[1] * 16, wall[3]))
                     out.add(part, row, part >> 30 & 1 ? 0 : 2, wall);
             }
             if (east[0] < h[1] || east[2] < h[3]) {
-                int32_t wall[4][2] = {{top[3][0], top[3][1]}, {top[1][0], top[1][1]}};
+                Point wall[4] = {top[3], top[1]};
                 part = word(entry);
-                if (part && camera.see(px + 0x80, py, -east[0] * 16, &wall[3][0], &wall[3][1]) &&
-                    camera.see(px + 0x80, py + 0x80, -east[2] * 16, &wall[2][0], &wall[2][1]))
+                if (part && camera.see(px + 0x80, py, -east[0] * 16, wall[3]) &&
+                    camera.see(px + 0x80, py + 0x80, -east[2] * 16, wall[2]))
                     out.add(part, row, part >> 30 & 1 ? 0 : 2, wall);
             }
         }
@@ -278,8 +281,8 @@ bool crowded(const Map &map, const Camera &camera, int32_t wide) {
         const int x = *ram(at), y = *ram(at + 1);
         if (!x || !y || !half(map.grid + 2u * (uint32_t)(y * map.width + x))) continue;
         const int8_t *h = (const int8_t *)ram(map.corners(x, y)), *south = (const int8_t *)ram(map.corners(x, y + 1)), *east = h + 4;
-        int32_t sx, sy;
-        if (!camera.see((x << 7) - 0x4040, (y << 7) - 0x4040, -h[0] * 16, &sx, &sy) || sx < -50 - wide || sx > 370 + wide) continue;
+        Point to;
+        if (!camera.see((x << 7) - 0x4040, (y << 7) - 0x4040, -h[0] * 16, to) || to.x < -50 - wide || to.x > 370 + wide) continue;
         pieces += 1 + (south[0] < h[2] || south[1] < h[3]) + (east[0] < h[1] || east[2] < h[3]);
     }
     return pieces > kRoom - 24;
@@ -299,10 +302,10 @@ int draw_ring(CPUState *cpu) {
         for (int i = 0; i < kColumns * kRows; i++) {
             const uint32_t at = kCells + 4u * (uint32_t)i;
             const int x = *ram(at), y = *ram(at + 1);
-            int32_t sx, sy;
+            Point to;
             if (!x || !y) { edge = true; continue; }
             const int8_t h = (int8_t)*ram(map.corners(x, y));
-            if (camera.see((x << 7) - 0x4040, (y << 7) - 0x4040, -h * 16, &sx, &sy) && sx >= -50 && sx <= 370) continue;
+            if (camera.see((x << 7) - 0x4040, (y << 7) - 0x4040, -h * 16, to) && to.x >= -50 && to.x <= 370) continue;
             held[i] = (uint8_t)x;
             psx_mod_write_byte(at, 0);
         }
@@ -366,13 +369,13 @@ void draw_desert(const CPUState *cpu, int32_t wide) {
             const uint32_t cell = cell_at(x, y);
             const int8_t *h = (const int8_t *)ram(map.cells + 4 * cell);
             const int32_t px = (x << 7) - 0x4040, py = (y << 7) - 0x4040;
-            int32_t xy[4][2];
-            if (!camera.see(px, py, -h[0] * 16, &xy[0][0], &xy[0][1])) continue;
-            const int32_t near = xy[0][1] >= 0x79 ? 0xC7 : 0x31;
-            if (xy[0][0] < -near - wide || xy[0][0] > 320 + near + wide || xy[0][1] > 500) continue;
-            if (!camera.see(px + 0x80, py, -h[1] * 16, &xy[1][0], &xy[1][1]) ||
-                !camera.see(px, py + 0x80, -h[2] * 16, &xy[2][0], &xy[2][1]) ||
-                !camera.see(px + 0x80, py + 0x80, -h[3] * 16, &xy[3][0], &xy[3][1])) continue;
+            Point xy[4];
+            if (!camera.see(px, py, -h[0] * 16, xy[0])) continue;
+            const int32_t near = xy[0].y >= 0x79 ? 0xC7 : 0x31;
+            if (xy[0].x < -near - wide || xy[0].x > 320 + near + wide || xy[0].y > 500) continue;
+            if (!camera.see(px + 0x80, py, -h[1] * 16, xy[1]) ||
+                !camera.see(px, py + 0x80, -h[2] * 16, xy[2]) ||
+                !camera.see(px + 0x80, py + 0x80, -h[3] * 16, xy[3])) continue;
             out.place = (uint32_t)((y & 0xFF) << 8 | (x & 0xFF));
             out.side = 0;
             const uint32_t look = word(map.tiles + 4u * (uint16_t)half(map.grid + 2 * cell));
