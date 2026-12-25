@@ -35,7 +35,7 @@ def android(mode):
                "ANDROID_ABI": "arm64-v8a", "ANDROID_PLATFORM": "android-26", "ANDROID_STL": "c++_static", "PSX_PGO": "", "PSX_ZLIB_FETCH": "ON",
                "PSXRECOMP_HOST_C_COMPILER": tool["clang"], "PSXRECOMP_HOST_CXX_COMPILER": tool["clang++"], "PSXRECOMP_FORCE_SETUP_HOST": "OFF",
                "PSXRECOMP_ALLOW_NO_BIOS": "OFF", "PSXRECOMP_REQUIRE_GAME_C": "ON", "PSXRECOMP_BIOS_EMITTER_BUILD_DIR": ENGINE / "recompiler/build",
-               "PSX_DEBUG_TOOLS": "ON" if mode == "debug" else "OFF", "PSX_RECOMP_UI": "OFF", "PSX_BUILD_MODE": mode, "PSX_HOST_OSD": "ON", "PSX_PORTABLE_SAVE_STATES": "ON",
+               "PSX_DEBUG_TOOLS": "ON" if mode == "debug" else "OFF", "PSX_RECOMP_UI": "OFF", "PSX_BUILD_MODE": mode, "PSX_HOST_OSD": "ON",
                "PSXRECOMP_ROOT": ENGINE, "Python3_EXECUTABLE": sys.executable}
     run(tool["cmake"], "-S", ROOT, "-B", build, "-G", "Ninja", *(f"-D{k}={v.as_posix() if isinstance(v, Path) else str(v).replace(chr(92), '/')}" for k, v in options.items()))
     run(tool["cmake"], "--build", build, "--parallel", os.environ["CMAKE_BUILD_PARALLEL_LEVEL"], "--target", "psx-runtime")
@@ -66,7 +66,7 @@ def main():
     elif a.step != "generate":
         # The debug build is the one tools/robot drives: full speed, with the toolkit's remote control in.
         options = ("-DPSX_RECOMP_UI=OFF", "-DPSX_DEBUG_TOOLS=" + ("ON" if a.mode == "debug" else "OFF"),
-                   "-DPSX_BUILD_MODE=" + a.mode, "-DPSX_HOST_OSD=ON", "-DPSX_PORTABLE_SAVE_STATES=ON",
+                   "-DPSX_BUILD_MODE=" + a.mode, "-DPSX_HOST_OSD=ON",
                    "-DCMAKE_BUILD_TYPE=" + ("Debug" if a.mode == "quick" else "Release"),
                    "-DPSXRECOMP_ROOT=" + ENGINE.as_posix(),
                    "-DPython3_EXECUTABLE=" + Path(sys.executable).as_posix())

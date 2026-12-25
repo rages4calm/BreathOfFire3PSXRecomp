@@ -13,7 +13,6 @@
 
 extern "C" {                                                      /* the toolkit's gpu_gl_renderer.h */
 void gl_renderer_set_post_shader(const char *path);
-int psx_mod_draw_interpolation_active(void);                      /* mod_plugins.h */
 void gl_renderer_set_pgxp_depth(int on);
 void gl_renderer_set_pgxp_seam(int mode);
 int gl_renderer_get_pgxp_seam(void);
@@ -207,9 +206,8 @@ void bof3_screen_step() {
     static unsigned seen = ~0u;
     static std::string shown;
 
-    /* The toolkit widens each surface by a hair. Its depth buffer keeps the wider edge behind what lies in front.
-     * It cannot draw the pictures of smooth motion that way, and nobody would see why they are gone: smooth motion wins. */
-    const bool gaps = !std::strcmp(bof3_option_get("screen.gaps"), "true") && !psx_mod_draw_interpolation_active();
+    /* The toolkit widens each surface by a hair. Its depth buffer keeps the wider edge behind what lies in front. */
+    const bool gaps = !std::strcmp(bof3_option_get("screen.gaps"), "true");
     if (gaps != (gl_renderer_get_pgxp_seam() != 0)) {
         gl_renderer_set_pgxp_depth(gaps);
         gl_renderer_set_pgxp_seam(gaps);

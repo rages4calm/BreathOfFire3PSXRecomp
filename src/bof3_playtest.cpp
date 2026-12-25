@@ -147,7 +147,6 @@ bool start() {
 /* ---- save states ---- */
 void capture(const CPUState *cpu, uint32_t bios, uint32_t entry) {
     std::lock_guard<std::recursive_mutex> lock(p_lock);
-#if PSX_PORTABLE_SAVE_STATES
     /* A state made inside the console's BIOS loads in this version only, and such calls are short: wait up to half a second. */
     static Uint64 waited = 0;
     if (!p_due.empty() && !boot_state_resume_pc_portable(cpu->pc)) {
@@ -155,7 +154,6 @@ void capture(const CPUState *cpu, uint32_t bios, uint32_t entry) {
         if (SDL_GetTicks() - waited < 500 && savestate_request_checkpoint(capture)) return;
     }
     waited = 0;
-#endif
     for (const auto &path : p_due)
         if (!boot_state_save(cpu, bios, entry, text(path).c_str())) line("%u STATE NOT WRITTEN %s", frame(), text(path.filename()).c_str());
     p_due.clear();
