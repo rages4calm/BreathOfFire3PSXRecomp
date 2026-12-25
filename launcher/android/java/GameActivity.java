@@ -21,6 +21,7 @@ public final class GameActivity extends SDLActivity {
     static native int nativeState();
     static native void nativeFast(boolean on);
     static native void nativePause(boolean paused);
+    static native void nativeBelow(boolean below);
 
     /** What the Companion gets back when the player chose "Restart the game": it starts the same game again. */
     static final int RESTART = 7;
@@ -56,6 +57,7 @@ public final class GameActivity extends SDLActivity {
 
     /** In portrait the picture takes the top and the controls get the rest; in landscape it fills the screen. */
     void setPicture(int top, int height) {
+        nativeBelow(height > 0);
         final View surface = mSurface;
         if (surface == null) return;
         final int h = height <= 0 ? -1 : height, t = height <= 0 ? 0 : top;

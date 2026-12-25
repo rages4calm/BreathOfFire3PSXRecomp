@@ -317,7 +317,7 @@ a copy** does the opposite. Save states from emulators don't work.
 
 **How do I open the settings on a controller?** The guide button (Xbox or PS button), both sticks pressed in, or Select+R1.
 
-**I walk without touching anything.** The stick of your controller is worn and no longer rests in the middle. Raise **Stick dead zone** on the page **Game** (**Esc**) and restart the game, or raise **Stick deadzone** on the page **Controller** of the Companion.
+**I walk without touching anything.** The stick of your controller is worn and no longer rests in the middle. Raise **Stick dead zone** on the page **Game** (**Esc**), or raise **Stick deadzone** on the page **Controller** of the Companion.
 
 **Are there cheats?** Yes, as settings on the page **Cheats**: [docs/CHEATS.md](docs/CHEATS.md).
 

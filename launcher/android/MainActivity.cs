@@ -36,6 +36,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         FileQuestions.Save = PlaceAsync;
         FileQuestions.Saved = HandOverAsync;
         HostPlatform.DescribeDevice = DescribeDevice;
+        HostPlatform.GameLog = GameLog;
         HostPlatform.ShareReport = Share;
         CompanionApp.AdapterFactory = () => new GameAdapter(Path.Combine(files, "companion"), game);
         CompanionApp.LaunchServiceFactory = () => launches;
@@ -133,6 +134,19 @@ public sealed class MainActivity : AvaloniaMainActivity
             foreach (var end in ((ActivityManager)GetSystemService(ActivityService)!).GetHistoricalProcessExitReasons(PackageName, 0, 5))
                 text.Append($"\n{DateTimeOffset.FromUnixTimeMilliseconds(end.Timestamp).LocalDateTime:g} {(end.ProcessName?.EndsWith(GameLauncher.ProcessSuffix) == true ? "game" : "launcher")} ended: reason {end.Reason}, status {end.Status}, {end.Description}");
         return text.ToString();
+    }
+
+    /// <summary>What the game wrote about itself. Android keeps it in the system's log for a while, and an app may read its own lines there.</summary>
+    private static string? GameLog()
+    {
+        try
+        {
+            using var log = Java.Lang.Runtime.GetRuntime()!.Exec(new[] { "logcat", "-d", "-v", "time", "-t", "2000", "psxrecomp:V", "SDL:W", "*:S" });
+            using var reader = new StreamReader(log!.InputStream!);
+            return reader.ReadToEnd();
+        }
+        catch (Java.Lang.Exception) { return null; }
+        catch (IOException) { return null; }
     }
 
     private bool GameRunning() =>

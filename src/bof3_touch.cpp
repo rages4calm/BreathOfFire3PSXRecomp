@@ -31,7 +31,7 @@ enum State { UNKNOWN = 0, FIELD = 1, DIALOGUE = 2, IN_MENU = 3, BATTLE = 4, PANE
 enum { CONTROLLER = 0x100, READY = 0x200, RUN_SHIFT = 10, REWIND = 0x1000 };         /* RUN: 2 bits, 1 hold the button to run, 2 always runs */
 
 std::atomic<uint32_t> s_pressed{0};
-std::atomic<int> s_state{UNKNOWN}, s_run{1}, s_paused{0};
+std::atomic<int> s_state{UNKNOWN}, s_run{1}, s_paused{0}, s_below{0};
 std::atomic<Uint64> s_seen{0};                          /* when the game last read its controller */
 
 /* The PlayStation's button for a job; `usual` before the game has made its list. */
@@ -77,6 +77,7 @@ uint32_t bof3_touch_pad(void) {
 
 /* The game stands still while the buttons' own page is open. The in-game menu asks (bof3_menu.cpp). */
 int bof3_touch_paused(void) { return s_paused; }
+int bof3_touch_below(void) { return s_below; }
 
 namespace {
 int state_word() {
@@ -89,7 +90,8 @@ int state_word() {
 #else
     const bool pad = false;
 #endif
-    return s | (pad ? CONTROLLER : 0) | (bof3_menu_is_ready() ? READY : 0) | s_run << RUN_SHIFT | (psx_rewind_enabled() ? REWIND : 0);
+    /* The settings menu needs the graphics chip. Where that does not start, the game is drawn without it, and still needs its buttons. */
+    return s | (pad ? CONTROLLER : 0) | (bof3_menu_is_ready() || s_seen ? READY : 0) | s_run << RUN_SHIFT | (psx_rewind_enabled() ? REWIND : 0);
 }
 
 /* For the test robot: a word in hex presses the buttons; answers the state. */
@@ -109,5 +111,6 @@ struct Register {
 JAVA(void, nativeButtons)(JNIEnv *, jclass, jint buttons) { s_pressed = (uint32_t)buttons; }
 JAVA(jint, nativeState)(JNIEnv *, jclass) { return state_word(); }
 JAVA(void, nativePause)(JNIEnv *, jclass, jboolean paused) { s_paused = paused ? 1 : 0; bof3_menu_pause(); }
+JAVA(void, nativeBelow)(JNIEnv *, jclass, jboolean below) { s_below = below ? 1 : 0; }
 JAVA(void, nativeFast)(JNIEnv *, jclass, jboolean on) { replay_host_set_fast_forward(on ? 1 : 0); }
 #endif

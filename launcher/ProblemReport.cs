@@ -71,6 +71,7 @@ public static class ProblemReport
             .SelectMany(folder => new DirectoryInfo(folder).EnumerateFiles("*.log")).OrderByDescending(file => file.LastWriteTimeUtc).FirstOrDefault();
         if (newest is not null) Add("Game log", newest.FullName);
         if (newest is { Name: "game.log" }) Add("Game log of the run before", Path.Combine(newest.DirectoryName!, "game-previous.log"));
+        if (HostPlatform.GameLog?.Invoke() is { Length: > 0 } log) text.Append($"\n--- Game log ---\n{(log.Length > LogHead + LogTail ? log[..LogHead] + "\n[...]\n" + log[^LogTail..] : log)}\n");
         foreach (var name in new[] { "bof3.ini", "settings.toml" }) Add("Settings, " + name, Path.Combine(gameFolder, name));
         return WithoutRoom(Anonymous(text.ToString(), gameFolder), gameFolder);
 

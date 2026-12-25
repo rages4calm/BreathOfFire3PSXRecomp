@@ -5,7 +5,6 @@
 #include "bof3_voice.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -24,13 +23,11 @@
 #include <windows.h>
 #endif
 
-#include "config_loader.h"
 #include "host_data_dir.h"
 #include "psx_sdl.h"
 #include "bof3_options.inc"
 
 volatile unsigned bof3_options_generation = 1;
-extern "C" int psx_debug_menu_host_json(char *out, size_t cap);      /* the toolkit's: what the menu's host has now */
 
 namespace {
 std::mutex g_mutex;
@@ -290,29 +287,6 @@ const char *bof3_option_get(const char *id) {
         return (text = it->second).c_str();
     }
     return it == g_values.end() ? o->def : o->values[index_of(*o, it->second.c_str())];
-}
-
-static std::atomic<int> s_deadzone{-1};
-int bof3_deadzone(void) {
-    if (s_deadzone < 0) {
-        char text[1024] = "";
-        psx_debug_menu_host_json(text, sizeof text);
-        const char *at = std::strstr(text, "\"p1_deadzone\":");
-        s_deadzone = std::atoi(at ? at + 14 : bof3_option_find("controller.p1_deadzone")->def);
-    }
-    return s_deadzone;
-}
-int bof3_deadzone_save(int raw) {
-    try {
-        const auto path = std::filesystem::u8path(std::string(bof3_folder()) + "settings.toml");
-        PSXRecompV4::UserSettings settings = PSXRecompV4::load_user_settings(path);
-        if (settings.parse_error) return 0;             /* never over a file the player must fix */
-        settings.p_deadzone[0] = settings.deadzone = raw;
-        settings.has_p_deadzone[0] = settings.has_deadzone = true;
-        if (!PSXRecompV4::save_user_settings(path, settings)) return 0;
-    } catch (...) { return 0; }
-    s_deadzone = raw;
-    return 1;
 }
 
 int bof3_option_index(const char *id) {

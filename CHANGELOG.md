@@ -1,5 +1,21 @@
 # Changes in each version
 
+## 0.1.4
+
+**Android:**
+- The touch buttons did nothing when the phone's graphics chip could not start for the game. They work now even then. Two players told us about dead buttons; if yours still are, please [say which phone it is](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues).
+- **Tools**, **Problem report** now holds the game's own log, which says why the graphics did not start.
+- Held upright, the settings use the whole width of the picture.
+
+**The settings menu (Esc)**, on small or 4:3 windows, tablets and phones:
+- Names no longer run into what is chosen beside them.
+- Long explanations are shown whole, and no longer lie under "Starts working after a restart".
+
+**Also:**
+- **Stick dead zone** works at once, without a restart.
+
+Saves, save states and settings stay.
+
 ## 0.1.3
 
 **New: Cheats**, a page of its own in the settings and the Companion, all off as shipped ([docs/CHEATS.md](docs/CHEATS.md)):

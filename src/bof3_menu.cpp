@@ -67,7 +67,6 @@ struct Menu {
     std::atomic<bool> open{false};
     bool dirty = true, restart = false, pad = false;   /* pad: the last input came from a controller */
     int list = 0;                       /* the list of the guide that is open */
-    int stick = -1;                     /* a dead zone chosen and not written yet */
     int page = 0, row = 0, top = 0, shown = 1;   /* page 0 is the game page, the last one is the save states */
     std::vector<Row> rows;
     std::string note;
@@ -115,7 +114,6 @@ int achievements_page() { return page_called("RetroAchievements"); }
 /* ---- values ---- */
 std::string value_of(const Bof3Option &o) {
     if (o.own) return bof3_option_get(o.id);
-    if (o.stick) return std::to_string(m.stick >= 0 ? m.stick : bof3_deadzone());
     char text[256] = "";
     if (!m.host->setting_get || !m.host->setting_get(o.id, text, sizeof text)) return o.def;
     if (!std::strcmp(o.id, "video.window_width") && !std::strcmp(text, "0")) return "";
@@ -150,7 +148,6 @@ void set_value(const Bof3Option &o, const std::string &value) {
         if (!std::strncmp(o.id, "randomizer.", 11)) { m.restart = true; m.note = "Starts a new game when the game restarts."; }
         return;
     }
-    if (o.stick) { m.stick = std::atoi(value.c_str()); m.restart = true; m.note = "Starts working after a restart."; return; }
     const int done = value.empty() ? m.host->setting_reset(o.id) : m.host->setting_set(o.id, value.c_str());
     if (done == PSX_MENU_SETTING_AT_RESTART) { m.restart = true; m.note = "Starts working after a restart."; }
     else if (done == PSX_MENU_SETTING_REFUSED) m.note = "This cannot be changed right now.";
@@ -298,12 +295,12 @@ void paint(int fb_w, int fb_h) {
     box.w = std::min(m.w - 8, 440); box.x = (m.w - box.w) / 2;
     const int x = box.x, w = box.w, left = x + 14, right = x + w - 14;
 #if defined(__ANDROID__)
-    const bool touch = !m.pad;
+    const bool touch = !m.pad, beside = touch && !bof3_touch_below();
 #else
-    const bool touch = false;
+    const bool touch = false, beside = false;
 #endif
     /* On a narrow screen the direction pad and the Back button lie over the lower corners: the text there keeps between them. */
-    const int text_left = touch ? std::max(left, 104) : left, text_right = touch ? std::min(right, m.w - 112) : right;
+    const int text_left = beside ? std::max(left, 104) : left, text_right = beside ? std::min(right, m.w - 112) : right;
     for (int j = 0; j < m.h; ++j) std::fill_n(m.px.begin() + (size_t)j * m.w + x, w, j < 30 || j >= m.h - kFoot ? kBar : kPanel);
     fill(x, 0, 1, m.h, kStoneDark); fill(x + 1, 0, 1, m.h, kStone); fill(x + w - 2, 0, 1, m.h, kStone); fill(x + w - 1, 0, 1, m.h, kStoneDark);
     write(left, 8, "SETTINGS", kGold, 2);
@@ -342,7 +339,19 @@ void paint(int fb_w, int fb_h) {
     fill(x + 2, 50, w - 4, 1, kStoneDark);
     /* rows */
     const bool slots = m.page == slots_page();
-    const int help_h = slots ? kThumbH + 12 : touch ? kHelp + 12 : kHelp;
+    const size_t help_across = (size_t)std::max(8, (text_right - text_left) / 8);
+    std::vector<std::string> help;
+    int help_h = slots ? kThumbH + 12 : touch ? kHelp + 12 : kHelp;
+    if (!slots && !m.rows.empty()) {                 /* room for the longest text of the page, and for a note under it */
+        const Row &r = m.rows[m.row];
+        std::string say = r.help;
+        if (r.option && bof3_hack_blocks(r.option)) say = std::string("Not with ") + bof3_hack_name() + (bof3_rando_on() && r.option->clash == 2 ? "." : r.option->clash == 1 ? ", which brings its own changes." : ": only for the original English game.");
+        else if (r.option && !r.live) say = std::string("Needs \"") + bof3_option_find(r.option->when)->label + "\". " + say;
+        help = wrap(say, help_across);
+        size_t most = help.size();
+        for (const Row &other : m.rows) most = std::max(most, wrap(other.help, help_across).size());
+        help_h = std::max(help_h, std::min(17 + 11 * (int)most, m.h - kHead - kFoot - 6 - 4 * kRowHeight));
+    }
     m.shown = std::max(1, (m.h - kHead - kFoot - help_h - 6) / kRowHeight);
     if (m.row < m.top) m.top = m.row;
     if (m.row >= m.top + m.shown) m.top = m.row - m.shown + 1;
@@ -354,11 +363,15 @@ void paint(int fb_w, int fb_h) {
         if (on) fill(left - 6, y, right - left + 12, kRowHeight, kSelected);
         if (on) { fill(left - 6, y, right - left + 12, 1, kGold); fill(left - 6, y + kRowHeight - 1, right - left + 12, 1, kGold); }
         const uint32_t c = !r.live ? kDim : on ? kGold : kText;
-        write(left + (r.option && r.option->when ? 12 : 0), y + 4, r.label, c);
-        if (!r.value.empty()) {
-            const std::string v = on && (r.kind == Row::OPTION || r.kind == Row::PUPIL) && r.live ? "< " + r.value + " >" : r.value;
-            write(right - width(v), y + 4, v, c);
+        const int from = left + (r.option && r.option->when ? 12 : 0);
+        std::string label = r.label, v = on && (r.kind == Row::OPTION || r.kind == Row::PUPIL) && r.live ? "< " + r.value + " >" : r.value;
+        if (!v.empty()) {                                /* a narrow picture: without the arrows, and then a shorter name */
+            const int room = right - from - 8;
+            if (width(label) + width(v) > room) v = r.value;
+            if (width(label) + width(v) > room) label = label.substr(0, (size_t)std::max(3, (room - width(v)) / 8 - 2)) + "..";
         }
+        write(from, y + 4, label, c);
+        write(right - width(v), y + 4, v, c);
         if (!r.middle.empty()) write(right - 96 - width(r.middle), y + 4, r.middle, c);
     }
     if (m.top > 0) write(right + 2, kHead, "^", kStone);
@@ -385,17 +398,13 @@ void paint(int fb_w, int fb_h) {
             { write(text_left + kThumbW + 12, ty, line, kText); ty += 11; }
         if (!m.note.empty()) for (const auto &line : wrap(m.note, (right - text_left - kThumbW - 12) / 8)) { write(text_left + kThumbW + 12, ty + 8, line, kGold); ty += 9; }
     } else if (!m.rows.empty()) {
-        const Row &r = m.rows[m.row];
-        std::string help = r.help;
-        if (r.option && bof3_hack_blocks(r.option)) help = std::string("Not with ") + bof3_hack_name() + (bof3_rando_on() && r.option->clash == 2 ? "." : r.option->clash == 1 ? ", which brings its own changes." : ": only for the original English game.");
-        else if (r.option && !r.live) help = std::string("Needs \"") + bof3_option_find(r.option->when)->label + "\". " + help;
         int ty = y;
-        for (const auto &line : wrap(help, (text_right - text_left) / 8)) { if (ty + 8 < m.h - kFoot) write(text_left, ty, line, kText); ty += 11; }
+        for (const auto &line : help) { if (ty + 8 < m.h - kFoot - (m.note.empty() ? 0 : 11)) write(text_left, ty, line, kText); ty += 11; }
         if (!m.note.empty()) write(text_left, m.h - kFoot - 11, m.note, kGold);
     }
     /* foot */
     fill(x + 2, m.h - kFoot, w - 4, 1, kStoneDark);
-    const std::string foot = touch ? (slots ? "Tap: load   Save: save here   Back: close" : "Tap a line to change it, or use the buttons") : m.pad ? (slots ? "A: load   X: save   L1/R1: page   B: back" : "D-pad: choose   L1/R1: page   B: back") : slots ? "Enter: load   S: save   Q/E: page   Esc: back" : "Arrows: choose   Q/E: page   Esc: back";
+    const std::string foot = touch ? (slots ? "Tap: load   Save: save here   Back: close" : "Tap a line, or use the buttons") : m.pad ? (slots ? "A: load   X: save   L1/R1: page   B: back" : "D-pad: choose   L1/R1: page   B: back") : slots ? "Enter: load   S: save   Q/E: page   Esc: back" : "Arrows: choose   Q/E: page   Esc: back";
     write(left, m.h - kFoot + 8, foot, kDim);
     /* signing in */
     if (m.typing) {
@@ -666,14 +675,6 @@ void click(float px, float py, bool press) {
 bool saves_key(const SDL_Event *e) {
     return e->type == SDL_KEYDOWN && !KEY_REPEAT(e) && host_keymap_match_event(HOST_KEYMAP_SAVE_STATE_MENU, KEY_OF(e), KEY_SCAN(e), (int)KEY_MOD(e));
 }
-/* A held direction changes rows from the thread that draws, but settings.toml belongs to the main thread, which hands out the
- * events: letting go of it is one. */
-void write_stick() {
-    if (m.stick < 0) return;
-    const bool done = bof3_deadzone_save(m.stick);
-    m.stick = -1;
-    if (!done && m.open) { build(); m.note = "This cannot be changed right now."; }
-}
 int take_event(const SDL_Event *e) {
     if (!m.host) return 0;
     if (e->type == SDL_KEYDOWN && !m.typing && !(KEY_MOD(e) & (KMOD_CTRL | KMOD_ALT)) && bof3_playtest_on()) {
@@ -751,9 +752,7 @@ int take_event(const SDL_Event *e) {
 
 int on_event(void *, const void *raw) {
     std::lock_guard<std::mutex> lock(m.mutex);
-    const int taken = take_event(static_cast<const SDL_Event *>(raw));
-    write_stick();
-    return taken;
+    return take_event(static_cast<const SDL_Event *>(raw));
 }
 
 /* ---- OpenGL ---- */
@@ -1028,7 +1027,6 @@ void on_detach(void *) {
     if (m.clock) glDeleteTextures(1, &m.clock);
     if (m.caption) glDeleteTextures(1, &m.caption);
     m.program = m.vao = m.texture = m.clock = m.caption = 0;
-    write_stick();
     bof3_playtest_detach();
     bof3_lifetime_close();
     bof3_voice_close();

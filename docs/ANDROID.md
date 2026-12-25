@@ -23,6 +23,8 @@ vibration, labels, left-handed, high contrast) and **Move buttons**, where you d
 
 Tap the picture to use the game's own menus. It can be switched off under **Touch controls**.
 
+**Buttons that do nothing?** Get the newest version first. If they still do nothing: Companion, **Tools**, **Problem report**, and send the text to us.
+
 With a controller connected, the buttons on the screen go away when you use it. Touch the screen to bring them back.
 
 ## Saves

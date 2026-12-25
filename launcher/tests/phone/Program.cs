@@ -124,9 +124,11 @@ internal static class Program
                 Check(Until(() => File.Exists(Path.Combine(root, "copy.mcr.handed")), 5), "a copy of the memory card goes where the player says");
             }
             ProblemReport.Write(game, new InvalidOperationException("made up for the test"));
+            HostPlatform.GameLog = () => "psxrecomp: OpenGL ES 3.1 is not available\n[ap] Joining room secret.example:1234 as Me";
             view.Navigate("tools"); Pump();
             Press("tool-run:report");
             Check(shared.Contains("made up for the test") && shared.Contains("a test phone"), "the problem report holds the last error");
+            Check(shared.Contains("OpenGL ES 3.1 is not available") && !shared.Contains("secret.example"), "and what the game wrote, without the room");
             Console.WriteLine($"All {checks} phone checks passed.");
             return 0;
         }
