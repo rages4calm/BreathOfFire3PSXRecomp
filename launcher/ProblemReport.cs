@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Companion.Launcher.Core;
 
 /// <summary>What went wrong last, for a player to send along (the Tools page). Nothing is sent by the launcher itself.</summary>
@@ -39,6 +40,20 @@ public static class ProblemReport
         return text;
     }
 
+    /// <summary>Without the room of an Archipelago game, and without the player's name in it: the game's log names both.</summary>
+    private static string WithoutRoom(string text, string gameFolder)
+    {
+        text = Regex.Replace(text, @"(?<=Joining room |\bap[\\/])[^\s""\\/]+", "[room]");
+        string[] lines;
+        try { lines = File.ReadAllLines(Path.Combine(gameFolder, "bof3.ini")); }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { return text; }
+        string Row(string key) => lines.Where(line => line.IndexOf('=') is > 0 and var at && line[..at].Trim() == key).Select(line => line[(line.IndexOf('=') + 1)..].Trim()).LastOrDefault() ?? "";
+        var host = Regex.Replace(Row("server"), @"^\w+://|(:\d+)?/*$", "");
+        if (host.Length > 0) text = Regex.Replace(text, Regex.Escape(host) + @"(:\d+| port \d+)?", "[server]", RegexOptions.IgnoreCase);
+        if (Row("slot") is { Length: > 0 } slot) text = Regex.Replace(text, @"(?<!\w)" + Regex.Escape(slot) + @"(?!\w)", "[slot]");
+        return text;
+    }
+
     public static string Text(string gameFolder, string version, string? device)
     {
         var text = new StringBuilder($"Breath of Fire III Recomp {version}\n{device}\n");
@@ -48,7 +63,7 @@ public static class ProblemReport
         if (newest is not null) Add("Game log", newest.FullName);
         if (newest is { Name: "game.log" }) Add("Game log of the run before", Path.Combine(newest.DirectoryName!, "game-previous.log"));
         foreach (var name in new[] { "bof3.ini", "settings.toml" }) Add("Settings, " + name, Path.Combine(gameFolder, name));
-        return Anonymous(text.ToString(), gameFolder);
+        return WithoutRoom(Anonymous(text.ToString(), gameFolder), gameFolder);
 
         void Add(string title, string file)
         {

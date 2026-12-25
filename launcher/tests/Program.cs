@@ -523,12 +523,17 @@ try
 
         // ---- the problem report
         Directory.CreateDirectory(Path.Combine(folder, "logs"));
-        File.WriteAllText(Path.Combine(folder, "logs", "game.log"), $"loading {folder.Replace('\\', '/')}/game.toml\n" + new string('x', 20000) + "\nthe end");
-        File.WriteAllText(Path.Combine(folder, "bof3.ini"), "[archipelago]\nserver = my.room:1\nslot = MyName\n[comfort]\ntext_speed = fast\n");
+        File.WriteAllText(Path.Combine(folder, "logs", "game.log"), $"loading {folder.Replace('\\', '/')}/game.toml\n"
+            // as bof3_ap.cpp and bof3_ap_net.c write them
+            + "[ap] Connecting to my.room:12345\n[ap] connected to wss://my.room:12345 (compressed: permessage-deflate)\n[ap] Joining room 4242 as MyName\n[ap] Connected as MyName (slot 1)\n"
+            + "[ap] 284 places, saves in ap/4242-MyName\n" + new string('x', 20000) + "\nthe end");
+        File.WriteAllText(Path.Combine(folder, "settings.toml"), "[memcard]\ndir = \"saves/ap/4242-MyName\"\n");
+        File.WriteAllText(Path.Combine(folder, "bof3.ini"), "[archipelago]\nserver = my.room:12345\nslot = MyName\n[comfort]\ntext_speed = fast\n");
         Check((await adapter.Tools.Single(tool => tool.Id == "report").RunForResultAsync(new LauncherToolContext(profile, controller.Snapshot.Values, null, null, default)))!.Succeeded, "the problem report is written");
         var report = File.ReadAllText(opened);
         Check(report.Contains("the end") && report.Contains("text_speed = fast") && report.Contains("[game]/game.toml") && report.Length < 14000, "it holds the log, shortened, and the settings");
-        Check(!report.Contains(folder.Replace('\\', '/')) && !report.Contains("my.room") && !report.Contains("MyName"), "it holds no folder name and no room");
+        Check(!report.Contains(folder.Replace('\\', '/')) && !report.Contains("my.room") && !report.Contains("12345") && !report.Contains("4242") && !report.Contains("MyName"), "it holds no folder name and no room");
+        Check(report.Contains("[ap] Connecting to [server]") && report.Contains("[ap] Connected as [slot]"), "what happened to the connection is still there");
     }
 
     // ---- memory cards
