@@ -76,7 +76,7 @@ printf '\121\0\0\0\0\040\0\0\377\377BASLUS-00422A' | dd of="$work/card1.mcd" bs=
 APPIMAGE="$work/game.AppImage" show image "$root/AppRun"
 home="$HOME/.local/share/breath-of-fire-3-recomp"
 [ "$(cat "$home/VERSION" 2>/dev/null)" = "$version" ] && [ -x "$home/BreathOfFire3PSXRecomp" ] && ok "the AppImage put the game in the player's data folder" || bad "no game in $home"
-cmp -s "$work/card1.mcd" "$home/saves/card1.mcd" && ok "the save beside the AppImage was brought there" || bad "the save beside the AppImage was not brought to $home/saves"
+[ "$(sha256sum < "$work/card1.mcd")" = "$(sha256sum < "$home/saves/card1.mcd")" ] && ok "the save beside the AppImage was brought there" || bad "the save beside the AppImage was not brought to $home/saves"
 # As the Companion starts the game there. APPIMAGE is still set, and must not lead the game to the folder of the .AppImage.
 APPIMAGE="$work/game.AppImage" LIBGL_ALWAYS_SOFTWARE=1 timeout 60 "$home/BreathOfFire3PSXRecomp" --hidden-window --no-launcher --data-dir "$home" > "$work/started.log" 2>&1
 grep -q "loaded game config $home/game.toml" "$work/started.log" && ok "the game finds its own files" || { bad "the game does not find its own files"; head -30 "$work/started.log" | sed 's/^/      /'; }
