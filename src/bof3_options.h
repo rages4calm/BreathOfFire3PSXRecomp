@@ -47,6 +47,9 @@ void bof3_fixes_step(void);
 void bof3_notices_step(void);
 void bof3_definitive_step(void);
 
+/* Whether health, AP, stats or enemies on the page Cheats are changed: achievements rest and a speedrun is practice. */
+int bof3_cheats_on(void);
+
 /* The folder the program is in, with a slash at the end. */
 const char *bof3_folder(void);
 

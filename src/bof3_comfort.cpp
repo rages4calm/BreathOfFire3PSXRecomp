@@ -15,6 +15,7 @@
 #include <cstdio>
 
 bool bof3_definitive_quiet(CPUState *cpu);             /* bof3_definitive.cpp */
+void bof3_cheats_step(CPUState *cpu);                  /* bof3_cheats.cpp */
 
 namespace {
 
@@ -150,6 +151,7 @@ int vsync(CPUState *cpu) {
     bof3_music_step();
     bof3_fixes_step();
     bof3_definitive_step();
+    bof3_cheats_step(cpu);
     bof3_rando_step();
     bof3_ap_step();
     bof3_notices_step();

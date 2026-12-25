@@ -33,6 +33,8 @@ sign-in the game never contacts the site.
 - The game's page also lists all achievements and what they ask for.
 - No connection, a server error or a wrong password never stops the game.
 - After a save state or a rewind, anything an achievement was counting starts over.
+- While Party health, AP, Max stats or Enemies on the page [Cheats](CHEATS.md) is changed, nothing unlocks. Set them back and it
+  goes on; what an achievement was counting starts over.
 
 ## How it works
 

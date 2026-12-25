@@ -1,5 +1,10 @@
 # Changes in each version
 
+## Next version
+
+- **New page Cheats**, all off as shipped ([docs/CHEATS.md](docs/CHEATS.md)): full health after every battle or nobody falls, AP that never runs out, max stats, enemies that fall at one hit, items that stay, and enemies that always leave what they carry.
+- **Random battles**, **Experience**, **Shared experience** and **Zenny** moved there from Comfort. What you chose stays.
+
 ## 0.1.2
 
 - **Android:** after the demo at the title had started, the START button was gone, so the game could not be started. All buttons are there now.

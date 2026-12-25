@@ -313,6 +313,10 @@ try
         Check(File.ReadAllText(settings).Contains("\"saves/rando/ABCD1234\"") && NativeConfig.CardPath(folder, 1).Contains("ABCD1234"), "the seed's own saves stay while it is played");
         controller.Commit("randomizer.enabled", OptionValue.From(false));
         Check(!File.ReadAllText(settings).Contains("rando") && NativeConfig.CardPath(folder, 1) == Path.Combine(folder, "saves", "card1.mcd"), "and the ordinary ones are back after it: " + File.ReadAllText(settings));
+        controller.Commit("cheats.ap", OptionValue.From("full"));
+        Check(adapter.CheckOptions(profile, controller.Snapshot.Values).Notes.TryGetValue("retroachievements.enabled", out var rests) && rests.Contains("Cheats"), "says that achievements rest with cheats");
+        controller.Commit("cheats.ap", OptionValue.From("off"));
+        Check(!adapter.CheckOptions(profile, controller.Snapshot.Values).Notes.ContainsKey("retroachievements.enabled"), "and not without them");
         adapter.CredentialStore(profile).Save(new("Tester", "made-up"));
         Check(File.ReadAllLines(Path.Combine(folder, "retroachievements.token")) is ["Tester", "made-up", ..], "the sign-in is left where the game reads it");
         adapter.CredentialStore(profile).Clear();

@@ -193,10 +193,13 @@ void bof3_achievements_step() {
     static uint32_t last = 0;
     const uint32_t now = psx_mod_read_word(kBlanks);
     if (now == last) return;
-    /* A save state or a rewind: what counts up starts over, so that the jump itself unlocks nothing. */
-    if (s_game && (now < last || now - last > 60)) rc_client_reset(s_client);
+    static bool rested = false;
+    const bool rests = bof3_cheats_on() != 0;
+    /* A save state, a rewind or the page Cheats: what counts up starts over, so that the jump itself unlocks nothing. */
+    if (s_game && !rests && (rested || now < last || now - last > 60)) rc_client_reset(s_client);
     last = now;
-    rc_client_do_frame(s_client);
+    rested = rests;
+    if (rests) rc_client_idle(s_client); else rc_client_do_frame(s_client);
 }
 void bof3_achievements_idle() { follow(); if (s_client) rc_client_idle(s_client); }
 void bof3_achievements_close() { stop(3000); }
@@ -240,10 +243,11 @@ std::vector<Bof3GuideRow> bof3_achievement_rows(int list) {
         rows.push_back(account);
         Bof3GuideRow all;
         all.label = "Achievements";
-        all.value = in ? set : "";
+        const bool rests = in && s_game && bof3_cheats_on();
+        all.value = rests ? "resting" : in ? set : "";
         all.live = s_game;
         all.open = s_game ? 1 : 0;
-        all.help = s_game ? "All of them, with what they ask for." : in ? state : "Sign in to see them.";
+        all.help = rests ? "Nothing unlocks while Party health, AP, Max stats or Enemies on the page Cheats is changed. " + set + " unlocked so far." : s_game ? "All of them, with what they ask for." : in ? state : "Sign in to see them.";
         rows.push_back(all);
         return rows;
     }

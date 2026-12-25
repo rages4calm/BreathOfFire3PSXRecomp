@@ -15,7 +15,7 @@ std::vector<Bof3GuideRow> bof3_stats_rows(int list);    /* 0: the first page, 1:
 void bof3_timer_started(bool new_game);
 void bof3_timer_event(const char *event);               /* "boss:29", "map:12", "flag:8.13" */
 void bof3_timer_frames(uint32_t frames);
-void bof3_timer_jump();                                 /* a save state or rewinding */
+void bof3_timer_jump();                                 /* a save state, rewinding, or the page Cheats */
 void bof3_timer_apply();
 void bof3_timer_close();
 bool bof3_timer_on();

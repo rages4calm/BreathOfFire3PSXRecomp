@@ -29,7 +29,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Smooth edges | **Off** · On · High quality | Softens stair-steps on the edges of 3D shapes. |
 | Steady 3D | **Off** · On | Stops the 3D world from wobbling when the camera moves. The PlayStation rounded every corner to a whole pixel. |
 | Straight textures | **Off** · On | Stops floors and walls from bending near the camera. |
-| Close gaps | **Off** · On | Hides the tiny dark dots between walls and floors that show when the 3D world is drawn sharper than the PlayStation did. Rests while Smooth motion is on. |
+| Close gaps | **Off** · On | Hides the tiny dark dots between walls and floors that show when the 3D world is drawn sharper than the PlayStation did. |
 | Glow | **Off** · A little · Some · A lot | Light from bright parts of the world spreads a little. Menus and letters stay sharp. |
 | Texture filter | **Original pixels** · Smooth · Smooth, ground only · Redrawn edges (xBR) | Smooths the pictures on the 3D world and the sprites. |
 | Dithering | **Original** · Fine · Off | The fine dot pattern the PlayStation used to hide colour steps. |
@@ -70,10 +70,21 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Masters | **Visit them** · From the menu | From the menu adds a page to the settings menu in the game, where anyone can study with a master you have met and learn what they teach. |
 | New lessons | **Say nothing** · Tell me | Says so when someone has studied long enough for the next lesson from their master. |
 | Things left to find | **Say nothing** · Where it closes for good · On every map | Counts the chests and hiding places you have not emptied, and warns before the one Flower Jewel is sold. |
+
+## Cheats
+
+| Setting | Choices | What it does |
+|---|---|---|
 | Random battles | None · A quarter · Half · **Original** · Twice · 4 times | How often enemies attack while you walk. Bosses and battles of the story always happen. |
 | Experience | None · **Original** · 2x · 4x · 8x · 16x | How much experience a battle gives. |
 | Shared experience | **Off** · Half for the others · All of it for everyone | Party members who sat out a battle, or fell in it, learn from it too. The ones who fought get no less. |
 | Zenny | None · **Original** · 2x · 4x · 8x · 16x | How much money a battle gives. |
+| Party health | **Original** · Full after every battle · Nobody falls | Full HP after every battle, or nobody can be knocked out at all. The few battles that only end when the party falls keep their own rules. |
+| AP | **Original** · Never runs out | AP is always full, so magic, skills and dragon forms can be used without end, in battle and in the menu. |
+| Max stats | **Off** · On | In battle everyone has 999 attack, defence, agility and intelligence. HP and AP stay, and the menu keeps showing the real numbers. Nothing of it goes into a save. |
+| Enemies | **Original** · Fall at one hit | Any hit of yours that hurts an enemy finishes it, bosses too. The few that the story keeps standing stay as they are. |
+| Used items | **Are gone** · Stay in the bag | Whether an item is used up, in battle and in the menu. What you sell, give away, cook or fish with is always gone. |
+| What enemies leave behind | **By chance** · Always | Always: a beaten enemy leaves everything it carries. Goes together with Better drops and with the randomizer. |
 
 ## Fixes
 
@@ -148,7 +159,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Field Guide | Off · **In the settings menu** · Also say what is next after loading | A page in the settings menu that reads your game: what to do next, dragon genes, masters, fish, and what can be lost for good. |
 | Lifetime numbers | **Off** · On | Counts battles, enemies, steps, fish and more, for each save and for all you ever play. A page in the settings menu shows them. |
 | Speedrun timer | **Off** · Real time · Game time · Both | Times a run and splits at each boss. Real time is the clock on the wall, game time counts the console's own frames. |
-| Timer starts with | **A new game** · Any save | Loading a save during a run goes on with it. A save state makes a run practice: it still times but sets no record. |
+| Timer starts with | **A new game** · Any save | Loading a save during a run goes on with it. A save state, rewinding or the page Cheats makes a run practice: it still times but sets no record. |
 | Splits | **All bosses** · My own list | Every boss of the story in any order, or your own list from "speedrun", beside the game. An example is written there when the timer is first turned on. |
 | Timer on the picture | **Top right** · Top left · Bottom right · Bottom left · Hidden | Where the clock stands. The settings menu shows the run either way. |
 | Mouse | **Off** · On | Point at a line in any of the game's menus and click. A right click goes back. On a map, hold the left button to walk and right click for the menu. |
