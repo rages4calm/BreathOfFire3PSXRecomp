@@ -164,9 +164,10 @@ final class TouchLayout {
     }
 
     /** Where a new thumb starts the floating pad: its own side, below the top quarter. In portrait, only the deck. */
-    boolean inPadZone(float px, float py, float deckTop) {
+    boolean inPadZone(float px, float py, float deckTop, int state) {
         final Item p = items[PAD];
         if (Math.abs(px - p.cx) <= p.hw * 1.15f && Math.abs(py - p.cy) <= p.hh * 1.15f) return true;
+        if (form != PORTRAIT && ownPanel(state)) return false;       // the settings lie there, and their lines can be tapped
         final float w = right - left, h = bottom - top;
         final boolean onRight = p.right != mirrored;
         final float side = onRight ? right - px : px - left;

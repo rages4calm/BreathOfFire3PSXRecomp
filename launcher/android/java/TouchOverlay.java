@@ -168,7 +168,7 @@ final class TouchOverlay extends View {
         final TouchLayout.Item hit = layout.hit(f.x, f.y, state);
         if (hit != null) { f.item = hit; pressed(hit, true); return; }
         final TouchLayout.Item pad = layout.items[TouchLayout.PAD];
-        if (!padHeld() && layout.inPadZone(f.x, f.y, deckTop)) {
+        if (!padHeld() && layout.inPadZone(f.x, f.y, deckTop, state)) {
             f.pad = true;
             final float room = Math.max(pad.hw * 0.72f, 64 * dp);
             if (floating && !layout.onPad(f.x, f.y)) { padCx = layout.padX(f.x, room); padCy = layout.padY(f.y, room); } else { padCx = pad.cx; padCy = pad.cy; }

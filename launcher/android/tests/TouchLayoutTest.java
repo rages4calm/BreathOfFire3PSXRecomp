@@ -18,7 +18,9 @@ public final class TouchLayoutTest {
             }
             final TouchLayout.Item p = t.items[TouchLayout.PAD];
             for (int k = 0; k < 4; k++) check(t.onPad(p.cx + (k == 0 ? 1 : k == 1 ? -1 : 0) * p.hw * 0.7f, p.cy + (k == 2 ? 1 : k == 3 ? -1 : 0) * p.hh * 0.7f), at + ": an arrow of the pad can be tapped");
-            check(!t.onPad(p.cx + p.hw * 1.1f, p.cy) && t.inPadZone(p.cx + p.hw * 1.1f, p.cy, 0), at + ": beside the pad it comes to the thumb");
+            check(!t.onPad(p.cx + p.hw * 1.1f, p.cy) && t.inPadZone(p.cx + p.hw * 1.1f, p.cy, 0, TouchLayout.FIELD), at + ": beside the pad it comes to the thumb");
+            if (form != TouchLayout.PORTRAIT) for (int s : new int[] {TouchLayout.PANEL, TouchLayout.STATES})
+                check(!t.inPadZone(z[0] * 0.3f, z[1] * 0.35f, 0, s) && t.inPadZone(p.cx, p.cy, 0, s), at + ": a line of the settings can be tapped at the left");
             final String saved = t.encode(); final TouchLayout u = new TouchLayout(); u.defaults(form); check(u.decode(saved) && u.encode().equals(saved), "round trip");
             final TouchLayout.Item b = t.items[TouchLayout.B]; final float bx = b.cx - 30, by = b.cy - 20; t.moveTo(b, bx, by);
             check(Math.abs(b.cx - bx) <= 2.6f && Math.abs(b.cy - by) <= 2.6f, at + ": a dragged button lands where it was dropped");
