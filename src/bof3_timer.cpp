@@ -4,7 +4,8 @@
  * the clock on the wall. A run starts when a new game begins, or when any save is loaded. A split is a boss won, a map
  * entered or a step of the story; the built-in list is every boss of the story in any order and ends with the last one.
  * A runner's own list is speedrun/splits.json, in the shape of speedrun/splits.example.json. A save state or rewinding
- * makes the run practice: it still times, but sets no record. Written: speedrun/current.json, speedrun/pb.json. */
+ * makes the run practice: it still times, but sets no record. Written: speedrun/current.json, speedrun/pb.json, and
+ * speedrun/pb-own.json for the runner's own list. */
 #include "bof3_lifetime.h"
 #include "bof3_options.h"
 
@@ -41,7 +42,7 @@ enum { OFF, WAITING, RUNNING, FINISHED };
 std::mutex t_lock;
 std::vector<Split> t_split;
 int t_state = OFF;
-bool t_ordered = false, t_practice = false;
+bool t_own = false, t_ordered = false, t_practice = false;
 uint32_t t_frames = 0, t_best = 0;
 std::chrono::steady_clock::time_point t_from, t_to;
 unsigned t_seen = ~0u;
@@ -108,10 +109,12 @@ bool own_list() {
     t_ordered = value_of(t, 0, t.find("\"splits\""), "ordered") == "true";
     return true;
 }
+const char *best_file() { return t_own ? "speedrun/pb-own.json" : "speedrun/pb.json"; }
 void read_best() {
     t_best = 0;
-    const std::string t = read_text("speedrun/pb.json");
-    if (value_of(t, 0, t.size(), "list") != (t_list ? "own" : "bosses")) return;
+    std::string t = read_text(best_file());
+    if (t.empty()) t = read_text("speedrun/pb.json");    /* up to version 0.1.1 either list was kept there */
+    if (value_of(t, 0, t.size(), "list") != (t_own ? "own" : "bosses")) return;
     t_best = (uint32_t)std::strtoul(value_of(t, 0, t.size(), "best_total").c_str(), nullptr, 10);
     each_split(t, [&](size_t from, size_t to) {
         const std::string event = value_of(t, from, to, "event");
@@ -124,12 +127,12 @@ void read_best() {
 }
 void write_best() {
     std::ostringstream o;
-    o << "{\n  \"timing\": \"game time, frames at 59.94 a second\",\n  \"list\": \"" << (t_list ? "own" : "bosses") << "\",\n  \"best_total\": " << t_best << ",\n  \"splits\": [\n";
+    o << "{\n  \"timing\": \"game time, frames at 59.94 a second\",\n  \"list\": \"" << (t_own ? "own" : "bosses") << "\",\n  \"best_total\": " << t_best << ",\n  \"splits\": [\n";
     for (size_t i = 0; i < t_split.size(); ++i)
         o << "    {\"name\": \"" << t_split[i].name << "\", \"event\": \"" << t_split[i].event << "\", \"best\": " << t_split[i].best << ", \"shortest\": " << t_split[i].gold
           << (i + 1 < t_split.size() ? "},\n" : "}\n");
     o << "  ]\n}\n";
-    bof3_write_file("speedrun/pb.json", o.str());
+    bof3_write_file(best_file(), o.str());
 }
 void write_current() {
     static const char *const state[] = {"off", "waiting", "running", "finished"};
@@ -196,7 +199,8 @@ void bof3_timer_apply() {
     t_corner = bof3_option_index("game.timer_corner");
     if (show && (!t_show || list != t_list)) {
         t_list = list;
-        if (!list || !own_list()) builtin_list();
+        t_own = list && own_list();
+        if (!t_own) builtin_list();
         read_best();
         if (!t_show) write_example();
         t_show = show;

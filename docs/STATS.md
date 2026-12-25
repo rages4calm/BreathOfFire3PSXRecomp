@@ -41,4 +41,4 @@ With `"ordered": true`, a split reached before an earlier one is marked as out o
 | File | What |
 | --- | --- |
 | `speedrun/current.json` | the run, written at every split: a stream overlay can read it |
-| `speedrun/pb.json` | the best run and the shortest stretch to each split |
+| `speedrun/pb.json` | the best run and the shortest stretch to each split; `pb-own.json` is the same for your own list |
