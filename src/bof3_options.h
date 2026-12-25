@@ -17,6 +17,7 @@ typedef struct Bof3Option {
     const char *folder;             /* the folders in this one, beside the program, are choices too */
     const char *list;               /* "voices": the voices of this computer are choices too */
     int desktop;                    /* 1: of no use on a phone, so not shown there */
+    int stick;                      /* 1: the stick's dead zone, see bof3_deadzone() */
 } Bof3Option;
 
 int bof3_option_count(void);
@@ -33,6 +34,12 @@ int bof3_option_set(const char *id, const char *value);  /* saved at once; 0 = n
  * asks every frame: `generation` changes whenever any value does. */
 int bof3_option_index(const char *id);
 extern volatile unsigned bof3_options_generation;
+
+/* The dead zone of the stick, 0 to 32767, as settings.toml keeps it. The toolkit's menu settings do not have it, so it is written
+ * here, with the toolkit's own reader and writer; the game takes it at its next start. Save on the main thread only: the toolkit
+ * reads and writes the same file there. */
+int bof3_deadzone(void);            /* what was saved in this run, or what the game is using */
+int bof3_deadzone_save(int raw);    /* 0: not written */
 
 /* The hack or translation the launcher switched on (mods/state.toml), or "" for the original game. */
 const char *bof3_hack_name(void);

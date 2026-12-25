@@ -69,6 +69,8 @@ public sealed class GameOptions
             string Text(string key) => option.GetProperty(key).GetString()!;
             var id = Text("id");
             if (!id.Contains('.')) throw new InvalidDataException($"options.json: {id} is not \"section.key\".");
+            // The stick's dead zone: the launcher has it on its Controllers page (GameAdapter, NativeConfig.Deadzone).
+            if (option.TryGetProperty("controllers", out var pads) && pads.GetBoolean()) continue;
             var number = option.TryGetProperty("number", out var bare) && bare.GetBoolean();
             var help = option.TryGetProperty("help", out var words) ? words.GetString()! : "";
             var section = pages.TryGetValue(Text("page"), out var label) ? label : throw new InvalidDataException($"options.json: {id} is on a page that is not there.");

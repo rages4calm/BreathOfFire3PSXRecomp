@@ -37,7 +37,7 @@ try
     {
         var options = GameOptions.Load();
         using var json = JsonDocument.Parse(GameOptions.Resource("options.json"));
-        var listed = json.RootElement.GetProperty("options").EnumerateArray().ToList();
+        var listed = json.RootElement.GetProperty("options").EnumerateArray().Where(option => !option.TryGetProperty("controllers", out _)).ToList();
         var adapter = Adapter(NewGame("rows"));
         var pages = json.RootElement.GetProperty("pages").EnumerateArray().ToDictionary(page => page.GetProperty("id").GetString()!, page => page.GetProperty("label").GetString()!);
         foreach (var option in listed)
@@ -480,6 +480,55 @@ try
         running = false;
     }
 
+    // ---- the deadzone: settings.toml, then game.toml, as the game has it; and controllers.json follows
+    {
+        var folder = NewGame("deadzone");
+        string settings = Path.Combine(folder, "settings.toml"), title = Path.Combine(folder, "game.toml");
+        double Now() => NativeConfig.Deadzone(folder);
+        File.WriteAllText(Path.Combine(folder, "input.ini"), "[controller]\ndeadzone = 16384\n");
+        Check(Now() == 0.1, "without a word in settings.toml and game.toml it is the toolkit's 10%, whatever input.ini says");
+        File.WriteAllText(title, GameOptions.Resource("game.toml"));
+        Check(Now() == 0.24, "game.toml brings 24%");
+        using (var json = JsonDocument.Parse(GameOptions.Resource("options.json")))
+        {
+            var row = json.RootElement.GetProperty("options").EnumerateArray().Single(option => option.GetProperty("id").GetString() == "controller.p1_deadzone");
+            Check(GameOptions.Resource("game.toml").Contains($"\ndeadzone = {row.GetProperty("default").GetString()}"), "options.json and game.toml have the same default");
+        }
+        foreach (var (text, wanted) in new[] { ("deadzone = 9830", 0.3), ("p1_deadzone = 6554\ndeadzone = 9830", 0.2), ("p1_deadzone = 40000", 0.24), ("p1_deadzone = \"6554\"", 0.24), ("p1_deadzone = 3277", 0.1), ("p1_deadzone = 0", 0) })
+        {
+            File.WriteAllText(settings, "settings_format = 2\n\n[controller]\n" + text + "\n");
+            Check(Now() == wanted, $"{text}: {Now()}");
+        }
+        File.Delete(settings);
+
+        // A player of 0.1.2 who once changed a button: controllers.json has the old 10%, settings.toml nothing.
+        var adapter = Adapter(folder, "deadzone-data");
+        var store = new ControllerConfigurationStore(adapter.ControllerConfigurationPath(profile));
+        var old = ControllerConfiguration.CreateDefault(adapter.InputActions);
+        old.Profiles.Add(old.DefaultProfile with { Id = "own", DeviceKey = "1234:5678", DeviceGuid = "0300AA" });
+        old.DefaultProfile.Bindings["psx.cross"] = new() { new PadBinding(PhysicalControl.West).ToString() };
+        store.Write(old, store.Read().Revision);
+        var controller = new LauncherController(adapter);
+        var page = new ControllerSession(adapter, profile, null);
+        controller.AddExtension(page);
+        Check(page.Draft.Profiles.Count == 2 && page.Draft.Profiles.All(pad => pad.LeftStick.InnerDeadzone == 0.24 && pad.RightStick.InnerDeadzone == 0.24) && page.Draft.DefaultProfile.BindingsFor("psx.cross").Single().Control == PhysicalControl.West, "the old default gives way, the buttons stay");
+        page.ClearBinding("psx.l2", 0);
+        controller.CommitExtensions();
+        controller.Commit("audio.volume", On("80"));
+        Check(!File.ReadAllText(settings).Contains("deadzone") && Now() == 0.24, "changing a button or a setting writes no deadzone nobody chose");
+        page.SetLeftStick(page.Profile.LeftStick with { InnerDeadzone = 0.1 });
+        controller.CommitExtensions();
+        controller.Reload();
+        Check(File.ReadAllText(settings).Contains("p1_deadzone = 3277\n") && Now() == 0.1 && page.Draft.DefaultProfile.LeftStick.InnerDeadzone == 0.1, "10% chosen by the player stays");
+        // The game's menu writes both names (the toolkit's writer).
+        File.WriteAllText(settings, File.ReadAllText(settings).Replace("p1_deadzone = 3277\n", "p1_deadzone = 13107\ndeadzone  = 13107\n"));
+        controller.Reload();
+        Check(page.Draft.Profiles.All(pad => pad.LeftStick.InnerDeadzone == 0.4), "a choice in the game's menu is on the page");
+        page.RestoreBinding("psx.l2");
+        controller.CommitExtensions();
+        Check(File.ReadAllText(settings).Contains("p1_deadzone = 13107\n") && Now() == 0.4, "and saving a button keeps it");
+    }
+
     // ---- picture and music packs
     {
         var folder = NewGame("packs");
@@ -534,6 +583,27 @@ try
         Check(report.Contains("the end") && report.Contains("text_speed = fast") && report.Contains("[game]/game.toml") && report.Length < 14000, "it holds the log, shortened, and the settings");
         Check(!report.Contains(folder.Replace('\\', '/')) && !report.Contains("my.room") && !report.Contains("12345") && !report.Contains("4242") && !report.Contains("MyName"), "it holds no folder name and no room");
         Check(report.Contains("[ap] Connecting to [server]") && report.Contains("[ap] Connected as [slot]"), "what happened to the connection is still there");
+        string Report(string server, string slot, string log)
+        {
+            File.WriteAllText(Path.Combine(folder, "logs", "game.log"), log);
+            File.WriteAllText(Path.Combine(folder, "bof3.ini"), $"[archipelago]\nserver = {server}\nslot = {slot}\n[comfort]\ntext_speed = fast\nexp = 1x\n");
+            return ProblemReport.Text(folder, "1.2.3", "a device");
+        }
+        foreach (var (server, log) in new[]
+        {
+            ("wss://my.room:12345/", "[ap] Connecting to wss://my.room:12345/\n[ap] wss://my.room:12345/: Could not resolve host: my.room"),
+            ("my.room:12345/play", "[ap] Connecting to my.room:12345/play"), ("my.room", "[ap] ws://my.room:38281: Failed to connect to MY.ROOM port 38281 after 3 ms"),
+            ("[2001:db8::77]:12345", "[ap] Connecting to [2001:db8::77]:12345\n[ap] wss://[2001:db8::77]:12345: Failed to connect to 2001:db8::77 port 12345"), ("2001:db8::77", "[ap] Connecting to 2001:db8::77"),
+        })
+        {
+            var made = Report(server, "Ryu", "12:30:05 started\n" + log);
+            Check(!made.Contains("my.room", StringComparison.OrdinalIgnoreCase) && !made.Contains("db8") && !made.Contains("12345") && !made.Contains("38281") && made.Contains("[server]") && made.Contains("12:30:05 started"), $"a server written as {server}: {made}");
+        }
+        foreach (var slot in new[] { "R(y.u+*[", "$1 \\ Ryu", "fast", "1x" })
+        {
+            var made = Report("my.room:12345", slot, $"text is fast at 1x\n[ap] Connected as {slot} (slot 1)");
+            Check(made.Contains("[ap] Connected as [slot] (slot 1)") && made.Contains("text is fast at 1x") && made.Contains("text_speed = fast\nexp = 1x"), $"a player called {slot}: {made}");
+        }
     }
 
     // ---- memory cards

@@ -124,6 +124,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         values[FolderId] = OptionValue.From(folder);
         values[DiscId] = OptionValue.From(Text(stored.Values, DiscId) ?? "");
         FindPacks(folder);
+        if (Usable(folder)) FollowDeadzone(profile, folder);
         foreach (var id in new[] { ArchipelagoTools.StoryItemsId, ArchipelagoTools.ProgressionId }) if (stored.Values.TryGetValue(id, out var kept)) values[id] = kept.Clone();
         values[PlayId] = OptionValue.From(hacks.Find(Text(stored.Values, PlayId))?.Id ?? Unchanged);
         var native = "none";
@@ -340,6 +341,29 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
             return configuration;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException or System.Text.DecoderFallbackException or InvalidDataException) { return null; }
+    }
+
+    /// <summary>
+    /// The Controllers page keeps a deadzone of its own in controllers.json. The game's goes first: it may have been changed in the
+    /// game's menu, and a page saved for its buttons alone still holds the 10% the game came with once. Saving a button would write
+    /// that back as if the player had chosen it.
+    /// </summary>
+    private void FollowDeadzone(ProfileDescriptor profile, string folder)
+    {
+        try
+        {
+            var store = new ControllerConfigurationStore(ControllerConfigurationPath(profile));
+            var (configuration, revision) = store.Read();
+            if (configuration is null) return;
+            var now = NativeConfig.Deadzone(folder);
+            if (configuration.Profiles.All(pad => Math.Abs(pad.LeftStick.InnerDeadzone - now) < 0.005)) return;
+            store.Write(configuration with
+            {
+                Profiles = configuration.Profiles.Select(pad => pad with { LeftStick = pad.LeftStick with { InnerDeadzone = now }, RightStick = pad.RightStick with { InnerDeadzone = now } }).ToList(),
+            }, revision);
+        }
+        // The page then shows what it had, and says so itself when its file cannot be read.
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or FormatException or SettingsConflictException or System.Text.DecoderFallbackException) { }
     }
 
     /// <summary>Writes the button map into input.ini, and the deadzone there and in settings.toml, whose value goes first.</summary>

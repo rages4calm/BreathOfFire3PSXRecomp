@@ -48,10 +48,19 @@ public static class ProblemReport
         try { lines = File.ReadAllLines(Path.Combine(gameFolder, "bof3.ini")); }
         catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { return text; }
         string Row(string key) => lines.Where(line => line.IndexOf('=') is > 0 and var at && line[..at].Trim() == key).Select(line => line[(line.IndexOf('=') + 1)..].Trim()).LastOrDefault() ?? "";
-        var host = Regex.Replace(Row("server"), @"^\w+://|(:\d+)?/*$", "");
-        if (host.Length > 0) text = Regex.Replace(text, Regex.Escape(host) + @"(:\d+| port \d+)?", "[server]", RegexOptions.IgnoreCase);
-        if (Row("slot") is { Length: > 0 } slot) text = Regex.Replace(text, @"(?<!\w)" + Regex.Escape(slot) + @"(?!\w)", "[slot]");
+        if (Host(Row("server")) is { Length: > 0 } host)
+            text = Regex.Replace(text, @"(?<!\w)\[?" + Regex.Escape(host) + @"\]?(:\d+| port \d+)?(?![\w-])", "[server]", RegexOptions.IgnoreCase);
+        // Only the lines about the room name the player. A name can be any word, or a number, and the rest of the report has to stay readable.
+        if (Row("slot") is { Length: > 0 } slot) text = Regex.Replace(text, @"(?<!\w)" + Regex.Escape(slot) + @"(?!\w)(?<=\[ap\] .*)", "[slot]");
         return text;
+    }
+
+    /// <summary>The address in a Server row: without ws:// or wss://, the port and a path. An IPv6 address has colons of its own.</summary>
+    private static string Host(string server)
+    {
+        var text = Regex.Replace(server, @"^\w+://|/.*$", "");
+        if (text.StartsWith('[') && text.IndexOf(']') is > 0 and var end) return text[1..end];
+        return text.Count(letter => letter == ':') == 1 ? text[..text.IndexOf(':')] : text;
     }
 
     public static string Text(string gameFolder, string version, string? device)

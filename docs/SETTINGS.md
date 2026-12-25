@@ -29,7 +29,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Smooth edges | **Off** · On · High quality | Softens stair-steps on the edges of 3D shapes. |
 | Steady 3D | **Off** · On | Stops the 3D world from wobbling when the camera moves. The PlayStation rounded every corner to a whole pixel. |
 | Straight textures | **Off** · On | Stops floors and walls from bending near the camera. |
-| Close gaps | **Off** · On | Hides the tiny dark dots between walls and floors that show when the 3D world is drawn sharper than the PlayStation did. Rests while Smooth motion is on. |
+| Close gaps | **Off** · On | Hides the tiny dark dots between walls and floors that show when the 3D world is drawn sharper than the PlayStation did. |
 | Glow | **Off** · A little · Some · A lot | Light from bright parts of the world spreads a little. Menus and letters stay sharp. |
 | Texture filter | **Original pixels** · Smooth · Smooth, ground only · Redrawn edges (xBR) | Smooths the pictures on the 3D world and the sprites. |
 | Dithering | **Original** · Fine · Off | The fine dot pattern the PlayStation used to hide colour steps. |
@@ -153,6 +153,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Timer on the picture | **Top right** · Top left · Bottom right · Bottom left · Hidden | Where the clock stands. The settings menu shows the run either way. |
 | Mouse | **Off** · On | Point at a line in any of the game's menus and click. A right click goes back. On a map, hold the left button to walk and right click for the menu. |
 | Yes and back buttons | **Cross, triangle** · Cross, circle or triangle · Circle, cross | Which buttons choose and go back in menus, shops and battles. Walking and talking stay as they are. |
+| Stick dead zone | 10% · 15% · 20% · **24%** · 30% · 40% · 50% | How far the stick must be moved before it counts. Raise it if you walk without touching anything. In the Companion it is on the page Controller. |
 | Skip the start-up screen | Off · **On** | Goes straight to the game instead of the console's start-up screen. |
 | Fast-forward speed | 1.5x · 2x · 3x · **4x** · 5x | How fast the game runs while you fast-forward (Tab, or Select and L1). |
 | Fast-forward button | **Hold** · Press once | Hold it down, or press once to start and once more to stop. |

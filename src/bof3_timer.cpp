@@ -112,8 +112,9 @@ bool own_list() {
 const char *best_file() { return t_own ? "speedrun/pb-own.json" : "speedrun/pb.json"; }
 void read_best() {
     t_best = 0;
-    std::string t = read_text(best_file());
-    if (t.empty()) t = read_text("speedrun/pb.json");    /* up to version 0.1.1 either list was kept there */
+    std::string t = read_text("speedrun/pb.json");       /* up to version 0.1.2 either list was kept there: out of the way of the other one's runs */
+    if (value_of(t, 0, t.size(), "list") == "own" && read_text("speedrun/pb-own.json").empty()) bof3_write_file("speedrun/pb-own.json", t);
+    if (t_own) t = read_text(best_file());
     if (value_of(t, 0, t.size(), "list") != (t_own ? "own" : "bosses")) return;
     t_best = (uint32_t)std::strtoul(value_of(t, 0, t.size(), "best_total").c_str(), nullptr, 10);
     each_split(t, [&](size_t from, size_t to) {
