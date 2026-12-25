@@ -405,6 +405,7 @@ std::string refusal(const std::string &why) {
     if (why.find("IncompatibleVersion") != std::string::npos) return "the server is too old or too new for this game";
     return why;
 }
+void first_room(const std::string &room);
 void connection() {
     static int last = -1;
     char text[160], seed[96];
@@ -413,7 +414,7 @@ void connection() {
     if (state == kBof3ApNet_Connected) {
         s_me = Bof3ApNetSlot();
         if (Bof3ApNetWaitRoom(0, seed, sizeof seed) && seed[0]) {
-            if (!s_room) s_room = sum(seed);            /* started without a server: the game played so far goes to this room */
+            if (!s_room) { s_room = sum(seed); first_room(seed); }     /* started without a server: the game played so far goes to this room */
             s_wrong_room = sum(seed) != s_room;
         }
         if (const int link = Bof3ApNetSlotDeathLink(); link >= 0) { bof3_option_set("archipelago.deathlink", link ? "true" : "false"); Bof3ApNetSetDeathLink(link); }
@@ -441,6 +442,10 @@ std::string first_line(const std::filesystem::path &path) {
     return line;
 }
 void write_line(const std::filesystem::path &path, const std::string &line) { std::ofstream(path, std::ios::binary) << line << "\n"; }
+/* What this slot knows of its rooms: "last", the room it played in last, and "offline", the room that took over the saves made
+ * before any server had answered. They stay in the folder they are in, ap/offline-<slot>. */
+std::filesystem::path room_note(const char *what) { return in_folder(std::string("saves/ap/") + what + "-" + clean(s_slot) + ".txt"); }
+void first_room(const std::string &room) { write_line(room_note("last"), room); write_line(room_note("offline"), room); }
 
 /* archipelago.key beside bof3.ini, written by the launcher: base64 of what Windows encrypted for this user. Elsewhere there is no such
  * thing, and it is base64 of the text: not readable at a glance, no more. Read once, and wiped after. */
@@ -522,7 +527,7 @@ std::string bof3_ap_start() {
     Bof3ApNetConfig net{};
     std::error_code error;
     std::filesystem::create_directories(in_folder("saves/ap"), error);
-    const auto uuid = in_folder("saves/ap/uuid.txt"), last = in_folder("saves/ap/last-" + clean(s_slot) + ".txt");
+    const auto uuid = in_folder("saves/ap/uuid.txt"), last = room_note("last");
     if (first_line(uuid).empty()) {
         std::random_device device;
         std::string made;
@@ -544,14 +549,18 @@ std::string bof3_ap_start() {
     /* The save folder belongs to the room. Without an answer the last room of this slot goes on. */
     char seed[96] = "";
     std::string room;
-    if (Bof3ApNetWaitRoom(5000, seed, sizeof seed) && seed[0]) write_line(last, room = seed);
-    else {
+    if (Bof3ApNetWaitRoom(5000, seed, sizeof seed) && seed[0]) {
+        room = seed;
+        if (first_line(last).empty() && std::filesystem::exists(in_folder("saves/ap/offline-" + clean(s_slot)), error)) first_room(room);
+        else write_line(last, room);
+    } else {
         room = first_line(last);
         std::fprintf(stderr, "[ap] no answer from the server yet: %s\n", room.empty() ? "a room without a name" : "going on with the last room");
     }
     if (!room.empty()) s_room = sum(room);
     s_on = true;
-    const std::string folder = "ap/" + clean(room.empty() ? "offline" : room) + "-" + clean(s_slot);
+    const bool offline = room.empty() || first_line(room_note("offline")) == room;
+    const std::string folder = "ap/" + clean(offline ? "offline" : room) + "-" + clean(s_slot);
     std::fprintf(stderr, "[ap] %d places, saves in %s\n", (int)s_places.size(), folder.c_str());
     return folder;
 }
