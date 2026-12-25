@@ -405,8 +405,8 @@ Your disc is only read, never copied or changed. No BIOS file is needed: the bui
 - [rcheevos](https://github.com/RetroAchievements/rcheevos) by the RetroAchievements team: checking achievements
 - [dr_libs](https://github.com/mackron/dr_libs) by David Reid and [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett: reading the sound files of music packs
 - [font8x8](https://github.com/d7samurai/font8x8): the public-domain letters of the in-game settings menu
-
 - [Archipelago](https://archipelago.gg) and its contributors: the multiworld randomizer
+- [g8x0](https://github.com/g8x0): fixes for Archipelago, the speedrun timer and the problem report
 
 Naming them does not mean they endorse this project. Breath of Fire III is © Capcom. This project is not affiliated with or endorsed by Capcom.
 

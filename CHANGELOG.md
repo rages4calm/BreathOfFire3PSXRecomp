@@ -1,9 +1,31 @@
 # Changes in each version
 
-## Next version
+## 0.1.3
 
-- **New page Cheats**, all off as shipped ([docs/CHEATS.md](docs/CHEATS.md)): full health after every battle or nobody falls, AP that never runs out, max stats, enemies that fall at one hit, items that stay, and enemies that always leave what they carry.
+**New: Cheats**, a page of its own in the settings and the Companion, all off as shipped ([docs/CHEATS.md](docs/CHEATS.md)):
+- Party health: full after every battle, or nobody falls. AP that never runs out. Max stats. Enemies that fall at one hit. Used items that stay. Enemies that always leave what they carry.
+- They rest in the few fights the story wants you to lose, so nobody gets stuck.
 - **Random battles**, **Experience**, **Shared experience** and **Zenny** moved there from Comfort. What you chose stays.
+
+**The picture, sharper than the PlayStation's:**
+- No more black lines between the tiles of a map, and no stripes on walls or beside windows. A tester's pictures showed where they were.
+- **Close gaps** works together with **Smooth motion**.
+
+**Controllers:**
+- The hero no longer walks by himself when a stick does not rest in the middle: the dead zone is 24% now, not 10%.
+- New: **Stick dead zone** on the page **Game**. A dead zone you chose in the Companion stays.
+
+**Fixed, all three by [g8x0](https://github.com/g8x0):**
+- **Archipelago:** a game begun while the server could not be reached was gone at the next start.
+- **Speedrun timer:** each list of splits keeps its own best run.
+- **Problem report:** it no longer holds the room, server or name of your Archipelago game.
+
+**Companion**, launcher 0.21.1:
+- A save backup that cannot be put back completely leaves your saves as they were.
+- Keys of the number pad stay keys of the number pad.
+- A damaged file with controller settings no longer keeps the Companion from opening.
+
+Saves and settings stay.
 
 ## 0.1.2
 

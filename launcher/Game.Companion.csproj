@@ -19,11 +19,11 @@
     <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/..'))=/src</PathMap>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Companion.Launcher.Core" Version="[0.21.0]" />
-    <PackageReference Include="Companion.Launcher.Windows" Version="[0.21.0]" />
-    <PackageReference Include="Companion.Launcher.Input" Version="[0.21.0]" />
-    <PackageReference Include="Companion.Launcher.Updates" Version="[0.21.0]" />
-    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.21.0]" />
+    <PackageReference Include="Companion.Launcher.Core" Version="[0.21.1]" />
+    <PackageReference Include="Companion.Launcher.Windows" Version="[0.21.1]" />
+    <PackageReference Include="Companion.Launcher.Input" Version="[0.21.1]" />
+    <PackageReference Include="Companion.Launcher.Updates" Version="[0.21.1]" />
+    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.21.1]" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="tests/**;desktop/**;android/**" />

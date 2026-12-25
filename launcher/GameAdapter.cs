@@ -322,8 +322,10 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     public IReadOnlyList<InputActionDefinition> InputActions { get; } = PsxRecompInput.Actions(PadPrefix, rightStick: false, stickPresses: false);
     public string ControllerConfigurationPath(ProfileDescriptor profile) => Path.Combine(DataRoot, GameId, "controllers.json");
     public IEnumerable<string> Sdl3SearchDirectories => Usable(StartupFolder) ? new[] { StartupFolder } : Array.Empty<string>();
+    /// <summary>The 24% the game comes with (game.toml, [controller] deadzone).</summary>
+    private const double GameDeadzone = 7849 / 32767.0;
     /// <summary>One stick deadzone; button maps can differ per controller.</summary>
-    public ControllerRuntimeFeatures RuntimeFeatures => new(Vibration: false, StickShaping: true, PerDeviceProfiles: true) { OneDeadzone = true };
+    public ControllerRuntimeFeatures RuntimeFeatures => new(Vibration: false, StickShaping: true, PerDeviceProfiles: true) { OneDeadzone = true, DefaultStick = new() { InnerDeadzone = GameDeadzone } };
 
     /// <summary>Starts from the game's own map and deadzone, so the first look matches what the game does now.</summary>
     public ControllerConfiguration? ImportExisting(ProfileDescriptor profile)
