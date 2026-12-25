@@ -55,10 +55,13 @@ int main(int, char **argv) {
     run(0, 480, "boss:55");
     same("all bosses, faster", best(0), "8:00.00");
     same("own list after a run of all bosses", best(1), "1:40.00");
-    /* up to version 0.1.1 the best run of either list was kept in pb.json */
+    /* up to version 0.1.2 the best run of either list was kept in pb.json */
     std::filesystem::remove(std::filesystem::u8path(s_folder + "speedrun/pb-own.json"));
     bof3_write_file("speedrun/pb.json", "{\"list\": \"own\", \"best_total\": 2997, \"splits\": [{\"event\": \"map:0\", \"best\": 2997, \"shortest\": 2997}]}");
     same("own list from an older version", best(1), "0:50.00");
     same("which is not taken for all bosses", best(0), "-");
+    std::filesystem::remove(std::filesystem::u8path(s_folder + "speedrun/pb-own.json"));
+    run(0, 480, "boss:55");                             /* the first run after the update is one of all bosses */
+    same("own list from an older version, after a run of all bosses", best(1), "0:50.00");
     return s_failed;
 }
