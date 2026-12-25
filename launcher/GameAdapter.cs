@@ -233,6 +233,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         foreach (var entry in options.All)
             if (options.Reason(entry, values) is { } reason) answer.Disable(entry.Id, reason);
         foreach (var (id, note) in notes) answer.Note(id, note);
+        if (Cheating(values)) answer.Note("retroachievements.enabled", "Nothing unlocks while Party health, AP, Max stats or Enemies on the page Cheats is changed.");
         if (Shuffled(values)) answer.Disable("retroachievements.enabled", "Achievements are off with the randomizer.");
         if (InRoom(values)) { answer.Disable("retroachievements.enabled", "Achievements are off in an Archipelago room."); answer.Disable("randomizer.enabled", "The room decides what lies where: turn Archipelago off first."); }
         CheckHackOptions(answer, values);

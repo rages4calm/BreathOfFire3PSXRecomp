@@ -45,7 +45,7 @@ settings, all changed in the launcher or **while you play with Esc**. It is buil
 | | Original game | English hack | Translation |
 |---|---|---|---|
 | Widescreen, sharp 3D, smooth motion, save states, rewind | ✅ | ✅ | ✅ |
-| Speed of text and battles, random battles, experience, zenny | ✅ | ✅ | ✅ |
+| Speed of text and battles, the page [Cheats](#cheats) | ✅ | ✅ | ✅ |
 | Fixes, Field Guide, mouse, music and picture packs, stats and timer | ✅ | ✅ | ✅ |
 | Read aloud and captions | ✅ | ✅ | ❌ |
 | The switches of the **Definitive** page, Randomizer, Archipelago | ✅ | ❌ | ❌ |
@@ -73,7 +73,7 @@ More in [docs/LINUX.md](docs/LINUX.md).
 
 **Android:** open `breathoffire3-x.y.z-android-arm64.apk` on the phone or tablet, and choose your disc in the app. More in [docs/ANDROID.md](docs/ANDROID.md).
 
-**RecompLauncher:** the download has the file [RecompLauncher](https://recomplauncher.com) needs, with 91 of the settings. Add the unzipped folder there as a build of your own.
+**RecompLauncher:** the download has the file [RecompLauncher](https://recomplauncher.com) needs, with 97 of the settings. Add the unzipped folder there as a build of your own.
 
 ## The original and this, at the same spot
 
@@ -133,6 +133,7 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
 |---|---|
 | **Picture** | [Widescreen up to 32:9](#picture) · 3D up to 16x · steady 3D · smooth motion · old-screen looks · colour-blind filters |
 | **Play** | [Always run](#play) · fast or instant text · battle speed to 4x · random battles from none to 4x · experience and zenny to 16x · mouse |
+| **Cheats** | [Nobody falls](#cheats) · endless AP · max stats · one-hit battles · items that stay · sure finds |
 | **Saving and time** | [12 save states with pictures](#saving-and-time) · rewind · fast-forward · speedrun timer · lifetime numbers |
 | **Help** | [Field Guide](#help) · compass for the Desert of Death · help with the small games · clear descriptions · enemy HP · things left to find |
 | **Fixes** | [A freeze of the original game](#fixes-for-the-original) · wrong directions in the desert · bugs of battles, each with a switch |
@@ -180,6 +181,22 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
 - **Shared experience** for members who stay out, **changing the party** anywhere, a **bag that keeps itself in order**.
 - **Study with masters** from the menu once you have met them.
 - **Mouse:** point and click in the game's menus and battles, hold to walk. **Yes and back buttons** can be cross and circle, or circle and cross.
+
+### Cheats
+
+All off as shipped, on the page **Cheats** in the launcher and in the in-game settings (**Esc**), and they can be switched at any time.
+
+| I want to... | Setting |
+|---|---|
+| walk in peace | **Random battles:** None |
+| level up faster, or get rich | **Experience** and **Zenny:** 2x to 16x |
+| never lose a battle | **Party health:** Nobody falls |
+| cast without counting | **AP:** Never runs out |
+| hit as hard as can be | **Max stats:** On, or **Enemies:** Fall at one hit |
+| keep my items, and find more | **Used items:** Stay in the bag. **What enemies leave behind:** Always |
+
+While Party health, AP, Max stats or Enemies is changed, achievements do not unlock and a speedrun is practice.
+**The whole list, with save states and the rest: [docs/CHEATS.md](docs/CHEATS.md)**
 
 ### Saving and time
 
@@ -302,7 +319,7 @@ a copy** does the opposite. Save states from emulators don't work.
 
 **I walk without touching anything.** The stick of your controller is worn and no longer rests in the middle. Raise **Stick dead zone** on the page **Game** (**Esc**) and restart the game, or raise **Stick deadzone** on the page **Controller** of the Companion.
 
-**Are there cheats?** Random battles, experience, zenny and battle speed are settings on the page **Comfort**.
+**Are there cheats?** Yes, as settings on the page **Cheats**: [docs/CHEATS.md](docs/CHEATS.md).
 
 **A setting is greyed out.** It does not go with something you switched on. The row says with what.
 
@@ -360,7 +377,7 @@ where you were and paste it. Folder names, room and slot names are taken out, an
 
 ## All documents
 
-[Every setting](docs/SETTINGS.md) · [Linux](docs/LINUX.md) · [Android](docs/ANDROID.md) · [Randomizer](docs/RANDOMIZER.md) · [Archipelago](docs/ARCHIPELAGO.md) ·
+[Every setting](docs/SETTINGS.md) · [Cheats](docs/CHEATS.md) · [Linux](docs/LINUX.md) · [Android](docs/ANDROID.md) · [Randomizer](docs/RANDOMIZER.md) · [Archipelago](docs/ARCHIPELAGO.md) ·
 [RetroAchievements](docs/RETROACHIEVEMENTS.md) · [Stats and timer](docs/STATS.md) · [Read aloud](docs/READ_ALOUD.md) · [Music packs](docs/MUSIC.md) · [Picture packs](docs/PICTURES.md) ·
 [Changes in each version](CHANGELOG.md)
 

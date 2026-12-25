@@ -3,9 +3,9 @@
  * Game time counts the console's own picture frames, waiting for the disc included, the settings menu not. Real time is
  * the clock on the wall. A run starts when a new game begins, or when any save is loaded. A split is a boss won, a map
  * entered or a step of the story; the built-in list is every boss of the story in any order and ends with the last one.
- * A runner's own list is speedrun/splits.json, in the shape of speedrun/splits.example.json. A save state or rewinding
- * makes the run practice: it still times, but sets no record. Written: speedrun/current.json, speedrun/pb.json, and
- * speedrun/pb-own.json for the runner's own list. */
+ * A runner's own list is speedrun/splits.json, in the shape of speedrun/splits.example.json. A save state,
+ * rewinding or the page Cheats makes the run practice: it still times, but sets no record. Written: speedrun/current.json,
+ * speedrun/pb.json, and speedrun/pb-own.json for the runner's own list. */
 #include "bof3_lifetime.h"
 #include "bof3_options.h"
 
