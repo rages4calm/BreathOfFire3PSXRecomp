@@ -63,7 +63,7 @@
     { "id": "video.perspective_texturing", "page": "picture", "label": "Straight textures", "kind": "bool", "store": "settings", "default": "false",
       "help": "Stops floors and walls from bending near the camera.", "when": { "video.geometry_correction": ["true"] } },
     { "id": "screen.gaps", "page": "picture", "label": "Close gaps", "kind": "bool", "store": "game", "default": "false", "when": { "video.geometry_correction": ["true"] },
-      "help": "Hides the tiny dark dots between walls and floors that show when the 3D world is drawn sharper than the PlayStation did." },
+      "help": "Hides the tiny dark dots between walls and floors that show when the 3D world is drawn sharper than the PlayStation did. Rests while Smooth motion is on." },
     { "id": "screen.glow", "page": "picture", "label": "Glow", "kind": "choice", "store": "game", "default": "0", "number": true, "when": {"video.geometry_correction": ["true"]},
       "help": "Light from bright parts of the world spreads a little. Menus and letters stay sharp.",
       "choices": [["0", "Off"], ["40", "A little"], ["80", "Some"], ["130", "A lot"]] },

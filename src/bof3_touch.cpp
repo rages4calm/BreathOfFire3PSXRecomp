@@ -24,6 +24,7 @@ extern "C" void replay_host_set_fast_forward(int enabled);
 
 namespace {
 constexpr uint32_t kGameMode = 0x80143B90, kAreaFlags = 0x80143F02, kMasks = 0x80145AB4, kWorldMap = 1;
+constexpr uint32_t kChapter = 0x80146870, kTitleChapter = 16;     /* the demo and the title after it: scenes like any other, but only START gets out */
 enum { SPEAK = 0, RUN = 1, MENU = 2, VIEW = 3, CHANGE = 4, ACTION = 6, CONFIRM = 7, CANCEL = 8 };     /* places in kMasks */
 enum : uint32_t { A = 1, B = 2, X = 4, Y = 8, L = 16, R = 32, START = 64, SELECT = 128, UP = 256, RIGHT = 512, DOWN = 1024, LEFT = 2048 };
 enum State { UNKNOWN = 0, FIELD = 1, DIALOGUE = 2, IN_MENU = 3, BATTLE = 4, PANEL = 5, STATES = 6, WORLD = 7 };
@@ -46,8 +47,9 @@ enum : uint32_t { L1 = 1 << 2, R1 = 1 << 3, TRIANGLE = 1 << 4, CIRCLE = 1 << 5, 
 /* Every step of the game: the buttons on the screen as the game's own. */
 uint32_t bof3_touch_pad(void) {
     const int mode = psx_mod_read_half(kGameMode);
-    const bool walking = mode == 2 || mode == 6;
-    const int state = walking ? (psx_mod_read_byte(kAreaFlags) & kWorldMap ? WORLD : FIELD)
+    const bool title = psx_mod_read_byte(kChapter) == kTitleChapter;
+    const bool walking = !title && (mode == 2 || mode == 6);
+    const int state = title ? UNKNOWN : walking ? (psx_mod_read_byte(kAreaFlags) & kWorldMap ? WORLD : FIELD)
                     : mode == 4 ? DIALOGUE : mode == 3 || mode == 7 || mode == 9 ? IN_MENU : mode == 5 ? BATTLE : UNKNOWN;
     s_state = state;
     s_run = !std::strcmp(bof3_option_get("comfort.run"), "button") ? 1 : 2;

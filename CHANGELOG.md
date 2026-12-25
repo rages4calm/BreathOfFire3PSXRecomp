@@ -1,5 +1,12 @@
 # Changes in each version
 
+## 0.1.2
+
+- **Android:** after the demo at the title had started, the START button was gone, so the game could not be started. All buttons are there now.
+- **Smooth motion** works together with **Close gaps** and **Enhanced**. Before, Close gaps switched it off without a word; now Close gaps rests while Smooth motion is on.
+
+Saves, save states and settings stay.
+
 ## 0.1.1
 
 **The Android app is here:** the same game and the same Companion, with touch controls you can move, resize or hide ([docs/ANDROID.md](docs/ANDROID.md)).
