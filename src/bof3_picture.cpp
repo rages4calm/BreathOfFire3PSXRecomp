@@ -5,6 +5,7 @@
  * drawn, so menus and movies keep their shape), how many columns of tiles the game goes through, and the people it
  * would leave out. Without a wide picture nothing here does anything. Names are from bof3-decomp. */
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 
 #include "bof3_memory.h"
@@ -48,11 +49,11 @@ void take_shape(void) {
     if (!std::strcmp(shape, now)) return;
     std::strncpy(now, shape, sizeof now - 1);
     if (!std::strcmp(shape, "window")) {
-        psx_mod_set_adaptive_display_aspect(32, 9);
+        psx_mod_set_adaptive_display_aspect(48, 9);
     } else if (!std::strcmp(shape, "4:3")) {
         psx_mod_set_fixed_display_aspect(4, 3);
     } else {
-        psx_mod_set_fixed_display_aspect(!std::strcmp(shape, "32:9") ? 32 : !std::strcmp(shape, "21:9") ? 21 : 16, 9);
+        psx_mod_set_fixed_display_aspect((uint32_t)std::atoi(shape), 9);
     }
 }
 
@@ -227,6 +228,10 @@ void draw_beyond(const CPUState *cpu, int32_t wide, const uint8_t *held) {      
     }
     Drawer out{arena(buffer), arena(buffer + 1), buffer};
     bof3_smooth_forget(buffer);
+    /* These six world maps are filled up with the makers' empty tile, thin lines around one colour. */
+    const uint16_t area = psx_mod_read_half(kArea);
+    const bool some = area == 16 || area == 33 || area == 45 || area == 65 || area == 115 || area == 151;
+    const auto unmade = [some](uint32_t part) { return some && (part & ~0x40000000u) == 0x01800000; };
     for (int y = 1; y < map.height - 1; y++) {
         for (int x = 1; x < map.width - 1; x++) {
             if (drawn[y][x]) continue;
@@ -247,7 +252,8 @@ void draw_beyond(const CPUState *cpu, int32_t wide, const uint8_t *held) {      
             int row = x - map.ox + y - map.oy;
             row = row < 0 ? 0 : row >= kRowLists ? kRowLists - 1 : row;
             const bool under = part >> 30 & 1, raised = part >> 14 & 1;
-            if (under && raised) out.add(part, row ? row - 1 : 0, 0, top);
+            if (unmade(part)) {}
+            else if (under && raised) out.add(part, row ? row - 1 : 0, 0, top);
             else out.add(part, row, under ? 2 : 0, top);
             entry += 4;
             const int8_t *south = (const int8_t *)ram(map.corners(x, y + 1)), *east = h + 4;
@@ -255,14 +261,14 @@ void draw_beyond(const CPUState *cpu, int32_t wide, const uint8_t *held) {      
                 Point wall[4] = {top[2], top[3]};
                 part = word(entry);
                 entry += 4;
-                if (camera.see(px, py + 0x80, -south[0] * 16, wall[2]) &&
+                if (!unmade(part) && camera.see(px, py + 0x80, -south[0] * 16, wall[2]) &&
                     camera.see(px + 0x80, py + 0x80, -south[1] * 16, wall[3]))
                     out.add(part, row, part >> 30 & 1 ? 0 : 2, wall);
             }
             if (east[0] < h[1] || east[2] < h[3]) {
                 Point wall[4] = {top[3], top[1]};
                 part = word(entry);
-                if (part && camera.see(px + 0x80, py, -east[0] * 16, wall[3]) &&
+                if (part && !unmade(part) && camera.see(px + 0x80, py, -east[0] * 16, wall[3]) &&
                     camera.see(px + 0x80, py + 0x80, -east[2] * 16, wall[2]))
                     out.add(part, row, part >> 30 & 1 ? 0 : 2, wall);
             }
@@ -460,6 +466,16 @@ void repeat_piece(uint32_t at, int32_t by) {
     for (uint32_t i = 0; i < kPacket; i += 4) psx_mod_write_word(copy + i, psx_mod_read_word(at + i));
     for (uint32_t i = 8; i < kPacket; i += 8)
         psx_mod_write_half(copy + i, (uint16_t)(psx_mod_read_half(at + i) + (uint32_t)by));
+    /* the picture chip knows no place beyond 1023 and leaves such a piece out: it is cut at 1000, far beyond any picture */
+    constexpr int32_t kLast = 1000;
+    const int32_t left = (int16_t)psx_mod_read_half(copy + 8), right = (int16_t)psx_mod_read_half(copy + 16);
+    if (right > kLast && left < kLast) {
+        const int32_t u = psx_mod_read_byte(copy + 12), to = psx_mod_read_byte(copy + 20);
+        for (uint32_t c = 16; c <= 32; c += 16) {
+            psx_mod_write_half(copy + c, kLast);
+            psx_mod_write_byte(copy + c + 4, (uint8_t)(u + (to - u) * (kLast - left) / (right - left)));
+        }
+    }
     psx_mod_write_word(at, (psx_mod_read_word(at) & 0xFF000000u) | (copy & 0xFFFFFF));
 }
 
@@ -495,12 +511,15 @@ int draw_list(CPUState *cpu) {
             } else if (own_sky && kind == 0x38 && x(corner[0] + 2) == x(corner[1] + 2) && x(corner[2]) == a && x(corner[3]) == b) {
                 if (a == 0) { set(corner[0], -wide); set(corner[2], -wide); }     /* haze: four pieces side by side */
                 if (b == 320) { set(corner[1], 320 + wide); set(corner[3], 320 + wide); }
+                /* The haze gets black behind the sea, and a very wide picture sees past the sea's sides: there it stays white. */
+                if (area == kBridge && wide > 270)
+                    for (uint32_t c = 0; c < 8; c += 4) psx_mod_write_word(at + 20 + c * 2, psx_mod_read_word(at + 4) & 0xFFFFFF);
             }
         } else if (own_sky && kind == 0x2C) {            /* clouds: 3 pieces of 256; the horizon: 1 of 320 */
             const int32_t a = x(at + 8), b = x(at + 16), by = b - a == 256 ? 768 : b - a == 320 ? 320 : 0;
             if (by && x(at + 24) == a && x(at + 32) == b && x(at + 10) == x(at + 18) && x(at + 26) == x(at + 34)) {
-                if (a + by < 320 + wide) repeat_piece(at, by);
-                if (b - by > -wide) repeat_piece(at, -by);
+                for (int32_t to = by; a + to < 320 + wide; to += by) repeat_piece(at, to);
+                for (int32_t to = by; b - to > -wide; to += by) repeat_piece(at, -to);
             }
         }
         if ((tag & 0xFFFFFF) == 0xFFFFFF) break;

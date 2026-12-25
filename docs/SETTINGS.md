@@ -23,7 +23,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Picture shape | **Original (4:3)** · Wide (16:9) · Ultrawide (21:9) · Super ultrawide (32:9) · Match the window | Wider shows more of the maps and battles at both sides. Menus and movies stay as they are. |
+| Picture shape | **Original (4:3)** · Wide (16:9) · Ultrawide (21:9) · Super ultrawide (32:9) · Three screens (48:9) · Match the window | Wider shows more of the maps and battles at both sides. Menus and movies stay as they are. |
 | Smooth motion | **Original (30)** · Smooth (60) | The game draws 30 pictures a second. This draws the ones in between, so walking and fights look smoother. The game itself runs as always. |
 | 3D sharpness | **Original** · 2x · 3x · 4x · 5x · 6x · 8x · 12x · 16x · Match the screen | Draws the 3D world with more detail. 1x is the PlayStation. Higher needs a faster graphics card; on a phone 2x is a good choice, and more costs battery. |
 | Smooth edges | **Off** · On · High quality | Softens stair-steps on the edges of 3D shapes. |

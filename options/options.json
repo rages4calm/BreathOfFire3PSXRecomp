@@ -49,7 +49,7 @@
 
     { "id": "picture.shape", "page": "picture", "label": "Picture shape", "kind": "choice", "store": "game", "default": "4:3",
       "help": "Wider shows more of the maps and battles at both sides. Menus and movies stay as they are.",
-      "choices": [["4:3", "Original (4:3)"], ["16:9", "Wide (16:9)"], ["21:9", "Ultrawide (21:9)"], ["32:9", "Super ultrawide (32:9)"], ["window", "Match the window"]] },
+      "choices": [["4:3", "Original (4:3)"], ["16:9", "Wide (16:9)"], ["21:9", "Ultrawide (21:9)"], ["32:9", "Super ultrawide (32:9)"], ["48:9", "Three screens (48:9)"], ["window", "Match the window"]] },
     { "id": "video.smooth_motion", "page": "picture", "label": "Smooth motion", "kind": "choice", "store": "settings", "default": "off",
       "help": "The game draws 30 pictures a second. This draws the ones in between, so walking and fights look smoother. The game itself runs as always.",
       "choices": [["off", "Original (30)"], ["60", "Smooth (60)"]] },
