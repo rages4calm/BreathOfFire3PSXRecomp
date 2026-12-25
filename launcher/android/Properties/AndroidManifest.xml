@@ -5,7 +5,7 @@
   <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
   <uses-feature android:name="android.hardware.gamepad" android:required="false" />
   <uses-feature android:name="android.software.leanback" android:required="false" />
-  <uses-feature android:glEsVersion="0x00030001" android:required="true" />
+  <uses-feature android:glEsVersion="0x00030000" android:required="true" />
   <!-- Reading aloud with the phone's own voice. -->
   <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
   <application android:allowBackup="false" android:label="Breath of Fire III" android:icon="@mipmap/icon" android:roundIcon="@mipmap/icon"

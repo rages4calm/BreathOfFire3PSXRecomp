@@ -8,7 +8,7 @@ please [say how it went](https://github.com/rages4calm/BreathOfFire3PSXRecomp/is
 
 1. Copy your disc to the phone or tablet: a `.chd`, or the big `.bin` file (Track 1).
 2. Download `breathoffire3-x.y.z-android-arm64.apk` there and open it. Android asks once to allow installing from your browser or file
-   manager. It needs a 64-bit ARM device with Android 8 or newer and OpenGL ES 3.1.
+   manager. It needs a 64-bit ARM device with Android 8 or newer and OpenGL ES 3.0.
 3. Open **Breath of Fire III**, choose your disc on the **Disc** page and wait for the check. The app keeps a copy of its own (about 440 MB).
 4. Press **Play**.
 
