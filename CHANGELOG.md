@@ -25,7 +25,7 @@
 - Keys of the number pad stay keys of the number pad.
 - A damaged file with controller settings no longer keeps the Companion from opening.
 
-Saves and settings stay.
+Saves, save states and settings stay.
 
 ## 0.1.2
 
