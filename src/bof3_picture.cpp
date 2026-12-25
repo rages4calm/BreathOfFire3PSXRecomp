@@ -15,6 +15,7 @@
 
 extern "C" uint8_t *memory_get_ram_ptr(void);
 
+#include "bof3_seams.h"
 #include "bof3_smooth.h"
 
 namespace {
@@ -463,6 +464,7 @@ void repeat_piece(uint32_t at, int32_t by) {
  * All of them pass here: those are made as wide as the picture. */
 int draw_list(CPUState *cpu) {
     bof3_smooth_list();
+    bof3_seams_list(cpu->gpr[4]);
     const int32_t wide = psx_mod_widescreen_view_x_margin();
     if (wide <= 0 || !map_on_screen()) return 0;
     auto x = [](uint32_t at) { return (int32_t)(int16_t)psx_mod_read_half(at); };
