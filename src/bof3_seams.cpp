@@ -1,6 +1,11 @@
-/* Fillers between tiles, when the world is drawn sharper than the PlayStation did.
+/* What shows between tiles only when the world is drawn sharper than the PlayStation did.
  *
- * Where one tall tile of a map meets two short ones, the maps have a filler in the crack: three corners almost on one line,
+ * Corners: the toolkit remembers the exact place of each corner the game computes. A map's tile has one corner that the game
+ * copies in a way the toolkit does not follow, and a wall two. Such a corner stays on a whole dot while the tile next to it
+ * has the same corner in the exact place, which tears a black crack between the two. Here it gets the exact place from a
+ * neighbour that has the same corner.
+ *
+ * Fillers: where one tall tile of a map meets two short ones, the maps have a filler in the crack: three corners almost on one line,
  * so thin that the PlayStation hardly ever drew a dot of it. Nobody saw that a whole tile is squeezed across it, and drawn
  * sharper it is a line of wrong colours down a wall. Here a filler gets the edge of the tall tile next to it, so that the
  * tile goes on over the crack. Only the picture's own list changes, and it is put back before the game uses it again. */
@@ -13,17 +18,19 @@
 #include "bof3_seams.h"
 #include "gpu_gl_renderer.h"
 #include "mod_plugins.h"
+#include "pgxp.h"
 
 namespace {
 
 constexpr uint32_t kBuffer = 0x80143D44;               /* g_GfxBufferIndex */
+constexpr uint32_t kPrims = 0x8012D880, kPrimsEnd = kPrims + 1024 * 80;      /* g_AreaCellPrims[1024][2]: the tiles of a map */
 constexpr float kThin = 1.5f;                          /* how far a filler's middle corner lies off the line, at most */
 
 struct Corner { uint32_t xy; uint32_t uv; };           /* uv: where the packet has it */
-struct Face { uint32_t at; int count; Corner corner[4]; };
+struct Face { uint32_t at; int count; bool plain; Corner corner[4]; };        /* plain: a texture, one colour, not see-through */
 struct Change { uint32_t at, was, now; };
 std::vector<Face> s_faces;
-std::unordered_multimap<uint32_t, uint32_t> s_at;      /* a corner's place on the screen: the faces that have it */
+std::unordered_multimap<uint32_t, uint32_t> s_at;      /* a corner's place on the screen: 4 * the face that has it + its number there */
 std::vector<Change> s_changes[2];
 uint32_t s_buffer = 2;
 
@@ -60,13 +67,81 @@ const Corner *corner(const Face &f, uint32_t xy) {
     return nullptr;
 }
 
+uint32_t place_of(const Face &f, int corner) { return f.at + 8 + (uint32_t)corner * (f.corner[1].uv - f.corner[0].uv); }
+
+/* Exact places for the corners that lost theirs. */
+void corners() {
+    if (!pgxp_active()) return;
+    static std::vector<PGXPNativeWord> known;           /* four for each face */
+    static std::vector<uint8_t> trusted;
+    static std::vector<bool> wall;
+    known.assign(s_faces.size() * 4, {});
+    trusted.assign(s_faces.size() * 4, 0);
+    wall.assign(1024, false);
+    const auto tile = [](const Face &f) { return f.at >= kPrims && f.at < kPrimsEnd; };
+    for (const Face &f : s_faces) {
+        if (!tile(f)) continue;
+        const uint32_t first = kPrims + (f.at - kPrims) / 80 * 80;                    /* its walls are in the spare bytes of its second packet */
+        for (uint32_t side : {30u, 38u}) if (const uint32_t slot = psx_mod_read_half(first + 40 + side); slot < 1024 && slot) wall[slot] = true;
+    }
+    for (size_t i = 0; i < s_faces.size(); ++i) {
+        const Face &f = s_faces[i];
+        const int copied = !tile(f) ? 0 : wall[(f.at - kPrims) / 80] ? 2 : 1;
+        for (int c = 0; c < f.count; ++c) {
+            const uint32_t at = place_of(f, c);
+            PGXPNativeWord &w = known[4 * i + c];
+            trusted[4 * i + c] = pgxp_native_capture_words(&at, &f.corner[c].xy, &w, 1) && w.word.valid &&
+                                 (w.word.flags & PGXP_F_VXY) == PGXP_F_VXY && c >= copied;
+        }
+    }
+    for (size_t i = 0; i < s_faces.size(); ++i) {
+        const Face &f = s_faces[i];
+        int have = 0;
+        for (int c = 0; c < f.count; ++c) have += trusted[4 * i + c];
+        if (have == f.count) continue;
+        if (have == 0) {                                 /* letters and windows, or something laid right onto a tile */
+            bool onto = false;
+            const auto range = s_at.equal_range(f.corner[0].xy);
+            for (auto it = range.first; it != range.second && !onto; ++it) {
+                const size_t other = it->second / 4;
+                onto = true;
+                for (int k = 0; k < f.count && onto; ++k) {
+                    onto = false;
+                    for (int l = 0; l < s_faces[other].count; ++l) onto |= s_faces[other].corner[l].xy == f.corner[k].xy && trusted[4 * other + l];
+                }
+            }
+            if (!onto) continue;
+        }
+        for (int c = 0; c < f.count; ++c) {
+            if (trusted[4 * i + c]) continue;
+            const PGXPNativeWord *best = nullptr;
+            int most = 0;
+            const auto range = s_at.equal_range(f.corner[c].xy);
+            for (auto it = range.first; it != range.second; ++it) {
+                const size_t from = it->second;
+                if (!trusted[from]) continue;
+                const Face &other = s_faces[it->second / 4];
+                int shared = tile(f) == tile(other);     /* the one it shares the most with */
+                for (int k = 0; k < f.count; ++k)
+                    for (int l = 0; l < other.count; ++l) shared += 2 * (f.corner[k].xy == other.corner[l].xy);
+                if (shared > most) { most = shared; best = &known[from]; }
+            }
+            PGXPNativeWord none{};
+            none.word = known[4 * i + c].word;
+            none.word.valid = 0;
+            const uint32_t at = place_of(f, c);
+            pgxp_native_publish_words(&at, best ? best : &none, 1);
+        }
+    }
+}
+
 /* A face with both of these corners that is no filler itself. */
 const Face *neighbour(const Face &own, uint32_t a, uint32_t b) {
     const auto range = s_at.equal_range(a);
     for (auto it = range.first; it != range.second; ++it) {
-        const Face &f = s_faces[it->second];
+        const Face &f = s_faces[it->second / 4];
         uint32_t p, q, r;
-        if (f.at != own.at && corner(f, b) && !filler(f, p, q, r)) return &f;
+        if (f.plain && f.at != own.at && corner(f, b) && !filler(f, p, q, r)) return &f;
     }
     return nullptr;
 }
@@ -89,23 +164,27 @@ void bof3_seams_list(uint32_t list) {
     bool any = false;
     for (int i = 0; i < 20000; ++i) {
         const uint32_t at = 0x80000000u | (list & 0xFFFFFC), tag = psx_mod_read_word(at), length = tag >> 24;
-        const uint32_t kind = length ? psx_mod_read_byte(at + 7) & 0xFE : 0;      /* a texture, one colour, not see-through */
-        const int count = kind == 0x24 && length == 7 ? 3 : kind == 0x2C && length == 9 ? 4 : 0;
-        if (count) {
-            Face f{at, count, {}};
-            for (int c = 0; c < count; ++c) f.corner[c] = {psx_mod_read_word(at + 8 + 8 * c), at + 12 + 8 * (uint32_t)c};
-            for (int c = 0; c < count; ++c) s_at.emplace(f.corner[c].xy, (uint32_t)s_faces.size());
+        const uint32_t kind = length ? psx_mod_read_byte(at + 7) : 0;
+        const uint32_t step = 4 + (kind & 4) + (kind & 0x10 ? 4 : 0);
+        const int count = kind & 8 ? 4 : 3;
+        if ((kind & 0xE0) == 0x20 && length * 4 == 4 + count * step - (kind & 0x10 ? 4 : 0)) {
+            Face f{at, count, (kind & 0xF6) == 0x24, {}};
+            for (int c = 0; c < count; ++c) {
+                f.corner[c] = {psx_mod_read_word(at + 8 + step * c), at + 12 + step * c};
+                s_at.emplace(f.corner[c].xy, (uint32_t)(4 * s_faces.size() + c));
+            }
             s_faces.push_back(f);
             uint32_t p, q, r;
-            any = any || filler(f, p, q, r);
+            any = any || (f.plain && filler(f, p, q, r));
         }
         if ((tag & 0xFFFFFF) == 0xFFFFFF) break;
         list = tag;
     }
+    corners();
     if (!any) return;
     for (const Face &f : s_faces) {
         uint32_t p, q, r;
-        if (!filler(f, p, q, r)) continue;
+        if (!f.plain || !filler(f, p, q, r)) continue;
         const Face *by = neighbour(f, p, r);
         if (!by) continue;
         const uint32_t up = psx_mod_read_word(corner(*by, p)->uv), ur = psx_mod_read_word(corner(*by, r)->uv);

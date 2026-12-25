@@ -36,6 +36,10 @@ overlay_cache = true
 [video]
 renderer = "opengl"
 aspect_ratio = "4:3"
+# Every corner in its exact place. The toolkit otherwise leaves those that moved more than half a dot, and guesses others by
+# their place on the screen; src/bof3_seams.cpp knows which ones a map has twice.
+pgxp_tolerance = -1.0
+pgxp_position_fallback = false
 
 [controller]
 default_mode = "digital"
