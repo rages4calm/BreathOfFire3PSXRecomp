@@ -210,6 +210,13 @@ void bof3_screen_step() {
     const bool gaps = !std::strcmp(bof3_option_get("screen.gaps"), "true");
     if (gaps != (gl_renderer_get_pgxp_seam() != 0)) {
         gl_renderer_set_pgxp_depth(gaps);
+        /* half a pixel is enough, as every corner is exact (bof3_seams.cpp); a whole one shows what lies beside a tile's
+         * texture as dark dots. The toolkit reads this once, when it first closes a gap. */
+#ifdef _WIN32
+        if (!std::getenv("PSX_PGXP_SEAM_PX")) _putenv_s("PSX_PGXP_SEAM_PX", "0.5");
+#else
+        setenv("PSX_PGXP_SEAM_PX", "0.5", 0);
+#endif
         gl_renderer_set_pgxp_seam(gaps);
     }
 
