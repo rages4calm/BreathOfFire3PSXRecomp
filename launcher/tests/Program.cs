@@ -534,6 +534,27 @@ try
         Check(report.Contains("the end") && report.Contains("text_speed = fast") && report.Contains("[game]/game.toml") && report.Length < 14000, "it holds the log, shortened, and the settings");
         Check(!report.Contains(folder.Replace('\\', '/')) && !report.Contains("my.room") && !report.Contains("12345") && !report.Contains("4242") && !report.Contains("MyName"), "it holds no folder name and no room");
         Check(report.Contains("[ap] Connecting to [server]") && report.Contains("[ap] Connected as [slot]"), "what happened to the connection is still there");
+        string Report(string server, string slot, string log)
+        {
+            File.WriteAllText(Path.Combine(folder, "logs", "game.log"), log);
+            File.WriteAllText(Path.Combine(folder, "bof3.ini"), $"[archipelago]\nserver = {server}\nslot = {slot}\n[comfort]\ntext_speed = fast\nexp = 1x\n");
+            return ProblemReport.Text(folder, "1.2.3", "a device");
+        }
+        foreach (var (server, log) in new[]
+        {
+            ("wss://my.room:12345/", "[ap] Connecting to wss://my.room:12345/\n[ap] wss://my.room:12345/: Could not resolve host: my.room"),
+            ("my.room:12345/play", "[ap] Connecting to my.room:12345/play"), ("my.room", "[ap] ws://my.room:38281: Failed to connect to MY.ROOM port 38281 after 3 ms"),
+            ("[2001:db8::77]:12345", "[ap] Connecting to [2001:db8::77]:12345\n[ap] wss://[2001:db8::77]:12345: Failed to connect to 2001:db8::77 port 12345"), ("2001:db8::77", "[ap] Connecting to 2001:db8::77"),
+        })
+        {
+            var made = Report(server, "Ryu", "12:30:05 started\n" + log);
+            Check(!made.Contains("my.room", StringComparison.OrdinalIgnoreCase) && !made.Contains("db8") && !made.Contains("12345") && !made.Contains("38281") && made.Contains("[server]") && made.Contains("12:30:05 started"), $"a server written as {server}: {made}");
+        }
+        foreach (var slot in new[] { "R(y.u+*[", "$1 \\ Ryu", "fast", "1x" })
+        {
+            var made = Report("my.room:12345", slot, $"text is fast at 1x\n[ap] Connected as {slot} (slot 1)");
+            Check(made.Contains("[ap] Connected as [slot] (slot 1)") && made.Contains("text is fast at 1x") && made.Contains("text_speed = fast\nexp = 1x"), $"a player called {slot}: {made}");
+        }
     }
 
     // ---- memory cards
