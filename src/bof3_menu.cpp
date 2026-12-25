@@ -773,12 +773,21 @@ int on_event(void *, const void *raw) {
 GL_FUNCTIONS(DECLARE)
 
 constexpr GLfloat kMark = 123.25f;
+#if defined(__ANDROID__)
+const char *s_no_menu = "";        /* why it did not start: a phone's problem report is all we get to see */
+#endif
 
 bool load_gl() {
     bool ok = true;
 #define LOAD(type, name) p_##name = (type)SDL_GL_GetProcAddress(#name); ok = ok && p_##name;
     GL_FUNCTIONS(LOAD)
-    if (!ok) return false;
+    if (!ok) {
+#if defined(__ANDROID__)
+#define MISSING(type, name) if (!p_##name) s_no_menu = "the menu misses " #name;
+        GL_FUNCTIONS(MISSING)
+#endif
+        return false;
+    }
     const char *vertex = SHADER_VERSION "out vec2 uv;\nvoid main(){vec2 p=vec2((gl_VertexID&1)*2,(gl_VertexID>>1)*2);uv=vec2(p.x,1.0-p.y);gl_Position=vec4(p*2.0-1.0,0.0,1.0);}";
     const char *fragment = SHADER_VERSION "in vec2 uv;\nout vec4 c;\nuniform sampler2D t;\nvoid main(){c=texture(t,uv);}";
     const auto compile = [](GLenum kind, const char *source) {
@@ -793,6 +802,9 @@ bool load_gl() {
     p_glDeleteShader(v); p_glDeleteShader(f);
     GLint linked = 0;
     p_glGetProgramiv(m.program, GL_LINK_STATUS, &linked);
+#if defined(__ANDROID__)
+    if (!linked) s_no_menu = "the phone refused the menu's shader";
+#endif
     p_glGenVertexArrays(1, &m.vao);
     glGenTextures(1, &m.texture);
     m.tex_w = m.tex_h = 0;
@@ -1012,7 +1024,13 @@ void on_draw(void *, int fb_w, int fb_h) {
 }
 
 int on_attach(void *, void *window, void *, const PsxMenuHost *host) {
-    if (!load_gl()) return 0;
+    if (!load_gl()) {
+#if defined(__ANDROID__)
+        std::fprintf(stdout, "psxrecomp: in-game menu not started: %s\n", s_no_menu);
+        std::fflush(stdout);
+#endif
+        return 0;
+    }
     std::lock_guard<std::mutex> lock(m.mutex);
     m.window = static_cast<SDL_Window *>(window);
     m.host = host;
@@ -1043,6 +1061,9 @@ const int g_registered = psx_menu_set_provider(&kProvider);
 int bof3_menu_is_open(void) { return m.open; }
 int bof3_menu_on_saves(void) { std::lock_guard<std::mutex> lock(m.mutex); return m.open && m.page == slots_page() && m.question.empty(); }
 int bof3_menu_is_ready(void) { std::lock_guard<std::mutex> lock(m.mutex); return m.host != nullptr; }
+#if defined(__ANDROID__)
+const char *bof3_menu_missing(void) { return s_no_menu; }
+#endif
 void bof3_menu_pause(void) {
     std::lock_guard<std::mutex> lock(m.mutex);
     if (m.host && !m.open) m.host->set_paused(bof3_touch_paused());

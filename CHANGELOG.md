@@ -3,9 +3,10 @@
 ## 0.1.4
 
 **Android:**
-- The touch buttons did nothing when the phone's graphics chip could not start for the game. They work now even then. Two players told us about dead buttons; if yours still are, please [say which phone it is](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues).
+- The touch buttons did nothing when the phone's graphics chip could not start for the game. They work now even then. Players told us about dead buttons, and we do not know yet if this was the reason on their phones: if yours still are, please [tell us](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues).
 - The graphics chip starts on more phones: OpenGL ES 3.0 is enough now, and an extra that a phone offers but then refuses is left out.
-- **Tools**, **Problem report** now holds the game's own log, which says why the graphics did not start.
+- When the settings menu cannot open, **Settings** and **Save states** say why instead of doing nothing.
+- **Tools**, **Problem report** now holds the game's own log: why the graphics or the menu did not start, and which buttons were pressed.
 - Every line of the settings can be tapped. At the left, the thumb pad took the finger.
 - Held upright, the settings use the whole width of the picture.
 

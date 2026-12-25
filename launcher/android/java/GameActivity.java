@@ -22,6 +22,7 @@ public final class GameActivity extends SDLActivity {
     static native void nativeFast(boolean on);
     static native void nativePause(boolean paused);
     static native void nativeBelow(boolean below);
+    static native String nativeNoMenu();
 
     /** What the Companion gets back when the player chose "Restart the game": it starts the same game again. */
     static final int RESTART = 7;

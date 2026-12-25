@@ -229,6 +229,7 @@ final class TouchOverlay extends View {
 
     private void pressed(TouchLayout.Item i, boolean down) {
         held[i.id] = down;
+        if (down && logged < 40) { logged++; android.util.Log.i("psxrecomp", "touch: " + TouchLayout.NAMES[i.id] + ", ready " + ready + ", state " + state + ", controller " + controller); }
         if (down && i.id == TouchLayout.START) startBits = TouchLayout.bits(i.id, state);
         if (down) { pressedAt[i.id] = SystemClock.uptimeMillis(); press[i.id] = 1; tick(HapticFeedbackConstants.VIRTUAL_KEY, LIGHT); }
         if (i.id == TouchLayout.FAST) {
@@ -238,6 +239,7 @@ final class TouchOverlay extends View {
         }
         if (i.id == TouchLayout.SYSTEM && !down) openPanel();
     }
+    private int logged;             // the first presses, for the problem report
     private long turboDown, padGraceUntil;
     private void stopTurbo() { if (turbo) { turbo = false; GameActivity.nativeFast(false); } }
 
@@ -332,7 +334,13 @@ final class TouchOverlay extends View {
     }
 
     /** Leaves the panel first, so the key reaches a running game. */
-    private void command(int key) { closePanel(); game.tapKey(key); }
+    private void command(int key) {
+        closePanel();
+        final String why = GameActivity.nativeNoMenu();
+        if (why.isEmpty()) { game.tapKey(key); return; }
+        android.widget.Toast.makeText(getContext(), "The settings menu could not start: " + why
+                + "\nPlease send us this: Companion, Tools, Problem report.", android.widget.Toast.LENGTH_LONG).show();
+    }
     /** The engine only takes this one once the game goes on again; while it stands still the key would be lost. */
     private void rewind() {
         if (!canRewind) { android.widget.Toast.makeText(getContext(), "Rewind is off. Switch it on in Settings, on the Game page, then start the game again.", android.widget.Toast.LENGTH_LONG).show(); return; }

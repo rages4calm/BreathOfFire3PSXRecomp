@@ -107,9 +107,24 @@ struct Register {
 
 #if defined(__ANDROID__)
 #include <jni.h>
+extern "C" const char *gl_renderer_failure(void);
+const char *bof3_menu_missing(void);
 #define JAVA(ret, name) extern "C" JNIEXPORT ret JNICALL Java_org_breathoffire3_companion_GameActivity_##name
 JAVA(void, nativeButtons)(JNIEnv *, jclass, jint buttons) { s_pressed = (uint32_t)buttons; }
 JAVA(jint, nativeState)(JNIEnv *, jclass) { return state_word(); }
+/* Why the settings menu cannot open, one line; empty when it can. */
+JAVA(jstring, nativeNoMenu)(JNIEnv *env, jclass) {
+    char why[200] = "";
+    if (!bof3_menu_is_ready()) {
+        const char *said = gl_renderer_failure();
+        if (!said || !*said) said = bof3_menu_missing();
+        size_t n = 0;
+        for (; said && *said && *said != '\n' && n + 1 < sizeof why; ++said) why[n++] = *said >= ' ' && *said < 127 ? *said : ' ';
+        why[n] = 0;
+        if (!n) std::snprintf(why, sizeof why, "the game is still starting");
+    }
+    return env->NewStringUTF(why);
+}
 JAVA(void, nativePause)(JNIEnv *, jclass, jboolean paused) { s_paused = paused ? 1 : 0; bof3_menu_pause(); }
 JAVA(void, nativeBelow)(JNIEnv *, jclass, jboolean below) { s_below = below ? 1 : 0; }
 JAVA(void, nativeFast)(JNIEnv *, jclass, jboolean on) { replay_host_set_fast_forward(on ? 1 : 0); }
