@@ -1,7 +1,7 @@
 <h1 align="center"><img src="docs/images/logo.png" alt="Breath of Fire III Recomp" width="720"></h1>
 
-**Breath of Fire III** (PlayStation, USA) as a native game for Windows, Linux and Android: loading in moments, widescreen up to 32:9, 3D up to 16 times
-sharper, smooth motion, save anywhere, rewind, a Field Guide, a randomizer, Archipelago, music and picture packs, hacks and translations, and about a
+**Breath of Fire III** (PlayStation, USA) as a native game for Windows, Linux and Android: loading in moments, widescreen up to 48:9, 3D up to 16 times
+sharper, smooth motion, save anywhere, rewind, a Field Guide with a map, a randomizer, Archipelago, music and picture packs, hacks and translations, and about a
 hundred settings, all changed in the launcher or **while you play with Esc**. It is built on [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) from your own disc.
 
 **It plays like the original until you turn something on. Only the PlayStation's waiting is gone,** and even that you can have [back](#less-waiting). You never edit a file.
@@ -31,7 +31,7 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 | **Linux** (64-bit), Steam Deck | **Yes, new** | It starts on six distributions in our tests, and players have it running. A Steam Deck has not been tried yet: [docs/LINUX.md](docs/LINUX.md) |
 | **Android 8 or newer** (64-bit ARM) | **Yes, new: please test** | Players have it running on their phones; we ourselves can only try it in an emulator: [docs/ANDROID.md](docs/ANDROID.md) |
 | **Mac** | **No** | |
-| **Widescreen** 16:9, 21:9, 32:9 | **Yes** | Page **Picture** |
+| **Widescreen** 16:9, 21:9, 32:9, 48:9 | **Yes** | Page **Picture** |
 | **Definitive Edition's changes**, one by one | **Yes, built in** | 14 switches on the page **Definitive** |
 | **Whole hacks**, such as Definitive Edition 1.5 or Path of a Goddess 2.0 | **Yes** | Your own download, on **Hacks & languages** |
 | **Fan translations** | **Should work** | Added the same way. We have not tried a real one yet: [tell us](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues) |
@@ -131,12 +131,12 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
 
 | | |
 |---|---|
-| **Picture** | [Widescreen up to 32:9](#picture) · 3D up to 16x · steady 3D · smooth motion · old-screen looks · colour-blind filters |
+| **Picture** | [Widescreen up to 48:9](#picture) · 3D up to 16x · steady 3D · smooth motion · old-screen looks · colour-blind filters |
 | **Less waiting** | [Fast loading and short fades](#less-waiting), on from the start · battles and text at any speed · straight to the title |
 | **Play** | [Always run](#play) · fast or instant text · battle speed to 4x · random battles from none to 4x · experience and zenny to 16x · mouse |
 | **Cheats** | [Nobody falls](#cheats) · endless AP · max stats · one-hit battles · items that stay · sure finds |
 | **Saving and time** | [12 save states with pictures](#saving-and-time) · rewind · fast-forward · speedrun timer · lifetime numbers |
-| **Help** | [Field Guide](#help) · compass for the Desert of Death · help with the small games · clear descriptions · enemy HP · things left to find |
+| **Help** | [Field Guide and map](#help) · compass for the Desert of Death · help with the small games · clear descriptions · enemy HP · things left to find |
 | **Fixes** | [A freeze of the original game](#fixes-for-the-original) · wrong directions in the desert · bugs of battles, each with a switch |
 | **New games** | [Definitive Edition's changes](#new-ways-to-play) · whole hacks and translations · randomizer · Archipelago multiworld |
 | **Sound and reading** | [Music packs](#sound-and-reading) · jukebox with every song · text read aloud · large captions |
@@ -144,7 +144,7 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
 
 ### Picture
 
-- **Widescreen** in 16:9, 21:9, 32:9 or fitted to your window. Maps, battles and spells fill the sides with real picture. Menus and movies keep their shape.
+- **Widescreen** in 16:9, 21:9, 32:9, 48:9 for three screens, or fitted to your window. Maps, battles and spells fill the sides with real picture. Menus and movies keep their shape.
 - **3D sharpness** from the original to 16x, **steady 3D** (no wobbling walls), **straight textures** and **smooth edges**.
 - **Smooth motion:** the game draws 30 pictures a second. This draws the ones in between, for 60. The game itself keeps its speed.
 - **Looks:** television, Trinitron, curved television, arcade monitor, handheld, painted, scanlines, a soft glow, brightness and colour.
@@ -224,6 +224,7 @@ While Party health, AP, Max stats or Enemies is changed, achievements do not unl
 ### Help
 
 - **Field Guide** in the settings menu. It reads your own game: what to do next, dragon genes, masters, fish, what is left on this map and what can be lost for good.
+- **Map** in the settings menu, or at once with the M key. It is drawn from the game's own ground, walls and houses, and fills in as you walk. Opened and unopened chests, ways you have not taken, and every place you have been.
 - **Small games of the story** (the wood, the needle, the rope pull, the ship's engine, the well, the shisu): play them, be told how, or let them play themselves.
 - **Desert of Death:** the right directions, a compass, or a short way.
 - **Enemy HP** as a bar or a number from the first fight, and **descriptions** that say what a thing does in numbers.
@@ -355,7 +356,7 @@ a copy** does the opposite. Save states from emulators don't work.
 
 **Why do menus and movies stay 4:3?** They were drawn for that shape, and nothing here is stretched.
 
-**In 32:9 a map ends in one colour at the side.** That is where the original map ends. There is nothing behind it on the disc.
+**In 32:9 or 48:9 a map ends in one colour at the side.** That is where the original map ends. There is nothing behind it on the disc.
 
 **The characters still have big pixels.** They are pictures, not 3D, so they stay as they were drawn. **Texture filter** softens them, and a [picture pack](docs/PICTURES.md) can replace them.
 

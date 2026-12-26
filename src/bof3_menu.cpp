@@ -16,6 +16,7 @@
 #include "bof3_achievements.h"
 #include "bof3_guide.h"
 #include "bof3_lifetime.h"
+#include "bof3_map.h"
 #include "bof3_masters.h"
 #include "bof3_music.h"
 #include "bof3_options.h"
@@ -26,6 +27,7 @@
 #include "bof3_voice.h"
 #include "host_keymap.h"
 #include "mod_plugins.h"
+#include "psx_keybinds.h"
 #include "psx_menu_host.h"
 #include "psx_sdl.h"
 #if defined(PSX_SDL3)
@@ -71,6 +73,8 @@ struct Menu {
     int page = 0, row = 0, top = 0, shown = 1;   /* page 0 is the game page, the last one is the save states */
     std::vector<Row> rows;
     std::string note;
+    bool close_up = false;              /* the map page: near the party, and how far it was moved */
+    int pan_x = 0, pan_y = 0;
     /* a question over the page */
     std::string question;
     int answer = 0, asked_kind = 0, asked_slot = 0;
@@ -88,7 +92,7 @@ struct Menu {
     std::vector<unsigned> thumb;
     int thumb_slot = -1;
     /* GL */
-    GLuint program = 0, vao = 0, texture = 0, clock = 0, caption = 0;
+    GLuint program = 0, vao = 0, texture = 0, clock = 0, caption = 0, map = 0;
     GLint place_of_t = 0;                              /* the picture, in the shader */
 };
 Menu &m = *new Menu;                    /* never destroyed: a phone still asks while the game ends */
@@ -114,14 +118,15 @@ constexpr bool by_touch() { return false; }
 constexpr bool upright() { return false; }
 constexpr float dots() { return 0; }
 #endif
-int page_count() { return bof3_page_count() + 3 + bof3_masters_on() + bof3_guide_on() + bof3_stats_page_on(); }
+int page_count() { return bof3_page_count() + 3 + bof3_masters_on() + 2 * bof3_guide_on() + bof3_stats_page_on(); }
 int slots_page() { return page_count() - 1; }
 int jukebox_page() { return slots_page() - 1; }
 int stats_page() { return bof3_stats_page_on() ? jukebox_page() - 1 : -1; }
-int guide_page() { return bof3_guide_on() ? jukebox_page() - 1 - bof3_stats_page_on() : -1; }
+int map_page() { return bof3_guide_on() ? jukebox_page() - 1 - bof3_stats_page_on() : -1; }
+int guide_page() { return bof3_guide_on() ? map_page() - 1 : -1; }
 int masters_page() { return bof3_masters_on() ? bof3_page_count() + 1 : -1; }
 const char *page_label(int p) {
-    return p == 0 ? "Menu" : p == slots_page() ? "Saves" : p == masters_page() ? "Masters" : p == guide_page() ? "Guide" : p == stats_page() ? "Stats" : p == jukebox_page() ? "Jukebox" : bof3_page_label(p - 1);
+    return p == 0 ? "Menu" : p == slots_page() ? "Saves" : p == masters_page() ? "Masters" : p == guide_page() ? "Guide" : p == map_page() ? "Map" : p == stats_page() ? "Stats" : p == jukebox_page() ? "Jukebox" : bof3_page_label(p - 1);
 }
 
 int page_called(const char *label) {
@@ -210,6 +215,7 @@ void build() {
             Row r; r.kind = Row::GUIDE; r.number = g.open; r.label = (m.list ? "  " : "") + g.label; r.value = g.value; r.help = g.help; r.live = g.live; r.middle = g.middle;
             m.rows.push_back(r);
         }
+    } else if (m.page == map_page()) {                /* a picture, no rows */
     } else if (m.page == jukebox_page()) {
         const int chosen = bof3_jukebox_song(), now = bof3_song_now();
         for (int i = 0; i <= bof3_song_count(); ++i) {
@@ -328,11 +334,39 @@ struct Tab { int x, w; };
 std::vector<Tab> g_tabs;
 struct Spot { int x, y, w, h; Act act; };              /* the menu's own buttons, for a finger */
 std::vector<Spot> g_spots;
+struct { int x = 0, y = 0, w = 0, h = 0; } g_map;       /* where the map goes; it is drawn in the dots of the screen, not of the letters */
 
 int scale_for(int fb_w, int fb_h) {
     const int scale = std::max(1, std::min((fb_h + 60) / 300, fb_w / 300));
     /* Many dots on a small screen: letters of twelve points, where there is room for them. */
     return dots() > 0 ? std::max(scale, std::min({(int)(1.5f * dots() + 0.5f), fb_w / 320, fb_h / 236})) : scale;
+}
+
+/* The words beside the map, or under it where the panel is narrow. */
+void paint_map(int x, int right, int top, int low, int) {
+    const Bof3MapText t = bof3_map_text();
+    const bool beside = right - x >= 400 && m.w > m.h;
+    const int column = beside ? 150 : right - x, text_x = beside ? right - column + 12 : x + 10;
+    int y = beside ? top + 10 : low - 58;
+    g_map = {x, top, beside ? right - column - x : right - x + 10, (beside ? low : y - 6) - top};
+    if (t.empty) { g_map.w = 0; write(x + 10, top + 12, m.host && bof3_map_places().empty() ? "Walk around in a game, and it fills in." : "Nothing to show here.", kDim); return; }
+    const auto line = [&](const std::string &s, uint32_t c) { write(text_x, y, s, c); y += 12; };
+    for (const auto &s : wrap(t.name, beside ? 17 : 200)) line(s, kGold);
+    if (beside) y += 6;
+    const auto count = [&](const char *what, const Bof3Found &f) {
+        if (!f.all) return;
+        const std::string n = std::to_string(f.had) + " of " + std::to_string(f.all);
+        write(text_x, y, what, kText);
+        write(beside ? right - width(n) : text_x + 120, y, n, f.had == f.all ? kDim : kText);
+        y += 12;
+    };
+    count("Chests", t.chests); count("Hidden", t.spots);
+    if (!beside) return;
+    y += 8;
+    const auto sign = [&](uint32_t c, const char *what) { if (y + 12 > low) return; fill(text_x, y - 1, 9, 9, kBar); fill(text_x + 1, y, 7, 7, c); write(text_x + 16, y, what, kDim); y += 13; };
+    if (t.here) sign(rgba(226, 58, 58), "You");
+    if (t.chests.all) { sign(rgba(255, 204, 72), "Chest"); sign(rgba(150, 142, 130), "Emptied"); }
+    sign(rgba(255, 150, 60), "New way"); sign(rgba(96, 180, 246), "Known way");
 }
 
 void paint(int fb_w, int fb_h) {
@@ -341,7 +375,8 @@ void paint(int fb_w, int fb_h) {
     m.px.assign((size_t)m.w * m.h, kShade);
     const bool slots = m.page == slots_page(), touch = by_touch(), wide = touch && !upright(), split = wide && m.w >= 480;
     const int side = wide && m.w * 10 > m.h * 19 ? 24 : 4;             /* the round corners and the camera of a long phone */
-    const int w = std::min(m.w - 2 * side, split ? 640 : 440), x = (m.w - w) / 2, left = x + 14, right = x + w - 14;
+    const bool map = m.page == map_page();
+    const int w = std::min(m.w - 2 * side, split || map ? 640 : 440), x = (m.w - w) / 2, left = x + 14, right = x + w - 14;
     const int edge = split ? left + (right - left) * 62 / 100 : right, head = touch ? 28 : 54, foot = wide ? 28 : 24, row = wide ? 22 : touch ? 20 : 16;
     shape = {x, w, left, edge, head, foot, row};
     g_spots.clear();
@@ -395,6 +430,7 @@ void paint(int fb_w, int fb_h) {
     const size_t help_across = (size_t)std::max(8, (right - help_x) / 8);
     std::vector<std::string> help;
     int help_h = split ? 0 : slots ? kThumbH + 12 : kHelp;
+    if (map) { paint_map(x + 4, right, head, m.h - foot, help_h = 0); }
     if (!slots && !m.rows.empty()) {                 /* room for the longest text of the page, and for a note under it */
         const Row &r = m.rows[m.row];
         std::string say = r.help;
@@ -442,7 +478,7 @@ void paint(int fb_w, int fb_h) {
     }
     /* help */
     int y = split ? head : m.h - foot - help_h;
-    if (split) fill(edge + 15, head, 1, m.h - head - foot, kStoneDark); else fill(left, y, right - left, 1, kStoneDark);
+    if (map) {} else if (split) fill(edge + 15, head, 1, m.h - head - foot, kStoneDark); else fill(left, y, right - left, 1, kStoneDark);
     y += 6;
     if (slots) {
         if (m.thumb_slot != m.row) {
@@ -483,10 +519,11 @@ void paint(int fb_w, int fb_h) {
         add(m.list ? "Back" : "Close", m.list ? BACK : TOGGLE);
         if (slots && m.host->state_available()) { add("Save here", SAVE); if (r && r->live) add("Load", OK); }
         else if (r && r->kind == Row::PUPIL && r->live) add(kYes, OK);
+        else if (map) add(m.close_up ? "All of it" : "Closer", OK);
         const std::string hint = m.restart ? "Restart to apply" : count > m.shown ? "Slide for more" : "";
         if (left + width(hint) < bx) write(left, m.h - foot + 10, hint, kDim);
     } else {
-        const std::string say = touch ? (m.restart ? "Restart to apply" : slots ? "Tap a slot, then Load or Save" : "Tap a line, or use the buttons")
+        const std::string say = map ? (touch ? "Tap: closer or all of it. Slide to move" : m.pad ? (m.close_up ? "A: all of it   D-pad: move   B: back" : "A: closer   L1/R1: page   B: back") : m.close_up ? "Enter: all of it   Arrows: move   Esc: back" : "Enter: closer   Q/E: page   Esc: back") : touch ? (m.restart ? "Restart to apply" : slots ? "Tap a slot, then Load or Save" : "Tap a line, or use the buttons")
                               : m.pad ? (slots ? "A: load   X: save   L1/R1: page   B: back" : "D-pad: choose   L1/R1: page   B: back") : slots ? "Enter: load   S: save   Q/E: page   Esc: back" : "Arrows: choose   Q/E: page   Esc: back";
         write(left, m.h - foot + 8, say, kDim);
     }
@@ -541,11 +578,12 @@ void show(bool open) {
     m.note.clear(); m.question.clear(); m.held = NONE; m.stick_x = m.stick_y = 0; m.finger = false;
     if (!open && m.typing) type_in(0);
     if (!open) bof3_mouse_spent();
-    if (open) { m.page = 0; m.row = m.top = m.list = 0; m.thumb_slot = -1; build(); }
+    if (!open) bof3_map_choose(-1);
+    if (open) { m.page = 0; m.close_up = false; m.row = m.top = m.list = 0; m.thumb_slot = -1; build(); }
     m.open = open;
     m.host->set_paused(open ? 1 : 0);
 }
-void go_page(int page) { m.page = (page + page_count()) % page_count(); m.row = m.top = m.list = 0; m.note.clear(); m.thumb_slot = -1; build(); }
+void go_page(int page) { m.page = (page + page_count()) % page_count(); m.close_up = false; m.pan_x = m.pan_y = 0; bof3_map_choose(-1); m.row = m.top = m.list = 0; m.note.clear(); m.thumb_slot = -1; build(); }
 void open_list(int list) {
     const int from = m.list;
     m.list = list; m.row = m.top = 0; m.note.clear();
@@ -614,6 +652,22 @@ void change(const Row &r, int by) {
     set_value(o, o.values[at]);
     build();
 }
+/* The map: closer or all of it, moved with the arrows. */
+bool act_map(Act a) {
+    if (a == OK) { m.close_up = !m.close_up; m.pan_x = m.pan_y = 0; return true; }
+    if (a == BACK && m.close_up) { act_map(OK); return true; }
+    if (a == BACK && bof3_map_chosen() >= 0) {
+        const int area = bof3_map_chosen();
+        go_page(guide_page());
+        open_list(kGuidePlaces);
+        for (int i = 0; i < (int)m.rows.size(); ++i) if (m.rows[i].number == kGuidePlace + area) m.row = i;
+        return true;
+    }
+    if (!m.close_up || a < UP || a > RIGHT) return a == UP || a == DOWN;
+    m.pan_x += (a == LEFT ? -40 : a == RIGHT ? 40 : 0) * m.scale;
+    m.pan_y += (a == UP ? -28 : a == DOWN ? 28 : 0) * m.scale;
+    return true;
+}
 void act(Act a) {
     m.dirty = true;
     if (m.typing) { act_typing(a); return; }
@@ -640,6 +694,7 @@ void act(Act a) {
         return;
     }
     const int count = (int)m.rows.size();
+    if (m.page == map_page() && act_map(a)) return;
     switch (a) {
     case UP: if (count) { m.row = (m.row + count - 1) % count; m.note.clear(); } break;
     case DOWN: if (count) { m.row = (m.row + 1) % count; m.note.clear(); } break;
@@ -667,7 +722,8 @@ void act(Act a) {
                 if (!r.live) break;
                 if (bof3_achievements_signed_in()) ask("Sign out of RetroAchievements?", ASK_SIGN_OUT);
                 else type_in(1);
-            } else if (r.number) open_list(r.number);
+            } else if (r.number >= kGuidePlace) { go_page(map_page()); bof3_map_choose(r.number - kGuidePlace); }
+            else if (r.number) open_list(r.number);
         } else if (r.kind == Row::SONG) {
             if (!r.live) break;
             bof3_jukebox_play(r.number);
@@ -752,6 +808,12 @@ void hold(Act a) {
     m.held = a >= UP && a <= RIGHT ? a : NONE;
     m.repeat_at = SDL_GetTicks() + 400;
 }
+/* A click or a tap on the map: closer to that point, or all of it again. */
+void press_map(int x, int y) {
+    if (!m.close_up && (x < g_map.x || x >= g_map.x + g_map.w || y < g_map.y || y >= g_map.y + g_map.h)) return;
+    if (!m.close_up) bof3_map_aim((x - g_map.x) * m.scale, (y - g_map.y) * m.scale);
+    act(OK);
+}
 void click(float px, float py, bool press) {
     if (m.typing) return;
     int ww = 1, wh = 1;
@@ -766,6 +828,7 @@ void click(float px, float py, bool press) {
     if (press && y >= 32 && y < 50)
         for (int p = 0; p < (int)g_tabs.size(); ++p)
             if (x >= g_tabs[p].x - 4 && x < g_tabs[p].x + g_tabs[p].w + 4) { go_page(p); return; }
+    if (m.page == map_page()) { if (press && y >= shape.head) press_map(x, y); return; }
     const int row = m.top + (y - shape.head) / shape.row;
     if (x < shape.x || x >= shape.x + shape.w || y < shape.head || row >= std::min((int)m.rows.size(), m.top + m.shown)) return;
     if (row != m.row) { m.row = row; m.note.clear(); m.dirty = true; }
@@ -787,6 +850,7 @@ void tap(int x, int y) {
             if (x >= g_tabs[p].x - 6 && x < g_tabs[p].x + g_tabs[p].w + 6) { go_page(p); return; }
         return;
     }
+    if (m.page == map_page()) { press_map(x, y); return; }
     const int row = m.top + (y - shape.head) / shape.row;
     if (x < shape.x || x > shape.edge + 12 || row >= std::min((int)m.rows.size(), m.top + m.shown)) return;
     m.row = row; m.note.clear(); m.dirty = true;
@@ -800,16 +864,20 @@ enum Touch { FINGER_DOWN, FINGER_MOVED, FINGER_UP };
 void finger(float px, float py, Touch what) {
     bool &down = m.finger;
     static bool slid = false;
-    static int from_x = 0, from_y = 0, from_top = 0;
+    static int from_x = 0, from_y = 0, from_top = 0, from_pan_x = 0, from_pan_y = 0;
     int ww = 1, wh = 1;
     SDL_GetWindowSize(m.window, &ww, &wh);
     const int x = (int)(px * m.w / std::max(1, ww)), y = (int)(py * m.h / std::max(1, wh));
-    if (what == FINGER_DOWN) { down = true; slid = false; from_x = x; from_y = y; from_top = m.top; return; }
+    if (what == FINGER_DOWN) { down = true; slid = false; from_x = x; from_y = y; from_top = m.top; from_pan_x = m.pan_x; from_pan_y = m.pan_y; return; }
     if (!down) return;
     if (what == FINGER_UP) { down = false; if (!slid) tap(from_x, from_y); return; }
     if (std::abs(y - from_y) > 7 && from_y >= shape.head && m.question.empty() && !m.typing) slid = true;
     if (std::abs(x - from_x) > 24) slid = true;         /* not a tap any more, wherever it goes */
     if (!slid || from_y < shape.head || !m.question.empty() || m.typing) return;
+    if (m.page == map_page()) {
+        if (m.close_up) { m.pan_x = from_pan_x + (from_x - x) * m.scale; m.pan_y = from_pan_y + (from_y - y) * m.scale; m.dirty = true; }
+        return;
+    }
     const int top = std::clamp(from_top + (from_y - y) / shape.row, 0, std::max(0, (int)m.rows.size() - m.shown));
     if (top == m.top) return;
     m.top = top; m.row = std::clamp(m.row, top, top + m.shown - 1); m.note.clear(); m.dirty = true;
@@ -818,6 +886,25 @@ void finger(float px, float py, Touch what) {
 /* The save state key (F7 unless the player chose another) goes straight to the saves, and closes them again. */
 bool saves_key(const SDL_Event *e) {
     return e->type == SDL_KEYDOWN && !KEY_REPEAT(e) && host_keymap_match_event(HOST_KEYMAP_SAVE_STATE_MENU, KEY_OF(e), KEY_SCAN(e), (int)KEY_MOD(e));
+}
+/* M goes straight to the map, and closes it again. Not if the player gave M to a button of the console. */
+bool map_key(const SDL_Event *e) {
+    if (e->type != SDL_KEYDOWN || KEY_REPEAT(e) || KEY_OF(e) != SDLK_m || KEY_MOD(e) & (KMOD_CTRL | KMOD_ALT) || map_page() < 0) return false;
+    for (int b = 0; b < PSX_KB_COUNT; ++b)
+        if (psx_keybinds_get_button(1, b) == SDL_SCANCODE_M || psx_keybinds_get_button_alt(1, b) == SDL_SCANCODE_M) return false;
+    return true;
+}
+/* The stick chosen for it does the same when it is let go, unless another button was down with it: those are shortcuts. */
+bool map_button(const SDL_Event *e) {
+    static bool alone = false;
+    static int down = 0;
+    const int option = bof3_option_index("game.map_button"), button = option == 1 ? B_L3 : option == 2 ? B_R3 : -1;
+    if (e->type == PAD_DOWN) { alone = PAD_BUTTON(e) == button && !down; ++down; return false; }
+    if (e->type != PAD_UP) return false;
+    if (down) --down;
+    const bool now = alone && PAD_BUTTON(e) == button && map_page() >= 0;
+    alone = false;
+    return now;
 }
 int take_event(const SDL_Event *e) {
     if (!m.host) return 0;
@@ -832,6 +919,14 @@ int take_event(const SDL_Event *e) {
     if (e->type == PAD_DOWN || e->type == PAD_UP) {
         if (PAD_BUTTON(e) == B_L3) l3 = e->type == PAD_DOWN;
         if (PAD_BUTTON(e) == B_R3) r3 = e->type == PAD_DOWN;
+    }
+    const bool to_map = map_key(e) || map_button(e);
+    if (to_map && !m.typing && m.question.empty() && !psx_savestate_menu_is_open()) {
+        if (m.open && m.page == map_page()) { show(false); return 1; }
+        show(true);
+        m.pad = e->type != SDL_KEYDOWN;
+        go_page(map_page());
+        return 1;
     }
     if (!m.open) {
         if (e->type == SDL_MOUSEWHEEL) bof3_mouse_wheel(e->wheel.y > 0 ? 1 : e->wheel.y < 0 ? -1 : 0);
@@ -892,7 +987,9 @@ int take_event(const SDL_Event *e) {
         if (e->button.button == SDL_BUTTON_LEFT) click((float)e->button.x, (float)e->button.y, true);
         else if (e->button.button == SDL_BUTTON_RIGHT) act(BACK);
         return 1;
-    case SDL_MOUSEWHEEL: act(e->wheel.y > 0 ? UP : DOWN); return 1;
+    case SDL_MOUSEWHEEL:
+        if (m.page == map_page()) { if ((e->wheel.y > 0) != m.close_up) press_map(g_map.x + g_map.w / 2, g_map.y + g_map.h / 2); return 1; }
+        act(e->wheel.y > 0 ? UP : DOWN); return 1;
     default: return 0;
     }
 }
@@ -1133,6 +1230,12 @@ void draw_ours(int fb_w, int fb_h) {
     if (redraw) { last_upright = upright(); paint(fb_w, fb_h); last_w = fb_w; last_h = fb_h; m.dirty = false; }
 
     blit(m.texture, m.px, m.w, m.h, m.scale, 0, fb_h - m.h * m.scale, redraw);
+    if (m.page != map_page() || g_map.w <= 0 || g_map.h <= 0) return;
+    static std::vector<uint32_t> px;
+    const int w = g_map.w * m.scale, h = g_map.h * m.scale;
+    if (!m.map) glGenTextures(1, &m.map);
+    if (redraw || px.size() != (size_t)w * h) bof3_map_draw(px, w, h, m.scale, m.close_up, &m.pan_x, &m.pan_y);
+    blit(m.map, px, w, h, 1, g_map.x * m.scale, fb_h - (g_map.y + g_map.h) * m.scale, redraw);
 }
 
 void on_draw(void *, int fb_w, int fb_h) {
@@ -1172,7 +1275,8 @@ void on_detach(void *) {
         if (m.texture) glDeleteTextures(1, &m.texture);
         if (m.clock) glDeleteTextures(1, &m.clock);
         if (m.caption) glDeleteTextures(1, &m.caption);
-        m.program = m.vao = m.texture = m.clock = m.caption = 0;
+        if (m.map) glDeleteTextures(1, &m.map);
+        m.program = m.vao = m.texture = m.clock = m.caption = m.map = 0;
         m.dirty = true;
         bof3_playtest_detach();
         if (m.host && !m.host->session_ending) return;
@@ -1180,6 +1284,7 @@ void on_detach(void *) {
         m.open = m.ready = m.on_saves = false;
     }
     /* What is quick and matters most comes first: a phone does not wait long. */
+    bof3_map_close();
     bof3_lifetime_close();
     bof3_voice_close();
     bof3_achievements_close();

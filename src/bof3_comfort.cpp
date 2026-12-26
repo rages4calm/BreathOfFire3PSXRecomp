@@ -2,6 +2,7 @@
  * shipped, and then every function here lets the game's own code run untouched. Names are from bof3-decomp. */
 #include "bof3_achievements.h"
 #include "bof3_lifetime.h"
+#include "bof3_map.h"
 #include "bof3_voice.h"
 #include "bof3_music.h"
 #include "bof3_memory.h"
@@ -164,6 +165,7 @@ int vsync(CPUState *cpu) {
     bof3_ap_step();
     bof3_notices_step();
     bof3_lifetime_step();
+    bof3_map_step();
     bof3_playtest_step();
     bof3_voice_step();
     bof3_achievements_step();

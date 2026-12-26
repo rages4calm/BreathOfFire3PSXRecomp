@@ -1,6 +1,7 @@
 /* Notices: how much is still to be found on a map, a word before the one Flower Jewel is sold, and when a master has
  * something new to teach (that one is in bof3_masters.cpp). Names and numbers are from bof3-decomp. */
 #include "bof3_guide.h"
+#include "bof3_map.h"
 #include "bof3_options.h"
 #include "bof3_rando.h"
 #include "cpu_state.h"
@@ -27,7 +28,8 @@ enum { TITLE = 0, FIELD = 2, SHOP = 7 };
  * arena during the Contest of Champions, and Ryu's dream. */
 constexpr int kClosing[] = {4, 26, 27, 28, 56, 78, 79, 80, 81, 141, 142};
 
-int s_spots[32], s_count = 0, s_map = -1;
+std::vector<Bof3Spot> s_spots;
+int s_map = -1;
 int s_quiet = 0, s_told = -1;
 bool s_shop = false;
 
@@ -36,18 +38,18 @@ bool bit(uint32_t at, int n) { return psx_mod_read_byte(at + n / 8) >> (n % 8) &
 int spawn_spot(CPUState *cpu) {
     bof3_rando_spot(cpu->gpr[4]);
     const int map = psx_mod_read_half(kArea), n = psx_mod_read_byte(cpu->gpr[4] + 8);
-    if (map != s_map) s_count = 0;
+    if (map != s_map) s_spots.clear();
     s_map = map;
-    for (int i = 0; i < s_count; ++i)
-        if (s_spots[i] == n) return 0;
-    if (n != kAlways && s_count < (int)std::size(s_spots)) s_spots[s_count++] = n;
+    for (const Bof3Spot &s : s_spots)
+        if (s.flag == n) return 0;
+    if (n != kAlways && s_spots.size() < 32) s_spots.push_back({psx_mod_read_byte(cpu->gpr[4] + 5), psx_mod_read_byte(cpu->gpr[4] + 7), n});
     return 0;
 }
 
 int left(int map) {
     int n = 0;
     if (map == s_map)
-        for (int i = 0; i < s_count; ++i) n += !bit(kSpotFlags, s_spots[i]);
+        for (const Bof3Spot &s : s_spots) n += !bit(kSpotFlags, s.flag);
     const uint32_t record = psx_mod_read_word(kMaps + 4 * (uint32_t)map), runs = psx_mod_read_word(record + kRuns);
     const int last = (int8_t)psx_mod_read_byte(record + kLastRun);
     if (record >> 24 != 0x80 || runs >> 24 != 0x80) return n;
@@ -73,6 +75,11 @@ struct Register {
 } s_register;
 
 } // namespace
+
+const std::vector<Bof3Spot> &bof3_spots() {
+    static const std::vector<Bof3Spot> none;
+    return psx_mod_read_half(kArea) == s_map ? s_spots : none;
+}
 
 int bof3_things_left() {
     return psx_mod_read_byte(kGameMode) == FIELD && !(psx_mod_read_byte(kWorldMap) & 1) ? left(psx_mod_read_half(kArea)) : -1;

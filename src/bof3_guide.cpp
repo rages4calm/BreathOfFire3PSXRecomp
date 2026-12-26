@@ -2,6 +2,7 @@
  * fish. The hints are our own words for the route tools/robot walks through the whole story. Where things lie comes from
  * the game itself (bof3-decomp names the tables). */
 #include "bof3_guide.h"
+#include "bof3_map.h"
 #include "bof3_ap.h"
 #include "bof3_rando.h"
 
@@ -21,7 +22,7 @@ constexpr uint32_t kGenes = kSave + 0xC70, kMet = kSave + 0xC74, kFish = kSave +
 constexpr uint32_t kArea = 0x80143F00, kFishNames = 0x801C8D54, kItemSize = 18, kNameSize = 12;
 constexpr int kFlowerJewel = 89, kDeis = 9, kMeryleep = 16;
 
-enum List { FIRST, GENES, MASTERS, FISH, CLOSING };
+enum List { FIRST, GENES, MASTERS, FISH, CLOSING, PLACES = kGuidePlaces };
 
 struct Step { int16_t flag; bool shy; int16_t map; const char *hint; };
 constexpr Step kSteps[] = {
@@ -208,11 +209,19 @@ std::vector<Bof3GuideRow> bof3_guide_rows(int list) {
     }
     const std::vector<Bof3GuideRow> soon = closing(story());
     if (list == CLOSING) return soon;
+    const std::vector<int> been = bof3_map_places();
+    if (list == PLACES)
+        for (const int area : been) {
+            const Bof3MapText t = bof3_map_text(area);
+            const int all = t.chests.all + t.spots.all, had = t.chests.had + t.spots.had;
+            rows.push_back({t.name, !all ? "" : had == all ? "all found" : std::to_string(all - had) + " left", "Shows its map.", true, kGuidePlace + area});
+        }
     if (list != FIRST) return rows;
     const int left = bof3_things_left();
     rows.push_back({"What to do next", "", bof3_guide_next()});
     if (!soon.empty()) rows.push_back({"Before it is gone", std::to_string(soon.size()), "Things you can lose for good at this point of the story.", true, CLOSING});
     if (left >= 0) rows.push_back({"Things left on this map", left ? std::to_string(left) : "none", "Chests and hiding places you have not emptied yet."});
+    if (!been.empty()) rows.push_back({"Places you have been", std::to_string(been.size()), "Their maps, and where chests and hiding places are still left. The place you are in is on the page Map.", true, PLACES});
     rows.push_back({"Dragon genes", of(genes, (int)std::size(kGenePlaces)), "Where they lie. No gene can be missed for good.", true, GENES});
     rows.push_back({"Masters", of(masters, (int)std::size(kMasterPlaces)), "Where they live and what they ask for.", true, MASTERS});
     rows.push_back({"Fish", of(fish, (int)std::size(kFishPlaces)), "Every kind of fish, your best size and where it lives.", true, FISH});

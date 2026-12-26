@@ -5,6 +5,7 @@
  * stats.json beside the game. Addresses and names are from bof3-decomp. */
 #include "bof3_lifetime.h"
 #include "bof3_ap.h"
+#include "bof3_map.h"
 #include "bof3_options.h"
 #include "cpu_state.h"
 #include "func_override.h"
@@ -17,6 +18,7 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <random>
 #include <sstream>
 
 namespace {
@@ -96,11 +98,13 @@ uint32_t kept(int n) {
     if (psx_mod_read_word(kFree) != kMark) return 0;
     return kKept[n].bytes == 2 ? psx_mod_read_half(kFree + kKept[n].at) : psx_mod_read_word(kFree + kKept[n].at);
 }
+void take_room() {
+    if (psx_mod_read_word(kFree) == kMark) return;
+    psx_mod_write_word(kFree, kMark);
+    for (uint32_t i = 4; i < 0x38; i += 4) psx_mod_write_word(kFree + i, 0);
+}
 void keep(int n, uint64_t value) {
-    if (psx_mod_read_word(kFree) != kMark) {
-        psx_mod_write_word(kFree, kMark);
-        for (uint32_t i = 4; i < 0x38; i += 4) psx_mod_write_word(kFree + i, 0);
-    }
+    take_room();
     if (kKept[n].bytes == 2) psx_mod_write_half(kFree + kKept[n].at, (uint16_t)std::min<uint64_t>(value, 0xFFFF));
     else psx_mod_write_word(kFree + kKept[n].at, (uint32_t)std::min<uint64_t>(value, 0xFFFFFFFFu));
 }
@@ -269,6 +273,16 @@ void bof3_lifetime_step() {
     if (map != s_map) { s_map = map; std::snprintf(event, sizeof event, "map:%d", map); bof3_timer_event(event); }
     else if (x != s_x || y != s_y) add(STEPS, 1);
     s_x = x; s_y = y;
+}
+
+uint32_t bof3_playthrough(bool begin) {
+    constexpr uint32_t kGame = kFree + 36;                 /* behind the numbers */
+    const uint32_t game = psx_mod_read_word(kFree) == kMark ? psx_mod_read_word(kGame) : 0;
+    if (game || !begin) return game;
+    take_room();
+    const uint32_t made = std::random_device()() | 1;
+    psx_mod_write_word(kGame, made);
+    return made;
 }
 
 void bof3_lifetime_close() { bof3_timer_close(); std::lock_guard<std::mutex> lock(s_lock); write_file(); }

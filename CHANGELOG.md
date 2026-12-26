@@ -1,5 +1,10 @@
 # Changes in each version
 
+## 0.3.0
+
+- **A map of every place.** It is drawn from the game's own ground, walls and houses, and fills in with what you have seen. It shows chests, opened or not, hiding places you found and ways you have not taken yet. Open it with **M**, on the page **Map** of the settings, or with a stick of the controller (**Map button** on the page **Game**). **Places you have been** in the Field Guide lists them all, with what is left in each.
+- **48:9** on the page **Picture**, for three screens side by side.
+
 ## 0.2.0
 
 **The waiting is gone.** You told us the game felt slow, and it did: it waited as long as a PlayStation reads its disc. Now it doesn't, from the first start:

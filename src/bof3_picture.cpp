@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "bof3_scene.h"
 #include "bof3_memory.h"
 #include "bof3_options.h"
 #include "func_override.h"
@@ -160,8 +161,9 @@ struct Map {
 };
 
 /* Area_ApplyTileToQuad: the texture of one tile, from its word in the map */
-void put_texture(uint32_t at, uint32_t part) {
-    uint32_t uv[4];
+Bof3TileTexture texture_of(uint32_t part) {
+    Bof3TileTexture t;
+    uint32_t (&uv)[4] = t.uv;
     const uint32_t direct = !(part >> 31), sheet = part >> 28 & 3;
     if (part & 0x800) {
         const uint32_t row = kMap + 4u * (uint16_t)half(kMap + 6 + 4 * sheet) + 8 * (part & 0x7FF);
@@ -184,10 +186,15 @@ void put_texture(uint32_t at, uint32_t part) {
     }
     if (part & 0x10000) { swap(0, 1); swap(2, 3); }
     if (part & 0x20000) { swap(0, 2); swap(1, 3); }
-    const uint32_t colours = part >> 24 & 0xF, light = part >> 16 & 0xF8;
-    uint32_t clut = (colours * direct + 0x1E3) << 6;
-    if (!direct) clut |= colours;
-    const uint32_t page = direct << 7 | (part >> 12 & 3) << 5 | kPageY << 4 | (kPageX + 2 * sheet);
+    const uint32_t colours = part >> 24 & 0xF;
+    t.clut = (colours * direct + 0x1E3) << 6;
+    if (!direct) t.clut |= colours;
+    t.page = direct << 7 | (part >> 12 & 3) << 5 | kPageY << 4 | (kPageX + 2 * sheet);
+    return t;
+}
+void put_texture(uint32_t at, uint32_t part) {
+    const auto [uv, clut, page] = texture_of(part);
+    const uint32_t light = part >> 16 & 0xF8;
     psx_mod_write_word(at + 4, 0x2C000000u | (part >> 15 & 1) << 25 | light << 16 | light << 8 | light);
     psx_mod_write_word(at + 12, uv[0] | (clut & 0xFFFF) << 16);
     psx_mod_write_word(at + 20, uv[1] | page << 16);
@@ -231,7 +238,7 @@ void draw_beyond(const CPUState *cpu, int32_t wide, const uint8_t *held) {      
     /* These six world maps are filled up with the makers' empty tile, thin lines around one colour. */
     const uint16_t area = psx_mod_read_half(kArea);
     const bool some = area == 16 || area == 33 || area == 45 || area == 65 || area == 115 || area == 151;
-    const auto unmade = [some](uint32_t part) { return some && (part & ~0x40000000u) == 0x01800000; };
+    const auto unmade = [some](uint32_t part) { return some && bof3_unmade_tile(part); };
     for (int y = 1; y < map.height - 1; y++) {
         for (int x = 1; x < map.width - 1; x++) {
             if (drawn[y][x]) continue;
@@ -598,3 +605,6 @@ struct Register {
 } s_register;
 
 }  // namespace
+
+Bof3TileTexture bof3_tile_texture(uint32_t part) { return texture_of(part); }
+bool bof3_unmade_tile(uint32_t part) { return (part & ~0x40000000u) == 0x01800000; }

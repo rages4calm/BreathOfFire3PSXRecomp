@@ -160,7 +160,8 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Field Guide | Off · **In the settings menu** · Also say what is next after loading | A page in the settings menu that reads your game: what to do next, dragon genes, masters, fish, and what can be lost for good. |
+| Field Guide | Off · **In the settings menu** · Also say what is next after loading | Two pages in the settings menu that read your game. Guide: what to do next, dragon genes, masters, fish, and what can be lost for good. Map: every place you have seen, with its chests and ways out. The M key opens the map at once. |
+| Map button | **Off** · Press the left stick · Press the right stick | Opens the map at once when you press a stick of the controller, and closes it again. On a keyboard the M key does that, unless you gave M to another button. |
 | Lifetime numbers | **Off** · On | Counts battles, enemies, steps, fish and more, for each save and for all you ever play. A page in the settings menu shows them. |
 | Speedrun timer | **Off** · Real time · Game time · Both | Times a run and splits at each boss. Real time is the clock on the wall, game time counts the console's own frames. |
 | Timer starts with | **A new game** · Any save | Loading a save during a run goes on with it. A save state, rewinding or the page Cheats makes a run practice: it still times but sets no record. |
