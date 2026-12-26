@@ -5,7 +5,7 @@
 #include <vector>
 
 struct Bof3Found { int all = 0, had = 0; };
-struct Bof3MapText { std::string name; Bof3Found chests, spots; int doors = 0, open = 0; bool world = false, here = false, empty = true, soon = false; };      /* soon: once the party walks here */
+struct Bof3MapText { std::string name; Bof3Found chests, bags, spots; int doors = 0, open = 0; bool world = false, here = false, empty = true, soon = false; };      /* soon: once the party walks here */
 
 void bof3_map_step();                   /* from the vertical sync */
 void bof3_map_close();                  /* write what is new */
@@ -21,6 +21,10 @@ void bof3_map_draw(std::vector<uint32_t> &px, int w, int h, int size, bool close
 void bof3_map_aim(int x, int y);        /* a point of that picture to look at closer next */
 
 /* what the others know */
-struct Bof3Spot { int x, y, flag; };
-const std::vector<Bof3Spot> &bof3_spots();              /* hiding places of the map that is loaded (bof3_notices.cpp) */
+/* What the two lists of the game hold, as they look on its maps: things to examine are cupboards, drawers and crates; what the
+ * decomp calls search spots are the treasure chests, the sacks, which are gone once taken, and a few that do not show at first.
+ * The numbers are in the files of the maps. */
+enum Bof3Kind : uint8_t { BOF3_CUPBOARD, BOF3_CHEST, BOF3_BAG, BOF3_UNSEEN };
+struct Bof3Spot { int x, y, flag; Bof3Kind kind; };
+const std::vector<Bof3Spot> &bof3_spots();              /* chests and sacks of the map that is loaded (bof3_notices.cpp) */
 uint32_t bof3_playthrough(bool begin);                  /* a number for this game, kept in its save (bof3_lifetime.cpp) */

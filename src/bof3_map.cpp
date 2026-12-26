@@ -1,5 +1,5 @@
 /* The map of the Field Guide. It watches where the party walks and remembers what could be seen from there: the
- * game's own tiles, walls and things of every cell that was on the screen, doors, chests and hiding places. Whether a chest
+ * game's own tiles, walls and things of every cell that was on the screen, doors, chests, sacks and hiding places. Whether a chest
  * is open is read from the game itself.
  *
  * Every playthrough has a folder of its own in saves/maps, named by a number in bytes of the save that the game never
@@ -34,7 +34,7 @@ constexpr uint32_t kSave = us(0x801448D8), kSpotFlags = kSave + 0x6EC, kChestFla
 constexpr int FIELD = 2, kAreas = 200, kAlways = 0xFF, kNowhere = 0xFFFF;
 
 struct Door { uint8_t x, y; uint16_t to; uint8_t to_x, to_y; };
-struct Thing { uint8_t x, y, flag, hidden; };
+struct Thing { uint8_t x, y, flag, kind; bool open() const { return kind == BOF3_CHEST || kind == BOF3_BAG; } };       /* open: in plain sight */
 struct Place {
     int area = -1, w = 0, h = 0;
     bool world = false, changed = false;
@@ -58,7 +58,7 @@ Frame s_frame;                                         /* the part of it that is
 int s_chosen = -1, s_x = -1, s_y = -1, s_still = 0, s_since = 0;
 
 bool bit(uint32_t at, int n) { return psx_mod_read_byte(at + n / 8) >> (n % 8) & 1; }
-bool taken(const Thing &t) { return bit(t.hidden ? kSpotFlags : kChestFlags, t.flag); }
+bool taken(const Thing &t) { return bit(t.kind == BOF3_CUPBOARD ? kChestFlags : kSpotFlags, t.flag); }
 
 /* --- files --------------------------------------------------------------------------------------------------------- */
 std::filesystem::path file_of(uint32_t game, int area) {
@@ -76,7 +76,7 @@ void write_place(Place &p) {
     put((unsigned)p.scene.textures.size()); put((unsigned)p.scene.pieces.size() & 0xFFFF); put((unsigned)p.scene.pieces.size() >> 16);
     bytes(p.seen.data(), p.seen.size());
     for (const Door &d : p.doors) { put(d.x | d.y << 8); put(d.to); put(d.to_x | d.to_y << 8); }
-    for (const Thing &t : p.things) { put(t.x | t.y << 8); put(t.flag | t.hidden << 8); }
+    for (const Thing &t : p.things) { put(t.x | t.y << 8); put(t.flag | t.kind << 8); }
     for (const Bof3Texture &t : p.scene.textures) { put(t.w | t.h << 8); bytes(t.px.data(), t.px.size() * 2); }
     bytes(p.scene.pieces.data(), p.scene.pieces.size() * sizeof(Bof3Piece));
     uLongf size = compressBound((uLong)raw.size());
@@ -179,10 +179,10 @@ void enter(int area) {
             const int flag = psx_mod_read_byte(at + 4), item = psx_mod_read_byte(at + 5), kind = psx_mod_read_byte(at + 6);
             if (item & 0x80 || !(flag | item | kind) || flag == kAlways || had[flag]) continue;
             had[flag] = true;
-            s_here.things.push_back({psx_mod_read_byte(at), psx_mod_read_byte(at + 1), (uint8_t)flag, 0});
+            s_here.things.push_back({psx_mod_read_byte(at), psx_mod_read_byte(at + 1), (uint8_t)flag, BOF3_CUPBOARD});
         }
     if (!s_here.world)
-        for (const Bof3Spot &s : bof3_spots()) s_here.things.push_back({(uint8_t)s.x, (uint8_t)s.y, (uint8_t)s.flag, 1});
+        for (const Bof3Spot &s : bof3_spots()) s_here.things.push_back({(uint8_t)s.x, (uint8_t)s.y, (uint8_t)s.flag, s.kind});
 }
 
 #if !defined(PSX_NO_DEBUG_TOOLS)
@@ -331,7 +331,7 @@ Bof3MapText bof3_map_text(int area) {
     if (area == -2 && s_chosen < 0 && !present()) { t.soon = !no_map(psx_mod_read_half(kArea)); return t; }
     if (p.area < 0) return t;
     t.name = bof3_map_name(p.area); t.world = p.world; t.here = p.area == s_here.area && present(); t.empty = false;
-    for (const Thing &g : p.things) { Bof3Found &f = g.hidden ? t.spots : t.chests; ++f.all; f.had += taken(g); }
+    for (const Thing &g : p.things) { Bof3Found &f = g.kind == BOF3_CHEST ? t.chests : g.kind == BOF3_BAG ? t.bags : t.spots; ++f.all; f.had += taken(g); }
     return t;
 }
 
@@ -402,7 +402,7 @@ void bof3_map_draw(std::vector<uint32_t> &px, int w, int h, int size, bool close
             for (int i = 0; i < across; ++i) {
                 const char c = rows[j][i];
                 if (c == ' ') continue;
-                const uint32_t to = c == '#' ? rgb(14, 10, 14) : c == 'g' ? rgb(255, 204, 72) : c == 'b' ? rgb(158, 96, 28) : c == 'w' ? rgb(255, 255, 255) : c == 's' ? rgb(150, 142, 130) : c == 'r' ? rgb(226, 58, 58) : c == 'o' ? rgb(255, 150, 60) : rgb(96, 180, 246);
+                const uint32_t to = c == '#' ? rgb(14, 10, 14) : c == 'g' ? rgb(255, 204, 72) : c == 'b' ? rgb(158, 96, 28) : c == 'w' ? rgb(255, 255, 255) : c == 's' ? rgb(150, 142, 130) : c == 'r' ? rgb(226, 58, 58) : c == 'o' ? rgb(255, 150, 60) : c == 't' ? rgb(214, 160, 100) : rgb(96, 180, 246);
                 box(cx + (2 * i - across) * size / 2, cy + (2 * j - down) * size / 2, size, size, to);
             }
     };
@@ -414,15 +414,19 @@ void bof3_map_draw(std::vector<uint32_t> &px, int w, int h, int size, bool close
                       *const kKnown[] = {"   #   ", "  #k#  ", " #kkk# ", "#kkkkk#", " #kkk# ", "  #k#  ", "   #   "};
     static const char *const kShut[] = {"#########", "#ggggggg#", "#gggwggg#", "#bbbwbbb#", "#ggggggg#", "#ggggggg#", "#########"};
     static const char *const kOpen[] = {"#########", "#s#####s#", "#s#####s#", "#sssssss#", "#s#####s#", "#sssssss#", "#########"};
+    static const char *const kFull[] = {"  ###  ", " #t#t# ", "  #g#  ", " #ttt# ", "#ttwtt#", "#ttttt#", " ##### "},
+                      *const kGone[] = {"  ###  ", " #s#s# ", "  ###  ", " #   # ", "#     #", "#     #", " ##### "};
     static const char *const kFound[] = {"###", "#s#", "###"};
     static const char *const kParty[] = {"  ###  ", " #www# ", "#wrrrw#", "#wrrrw#", "#wrrrw#", " #www# ", "  ###  "};
     for (const Door &d : p.doors)
         if (seen(p, d.x, d.y)) { spot(d.x, d.y); mark(sx, sy, (d.to == p.area ? seen(p, d.to_x, d.to_y) : d.to < kAreas && s_been[d.to]) ? kKnown : kNew, 7, 7); }
     for (const Thing &t : p.things) {
         const bool had = taken(t);
-        if (!seen(p, t.x, t.y) || (t.hidden && !had)) continue;       /* a hiding place is shown once it was found */
+        if (!seen(p, t.x, t.y) || (!t.open() && !had)) continue;       /* a hiding place is shown once it was found */
         spot(t.x, t.y);
-        if (t.hidden) mark(sx, sy, kFound, 3, 3); else mark(sx, sy, had ? kOpen : kShut, 9, 7);
+        if (t.kind == BOF3_CHEST) mark(sx, sy, had ? kOpen : kShut, 9, 7);
+        else if (t.kind == BOF3_BAG) mark(sx, sy, had ? kGone : kFull, 7, 7);
+        else mark(sx, sy, kFound, 3, 3);
     }
     if (here) { spot(s_x, s_y); mark(sx, sy, kParty, 7, 7); }
 }

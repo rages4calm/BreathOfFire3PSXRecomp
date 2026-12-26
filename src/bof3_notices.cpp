@@ -15,7 +15,7 @@
 
 namespace {
 
-constexpr uint32_t kSpawnSpot = us(0x801A7330);            /* Actor_SpawnSearchSpot(record): a cupboard, a barrel, a pot */
+constexpr uint32_t kSpawnSpot = us(0x801A7330);            /* Actor_SpawnSearchSpot(record): a treasure chest, a sack */
 constexpr uint32_t kMaps = us(0x8017F974), kRuns = 0x2C, kLastRun = 0x31;  /* g_AreaLoads[]; the things to examine on a map */
 constexpr uint32_t kGameMode = us(0x80143B90), kRequest = us(0x80143BB0), kArea = us(0x80143F00), kWorldMap = us(0x80143F02);
 constexpr uint32_t kSave = us(0x801448D8), kSpotFlags = kSave + 0x6EC, kChestFlags = kSave + 0x72C;
@@ -43,7 +43,9 @@ int spawn_spot(CPUState *cpu) {
     s_map = map;
     for (const Bof3Spot &s : s_spots)
         if (s.flag == n) return 0;
-    if (n != kAlways && s_spots.size() < 32) s_spots.push_back({psx_mod_read_byte(cpu->gpr[4] + 5), psx_mod_read_byte(cpu->gpr[4] + 7), n});
+    /* The record: how it starts (bit 0: out of sight) at 11, whether it is gone once taken at 12. A chest stays, open. */
+    const Bof3Kind kind = psx_mod_read_byte(cpu->gpr[4] + 11) & 1 ? BOF3_UNSEEN : psx_mod_read_byte(cpu->gpr[4] + 12) & 1 ? BOF3_BAG : BOF3_CHEST;
+    if (n != kAlways && s_spots.size() < 32) s_spots.push_back({psx_mod_read_byte(cpu->gpr[4] + 5), psx_mod_read_byte(cpu->gpr[4] + 7), n, kind});
     return 0;
 }
 

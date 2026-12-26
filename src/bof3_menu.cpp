@@ -392,12 +392,14 @@ void paint_map(int x, int right, int top, int low, int) {
         write(beside ? right - width(n) : text_x + 120, y, n, f.had == f.all ? kDim : kText);
         y += 12;
     };
-    count("Chests", t.chests); count("Hidden", t.spots);
+    count("Chests", t.chests); count("Bags", t.bags); count("Hidden", t.spots);
     if (!beside) return;
     y += 8;
     const auto sign = [&](uint32_t c, const char *what) { if (y + 12 > low) return; fill(text_x, y - 1, 9, 9, kBar); fill(text_x + 1, y, 7, 7, c); write(text_x + 16, y, what, kDim); y += 13; };
     if (t.here) sign(rgba(226, 58, 58), "You");
-    if (t.chests.all) { sign(rgba(255, 204, 72), "Chest"); sign(rgba(150, 142, 130), "Emptied"); }
+    if (t.chests.all) sign(rgba(255, 204, 72), "Chest");
+    if (t.bags.all) sign(rgba(214, 160, 100), "Bag");
+    if (t.chests.all || t.bags.all) sign(rgba(150, 142, 130), "Emptied");
     sign(rgba(255, 150, 60), "New way"); sign(rgba(96, 180, 246), "Known way");
 }
 
