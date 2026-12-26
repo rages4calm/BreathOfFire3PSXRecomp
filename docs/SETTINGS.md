@@ -77,7 +77,7 @@ nearly always the original. **¹** only with the American disc: it needs that di
 | Bag in order | **Off** · On | Sorts the bag whenever the menu, a shop or a battle opens: weapons and armour strongest first, the rest by kind. |
 | Masters | **Visit them** · From the menu | From the menu adds a page to the settings menu in the game, where anyone can study with a master you have met and learn what they teach. |
 | New lessons | **Say nothing** · Tell me | Says so when someone has studied long enough for the next lesson from their master. |
-| Things left to find | **Say nothing** · Where it closes for good · On every map | Counts the chests and hiding places you have not emptied, and warns before the one Flower Jewel is sold. |
+| Things left to find | **Say nothing** · Where it closes for good · On every map | Counts the chests, bags and cupboards you have not emptied, and warns before the one Flower Jewel is sold. |
 
 ## Cheats
 
@@ -149,7 +149,7 @@ nearly always the original. **¹** only with the American disc: it needs that di
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Archipelago ¹ | **Off** · On | The room decides what lies in chests, in hiding places and where genes were, and keeps saves of its own. The randomizer and achievements are off meanwhile. |
+| Archipelago ¹ | **Off** · On | The room decides what lies in chests, bags and cupboards and where genes were, and keeps saves of its own. The randomizer and achievements are off meanwhile. |
 | Server ¹ | text | Address and port as your room's page shows them, for example archipelago.gg:12345. |
 | Slot name ¹ | text | Your player name in the room, exactly as in your YAML file. |
 | DeathLink ¹ | **Off** · On | When your party falls in battle, everybody with DeathLink falls, and the other way round. The room's own choice counts when you connect. |
