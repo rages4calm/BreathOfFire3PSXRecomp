@@ -51,7 +51,7 @@ void take_shape(void) {
     std::strncpy(now, shape, sizeof now - 1);
     if (!std::strcmp(shape, "window")) {
         psx_mod_set_adaptive_display_aspect(48, 9);
-    } else if (!std::strcmp(shape, "4:3")) {
+    } else if (!std::strcmp(shape, "4:3") || !std::strcmp(shape, "stretch")) {      /* bof3_menu.cpp stretches it */
         psx_mod_set_fixed_display_aspect(4, 3);
     } else {
         psx_mod_set_fixed_display_aspect((uint32_t)std::atoi(shape), 9);

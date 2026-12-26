@@ -4,6 +4,10 @@
 
 - **A map of every place.** It is drawn from the game's own ground, walls and houses, and fills in with what you have seen. It shows chests, opened or not, hiding places you found and ways you have not taken yet. Open it with **M**, on the page **Map** of the settings, or with a stick of the controller (**Map button** on the page **Game**). **Places you have been** in the Field Guide lists them all, with what is left in each.
 - **48:9** on the page **Picture**, for three screens side by side.
+- **Stretched (16:9)** there too: the original picture pulled wide, menus and movies included.
+- **Shortcuts of the controller are yours to choose** on the page **Game**: save states, fast-forward, rewind. A stick or the touchpad pressed alone works as well, no more two buttons at once.
+- **Saving** writes the card file twice instead of once for every small piece, which made saving stutter on slower storage.
+- **Android:** with a controller, one swipe back opens the settings. With the touch buttons it still takes two, so a thumb at the edge does not open them by accident.
 
 ## 0.2.0
 

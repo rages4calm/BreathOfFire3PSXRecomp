@@ -214,13 +214,22 @@ public final class GameActivity extends SDLActivity {
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); }
 
     @SuppressWarnings("deprecation")
+    /** With the bars hidden, the first swipe from the edge brings them back and only the second one is "back": right for thumbs on the
+     *  touch buttons, one too many for somebody with a controller. For them the first swipe opens the settings. */
+    void bars() {
+        if (Build.VERSION.SDK_INT < 30) return;
+        final android.view.WindowInsetsController c = getWindow().getInsetsController();
+        if (c != null) c.setSystemBarsBehavior(Build.VERSION.SDK_INT >= 31 && overlay != null && overlay.byController() ? android.view.WindowInsetsController.BEHAVIOR_DEFAULT
+                : android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    }
+
     private void immersive() {
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
             final android.view.WindowInsetsController c = getWindow().getInsetsController();
             if (c != null) {
                 c.hide(android.view.WindowInsets.Type.systemBars());
-                c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                bars();
             }
         } else {
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN

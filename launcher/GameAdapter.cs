@@ -108,10 +108,11 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     {
         ["comfort.loading"] = OptionValue.From("original"), ["comfort.transitions"] = OptionValue.From("original"), ["video.fast_boot"] = OptionValue.From(false),
     };
+    private static bool IsButton(string id) => id == "game.map_button" || id.StartsWith("hotkeys.", StringComparison.Ordinal) && id.EndsWith("_pad", StringComparison.Ordinal);
     public IReadOnlyList<OptionPreset> Presets => new[]
     {
         new OptionPreset("original", "Original", "Every option as on the PlayStation, the waiting too. Keys and controllers stay as they are.",
-            options.All.Where(entry => HostPlatform.Offers(entry.Row, options)).ToDictionary(entry => entry.Id, entry => Waits.TryGetValue(entry.Id, out var original) ? original : entry.Row.DefaultValue)),
+            options.All.Where(entry => HostPlatform.Offers(entry.Row, options) && !IsButton(entry.Id)).ToDictionary(entry => entry.Id, entry => Waits.TryGetValue(entry.Id, out var original) ? original : entry.Row.DefaultValue)),
         new OptionPreset("enhanced", "Enhanced", "A sharper 3D world with smooth edges, that does not wobble or bend. Everything else stays as you set it.", EnhancedValues),
     };
 

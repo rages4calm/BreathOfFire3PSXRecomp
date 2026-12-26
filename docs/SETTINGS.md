@@ -23,7 +23,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Picture shape | **Original (4:3)** · Wide (16:9) · Ultrawide (21:9) · Super ultrawide (32:9) · Three screens (48:9) · Match the window | Wider shows more of the maps and battles at both sides. Menus and movies stay as they are. |
+| Picture shape | **Original (4:3)** · Original, stretched (16:9) · Wide (16:9) · Ultrawide (21:9) · Super ultrawide (32:9) · Three screens (48:9) · Match the window | Wider shows more of the maps and battles at both sides. Menus and movies stay as they are. Stretched pulls the original picture to 16:9, menus and movies too: everything looks wider than it is. |
 | Smooth motion | **Original (30)** · Smooth (60) | The game draws 30 pictures a second. This draws the ones in between, so walking and fights look smoother. The game itself runs as always. |
 | 3D sharpness | **Original** · 2x · 3x · 4x · 5x · 6x · 8x · 12x · 16x · Match the screen | Draws the 3D world with more detail. 1x is the PlayStation. Higher needs a faster graphics card; on a phone 2x is a good choice, and more costs battery. |
 | Smooth edges | **Off** · On · High quality | Softens stair-steps on the edges of 3D shapes. |
@@ -171,10 +171,13 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Yes and back buttons | **Cross, triangle** · Cross, circle or triangle · Circle, cross | Which buttons choose and go back in menus, shops and battles. Walking and talking stay as they are. |
 | Stick dead zone | 10% · 15% · 20% · **24%** · 30% · 40% · 50% | How far the stick must be moved before it counts. Raise it if you walk without touching anything. In the Companion it is on the page Controller. |
 | Skip the start-up screen | Off · **On** | Goes straight to the game instead of the console's start-up screen. |
-| Fast-forward speed | 1.5x · 2x · 3x · **4x** · 5x | How fast the game runs while you fast-forward (Tab, or Select and L1). There is no sound meanwhile. |
+| Fast-forward speed | 1.5x · 2x · 3x · **4x** · 5x | How fast the game runs while you fast-forward (Tab, or Select and L1 unless you change it below). There is no sound meanwhile. |
 | Fast-forward button | **Hold** · Press once | Hold it down, or press once to start and once more to stop. |
+| Controller: save states | Off · Select + L1 · **Select + R1** · Select + L2 · Select + R2 · Select + left stick · Select + right stick · Select + triangle (Y) · Select + square (X) · Press the left stick · Press the right stick · Press the touchpad | What to press on a controller for the save states. A single press of a stick is easier than two buttons at once. |
+| Controller: fast-forward | Off · **Select + L1** · Select + R1 · Select + L2 · Select + R2 · Select + left stick · Select + right stick · Select + triangle (Y) · Select + square (X) · Press the left stick · Press the right stick · Press the touchpad | What to press on a controller to fast-forward. |
 | Rewind | **Off** · On | Keeps the last seconds of play so you can step back. Uses more memory, and on an older phone or computer some speed. |
 | Rewind length | Short · **Normal** · Long · Longest | How many steps back are kept. |
+| Controller: rewind | Off · Select + L1 · Select + R1 · Select + L2 · Select + R2 · Select + left stick · **Select + right stick** · Select + triangle (Y) · Select + square (X) · Press the left stick · Press the right stick · Press the touchpad | What to press on a controller to rewind. |
 
 ## RetroAchievements
 

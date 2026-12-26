@@ -139,7 +139,7 @@ final class TouchOverlay extends View {
         final int action = e.getActionMasked(), index = e.getActionIndex();
         lastTouch = SystemClock.uptimeMillis();
         if (starting(lastTouch)) return true;                               // nobody sees the buttons yet
-        if (controller && action == MotionEvent.ACTION_DOWN) { controller = false; padGraceUntil = lastTouch + 1500; }
+        if (controller && action == MotionEvent.ACTION_DOWN) { controller = false; padGraceUntil = lastTouch + 1500; game.bars(); }
         if (editing) { edit(e); return true; }
         switch (action) {
             case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN: down(e, index); break;
@@ -295,7 +295,8 @@ final class TouchOverlay extends View {
         send(); invalidate();
     }
 
-    void controllerUsed() { if (!controller && SystemClock.uptimeMillis() > padGraceUntil && !panel && !editing) { controller = true; releaseAll(); } }
+    void controllerUsed() { if (!controller && SystemClock.uptimeMillis() > padGraceUntil && !panel && !editing) { controller = true; releaseAll(); game.bars(); } }
+    boolean byController() { return controller; }
 
     private void tick(int kind, int level) { if (haptics >= level) performHapticFeedback(kind); }
 
@@ -308,7 +309,7 @@ final class TouchOverlay extends View {
             canRewind = (s & 0x1000) != 0;
             final boolean waits = (s & 0x4000) != 0;
             if (waits != still) { still = waits; invalidate(); }
-            if ((s & 0x100) == 0) { if (controller) { controller = false; invalidate(); } }
+            if ((s & 0x100) == 0) { if (controller) { controller = false; game.bars(); invalidate(); } }
             final int next = s & 0xFF, mode = s >> 10 & 3;
             final boolean away = (s & 0x2000) != 0 && layout.form != TouchLayout.PORTRAIT;
             if (away != layout.away) { layout.away = away; releaseAll(); }

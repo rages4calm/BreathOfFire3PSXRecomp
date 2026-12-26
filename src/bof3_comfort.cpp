@@ -166,6 +166,8 @@ int vsync(CPUState *cpu) {
     bof3_notices_step();
     bof3_lifetime_step();
     bof3_map_step();
+    for (const uint32_t shortcut : {PSX_MOD_SHORTCUT_REWIND, PSX_MOD_SHORTCUT_SAVE_STATE_MENU, PSX_MOD_SHORTCUT_FAST_FORWARD, PSX_MOD_SHORTCUT_FAST_FORWARD_TOGGLE})
+        psx_mod_allow_direct_shortcut(shortcut);       /* one button alone, if the player chose that; each session forgets it */
     bof3_playtest_step();
     bof3_voice_step();
     bof3_achievements_step();

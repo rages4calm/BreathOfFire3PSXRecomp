@@ -165,11 +165,20 @@ bool usable(const Bof3Option &o) {
     const std::string all = std::string("|") + o.when_values + "|";
     return all.find("|" + value_of(*other) + "|") != std::string::npos;
 }
+/* "Stretched" is the toolkit's own setting. bof3.ini is what counts, so it follows at the start and after every change. */
+void stretch() {
+    if (!m.host || !m.host->setting_get || !m.host->setting_set || !m.host->setting_reset) return;
+    char text[64] = "";
+    const bool now = m.host->setting_get("video.base_aspect", text, sizeof text) && !std::strcmp(text, "16:9"), want = !std::strcmp(bof3_option_get("picture.shape"), "stretch");
+    if (want && !now) m.host->setting_set("video.base_aspect", "16:9");
+    else if (!want && now) m.host->setting_reset("video.base_aspect");
+}
 void set_value(const Bof3Option &o, const std::string &value) {
     if (o.own) {
         const int done = bof3_option_set(o.id, value.c_str());
         if (!std::strcmp(o.id, "archipelago.enabled") || !std::strcmp(o.id, "sound.delay")) { m.restart = true; m.note = "Starts working after a restart."; }
         if (!std::strncmp(o.id, "randomizer.", 11)) { m.restart = true; m.note = "Starts a new game when the game restarts."; }
+        if (!std::strcmp(o.id, "picture.shape")) stretch();
         if (done == 2) m.note = "Not saved: bof3.ini is in use or write-protected.";
         return;
     }
@@ -1263,6 +1272,7 @@ int on_attach(void *, void *window, void *, const PsxMenuHost *host) {
     m.window = static_cast<SDL_Window *>(window);
     m.host = host;
     m.dirty = m.ready = true;
+    stretch();
     return 1;
 }
 /* The game ends, or a phone took back what lay in its graphics chip while the game was in the background. Then on_attach

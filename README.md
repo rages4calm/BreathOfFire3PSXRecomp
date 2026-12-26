@@ -268,7 +268,7 @@ While Party health, AP, Max stats or Enemies is changed, achievements do not unl
 | Enter | Start | | | |
 | Right Shift | Select | | | |
 
-**On a controller:** the **guide button**, **both sticks pressed in** or **Select+R1** opens the settings, where the save states are too. **Select+R3** rewinds when Rewind is on, **Select+L1** is fast-forward.
+**On a controller:** the **guide button**, **both sticks pressed in** or **Select+R1** opens the settings, where the save states are too. **Select+R3** rewinds when Rewind is on, **Select+L1** is fast-forward. All three can be other buttons, or one stick pressed alone: page **Game** of the settings.
 Keys and buttons can be changed in the Companion, on the pages **Keyboard** and **Controller**.
 
 ## The Companion launcher
