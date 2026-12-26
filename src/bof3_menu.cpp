@@ -15,6 +15,7 @@
 
 #include "bof3_warp.h"
 #include "bof3_achievements.h"
+#include "bof3_give.h"
 #include "bof3_guide.h"
 #include "bof3_lifetime.h"
 #include "bof3_map.h"
@@ -63,7 +64,7 @@ struct Row {
     Bof3Pupil pupil;
     int pick = -1;                      /* the master shown for a pupil, not yet chosen */
 };
-enum Doing { DO_CLOSE = 1, DO_SLOTS, DO_RESTART, DO_QUIT, DO_WARP, DO_BACK, DO_TOWN = 100 };
+enum Doing { DO_CLOSE = 1, DO_SLOTS, DO_RESTART, DO_QUIT, DO_WARP, DO_BACK, DO_TOWN = 100, DO_GIVE = 1000 };    /* DO_GIVE and the kind: a list of things to add */
 
 struct Menu {
     std::mutex mutex;
@@ -136,6 +137,7 @@ int page_called(const char *label) {
     return -1;
 }
 int achievements_page() { return page_called("RetroAchievements"); }
+int cheats_page() { return page_called("Cheats"); }
 
 /* ---- values ---- */
 std::string value_of(const Bof3Option &o) {
@@ -260,6 +262,13 @@ void build() {
             } else { r.value = "Empty"; r.live = false; }
             m.rows.push_back(r);
         }
+    } else if (m.page == cheats_page() && m.list) {
+        action(DO_BACK, "Back", "");
+        const int kind = m.list - DO_GIVE;
+        for (const Bof3Gift &g : bof3_gifts(kind)) {
+            action(g.number, g.name.c_str(), kind == kGiveKinds - 1 ? "Puts it into the Skill Notes. From there anyone in the party can learn it at a camp." : "Puts one into the bag.");
+            if (g.has) m.rows.back().value = std::to_string(g.has);
+        }
     } else {
         for (int i = 0; i < bof3_option_count(); ++i) {
             const Bof3Option *o = bof3_option(i);
@@ -281,6 +290,9 @@ void build() {
             }
             if (!m.list) m.rows.push_back(r);
         }
+        if (m.page == cheats_page() && bof3_give_on())
+            for (int kind = 0; kind < kGiveKinds; ++kind)
+                action(DO_GIVE + kind, bof3_give_label(kind), bof3_give_ready() ? "Opens the list." : "Works while the party walks around, not in battles, scenes or shops.", bof3_give_ready());
         if (m.page == page_called("Archipelago"))
             for (const Bof3GuideRow &g : bof3_ap_rows()) { Row r; r.kind = Row::GUIDE; r.label = g.label; r.value = g.value; r.help = g.help; m.rows.push_back(r); }
         if (m.page == achievements_page()) {
@@ -723,6 +735,7 @@ void act(Act a) {
     case BACK: if (m.list) open_list(0); else if (m.page == 0) show(false); else go_page(0); break;
     case TOGGLE: show(false); break;
     case LEFT: case RIGHT:
+        if (m.page == cheats_page() && m.list) { m.row = std::clamp(m.row + (a == LEFT ? -10 : 10), 0, std::max(0, count - 1)); m.note.clear(); break; }
         if (count && m.rows[m.row].kind == Row::OPTION) change(m.rows[m.row], a == LEFT ? -1 : 1);
         else if (count && m.rows[m.row].kind == Row::PUPIL) turn_master(m.rows[m.row], a == LEFT ? -1 : 1);
         else go_page(m.page + (a == LEFT ? -1 : 1));
@@ -755,6 +768,15 @@ void act(Act a) {
             else if (r.live) ask("Load slot " + std::to_string(r.number + 1) + "? What you did since your last save is lost.", ASK_LOAD, r.number);
             else if (m.host->state_save(r.number)) show(false);
         } else if (!r.live) break;
+        else if (m.page == cheats_page()) {
+            if (r.number == DO_BACK && !m.row) open_list(0);
+            else if (!m.list) open_list(r.number);
+            else {
+                const std::string done = bof3_give(m.list - DO_GIVE, r.number);
+                build();
+                m.note = done;
+            }
+        }
         else if (r.number == DO_WARP) open_list(DO_WARP);
         else if (r.number == DO_BACK) open_list(0);
         else if (r.number >= DO_TOWN) { show(false); bof3_warp_go(r.number - DO_TOWN); }

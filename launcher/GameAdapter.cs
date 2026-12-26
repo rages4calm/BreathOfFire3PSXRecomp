@@ -244,7 +244,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         foreach (var entry in options.All.Where(entry => entry.NotIn.Contains(country.Id)))
             answer.Disable(entry.Id, entry.NotIn.Contains(Country.America.Id) ? "Only for the French disc." : "Only in the American game: it needs the English texts or the numbers of that disc.");
         if (!country.American) answer.Disable(PlayId, "Hacks and translations are made for the American disc.");
-        if (Cheating(values)) answer.Note("retroachievements.enabled", "Nothing unlocks while Party health, AP, Max stats or Enemies on the page Cheats is changed.");
+        if (Cheating(values)) answer.Note("retroachievements.enabled", "Nothing unlocks while Party health, AP, Max stats, Enemies or Add items and skills on the page Cheats is changed.");
         if (Shuffled(values)) answer.Disable("retroachievements.enabled", "Achievements are off with the randomizer.");
         if (InRoom(values)) { answer.Disable("retroachievements.enabled", "Achievements are off in an Archipelago room."); answer.Disable("randomizer.enabled", "The room decides what lies where: turn Archipelago off first."); }
         CheckHackOptions(answer, values);

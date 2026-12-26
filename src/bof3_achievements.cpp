@@ -248,7 +248,7 @@ std::vector<Bof3GuideRow> bof3_achievement_rows(int list) {
         all.value = rests ? "resting" : in ? set : "";
         all.live = s_game;
         all.open = s_game ? 1 : 0;
-        all.help = rests ? "Nothing unlocks while Party health, AP, Max stats or Enemies on the page Cheats is changed. " + set + " unlocked so far." : s_game ? "All of them, with what they ask for." : in ? state : "Sign in to see them.";
+        all.help = rests ? "Nothing unlocks while Party health, AP, Max stats, Enemies or Add items and skills on the page Cheats is changed. " + set + " unlocked so far." : s_game ? "All of them, with what they ask for." : in ? state : "Sign in to see them.";
         rows.push_back(all);
         return rows;
     }

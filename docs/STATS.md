@@ -20,7 +20,7 @@ everything you ever played. "Enemies defeated" opens the list of which ones.
 - **Game time** counts the console's own picture frames, 59.94 a second (49.75 in the French game at its original speed), waiting for the disc included. The settings menu does
   not count, and playing faster than normal does not help: the frames are the same.
 - A run starts when a new game begins, or with "Any save", when a save is loaded. Loading a save during a run goes on with it.
-- Loading a save state or rewinding makes a run practice. So does Party health, AP, Max stats or Enemies on the page [Cheats](CHEATS.md).
+- Loading a save state or rewinding makes a run practice. So does Party health, AP, Max stats, Enemies or Add items and skills on the page [Cheats](CHEATS.md).
   It still times, but sets no record. Resetting the console does not.
 - The run ends with the last split of the list. With the built-in list that is Myria.
 

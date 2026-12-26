@@ -217,7 +217,7 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
 | **Picture** | [Widescreen up to 48:9](#picture) · 3D up to 16x · steady 3D · smooth motion · old-screen looks · colour-blind filters |
 | **Less waiting** | [Fast loading and short fades](#less-waiting), on from the start · battles and text at any speed · straight to the title |
 | **Play** | [Always run](#play) · fast or instant text · battle speed to 4x · random battles from none to 4x · experience and zenny to 16x · mouse |
-| **Cheats** | [Nobody falls](#cheats) · endless AP · max stats · one-hit battles · items that stay · sure finds |
+| **Cheats** | [Nobody falls](#cheats) · endless AP · max stats · one-hit battles · items that stay · sure finds and thefts · any item or skill |
 | **Saving and time** | [12 save states with pictures](#saving-and-time) · rewind · fast-forward · speedrun timer · lifetime numbers |
 | **Help** | [Field Guide and map](#help) · warp to towns · compass for the Desert of Death · help with the small games · clear descriptions · enemy HP · things left to find |
 | **Fixes** | [A freeze of the original game](#fixes-for-the-original) · wrong directions in the desert · bugs of battles, each with a switch |
@@ -293,8 +293,10 @@ All off as shipped, on the page **Cheats** in the launcher and in the in-game se
 | cast without counting | **AP:** Never runs out |
 | hit as hard as can be | **Max stats:** On, or **Enemies:** Fall at one hit |
 | keep my items, and find more | **Used items:** Stay in the bag. **What enemies leave behind:** Always |
+| never miss with Steal or Pilfer | **Steal and Pilfer:** Always |
+| have any item, weapon, armor, accessory or skill | **Add items and skills:** lists in the in-game settings |
 
-While Party health, AP, Max stats or Enemies is changed, achievements do not unlock and a speedrun is practice.
+While Party health, AP, Max stats, Enemies or Add items and skills is changed, achievements do not unlock and a speedrun is practice.
 **The whole list, with save states and the rest: [docs/CHEATS.md](docs/CHEATS.md)**
 
 ### Saving and time
@@ -421,6 +423,10 @@ a copy** does the opposite. Save states from emulators don't work.
 **How do I open the settings on a controller?** The guide button (Xbox or PS button), both sticks pressed in, or Select+R1.
 
 **I walk without touching anything.** The stick of your controller is worn and no longer rests in the middle. Raise **Stick dead zone** on the page **Game** (**Esc**), or raise **Stick deadzone** on the page **Controller** of the Companion.
+
+**My Steam Controller misses buttons, or a button opens a keyboard on the screen.** Steam is running and uses the controller at the same time. Either close Steam completely (right-click its icon beside the clock, **Exit Steam**), or add the Companion to Steam (in Steam: **Games**, **Add a Non-Steam Game to My Library**) and start it from there, so that Steam hands the buttons over properly.
+
+**Can I use the back buttons of my controller?** If the controller reports them itself, such as a DualSense Edge: page **Game**, **Controller: save states**, **fast-forward** and **rewind**. Many others only copy another button, and Windows does not pass on those of an Xbox Elite. There, give a back button the job of another one in the maker's own app.
 
 **Are there cheats?** Yes, as settings on the page **Cheats**: [docs/CHEATS.md](docs/CHEATS.md).
 

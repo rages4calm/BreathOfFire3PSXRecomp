@@ -30,6 +30,6 @@ public sealed partial class GameAdapter : IRetroAchievementsGame
 
     /// <summary>The page Cheats, as in src/bof3_cheats.cpp. The sign-in stays usable: the game only rests while one of these is on, and they can be changed in it.</summary>
     private static bool Cheating(IReadOnlyDictionary<string, JsonElement> values) =>
-        new[] { ("cheats.health", "off"), ("cheats.ap", "off"), ("cheats.stats", "off"), ("cheats.enemies", "original") }
+        new[] { ("cheats.health", "off"), ("cheats.ap", "off"), ("cheats.stats", "off"), ("cheats.enemies", "original"), ("cheats.give", "false") }
             .Any(row => values.TryGetValue(row.Item1, out var value) && GameOptions.TextOf(value) != row.Item2);
 }

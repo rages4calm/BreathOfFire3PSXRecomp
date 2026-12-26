@@ -1,12 +1,13 @@
 /* The page Cheats: health, AP, stats, enemies that fall at once, items that stay and sure finds (docs/CHEATS.md). All of it
  * is off as shipped, and then the game's own code runs untouched. Names are from bof3-decomp.
  *
- * Nothing here writes more into a save than a night at an inn would: HP and AP that are full. "Max stats" lives in the
+ * Nothing here writes more into a save than a night at an inn would: HP and AP that are full. (What one adds by hand is in bof3_give.cpp.) "Max stats" lives in the
  * copy a battle works with, which the game throws away afterwards.
  *
  * Some fights only end when the party falls, and a few others count what happens in them. There health, stats and "Fall at
  * one hit" rest: see resting(). */
 #include "bof3_where.h"
+#include "bof3_give.h"
 #include "bof3_lifetime.h"
 #include "bof3_options.h"
 #include "func_override.h"
@@ -54,6 +55,9 @@ constexpr Spot kRescale{us(0x800A9BD8), code(0x800A9BD8, 0, 0x27BDFFE0), code(0x
 constexpr Spot kPayAP{us(0x801E1A14), code(0x801E1A14, 0, 0x3C048014), code(0x801E1A14, 1, 0x8C846250)};              /* Battle_PartyPayCommandAP(): the turn is being used */
 constexpr Spot kRollDrops{us(0x801E531C), code(0x801E531C, 0, 0x27BDFFD0), code(0x801E531C, 1, 0xAFBF002C)};          /* Battle_RollEnemyDrops() */
 constexpr Spot kUseItem{us(0x801E8C9C), code(0x801E8C9C, 0, 0x27BDFFE8), code(0x801E8C9C, 1, 0x30A500FF)};            /* Menu_Item_Use(who, item, record) */
+constexpr Spot kPilfer{us(0x801EEC90), code(0x801EEC90, 0, 0x3C02801F), code(0x801EEC90, 1, 0x8C42B4E0)};             /* BMagic_PilferStart(): on everyone */
+constexpr Spot kSteal{us(0x801EECDC), code(0x801EECDC, 0, 0x3C028014), code(0x801EECDC, 1, 0x90426374)};              /* BMagic_StealRoll(): on one */
+constexpr uint32_t kPilferOdds = us(0x801EF508), kStealOdds = us(0x801EF078);    /* eight bytes, by the rate of the find */
 constexpr uint32_t kCanUse = us(0x801AF5B0);                                /* Char_CanUseAbility(where, who, ability) */
 constexpr uint32_t IN_BATTLE = 2, TRUMP = 140;
 
@@ -69,7 +73,7 @@ struct Choice {
         return at;
     }
 };
-Choice s_health{"cheats.health"}, s_ap{"cheats.ap"}, s_stats{"cheats.stats"}, s_enemies{"cheats.enemies"}, s_items{"cheats.items"}, s_drops{"cheats.drops"};
+Choice s_health{"cheats.health"}, s_ap{"cheats.ap"}, s_stats{"cheats.stats"}, s_enemies{"cheats.enemies"}, s_items{"cheats.items"}, s_drops{"cheats.drops"}, s_steal{"cheats.steal"};
 enum { AFTER_BATTLES = 1, NOBODY_FALLS = 2 };
 
 uint16_t half(uint32_t at) { return psx_mod_read_half(at); }
@@ -266,9 +270,22 @@ int roll_drops(CPUState *) {
     return 0;
 }
 
+/* Steal and Pilfer: a throw of 0 to 255 has to be below the odds of the find times 4 to 12, by how well one steals. 127 is
+ * always enough. A rate of 0, an enemy with nothing to take, stays 0. */
+int sure_theft(CPUState *cpu, const Spot &spot, uint32_t odds) {
+    if (!s_steal.now() || !in_battle() || !spot.there()) return 0;
+    uint8_t was[8];
+    for (uint32_t i = 1; i < 8; ++i) { was[i] = psx_mod_read_byte(odds + i); psx_mod_write_byte(odds + i, 127); }
+    func_override_call_original(cpu);
+    for (uint32_t i = 1; i < 8; ++i) psx_mod_write_byte(odds + i, was[i]);
+    return 1;
+}
+int pilfer(CPUState *cpu) { return sure_theft(cpu, kPilfer, kPilferOdds); }
+int steal(CPUState *cpu) { return sure_theft(cpu, kSteal, kStealOdds); }
+
 int command(const char *, char *reply, int cap) {
-    std::snprintf(reply, (size_t)cap, "health %d ap %d stats %d enemies %d items %d drops %d, fight %d%s", s_health.now(), s_ap.now(), s_stats.now(),
-                  s_enemies.now(), s_items.now(), s_drops.now(), fighting() ? psx_mod_read_byte(kEncounter) : -1, fighting() && resting() ? ", resting" : "");
+    std::snprintf(reply, (size_t)cap, "health %d ap %d stats %d enemies %d items %d drops %d steal %d, fight %d%s", s_health.now(), s_ap.now(), s_stats.now(),
+                  s_enemies.now(), s_items.now(), s_drops.now(), s_steal.now(), fighting() ? psx_mod_read_byte(kEncounter) : -1, fighting() && resting() ? ", resting" : "");
     return 1;
 }
 
@@ -283,13 +300,15 @@ struct Register {
         func_override_add("bof3.cheats.item", kPayAP.at, pay_ap, FO_CREDIT_SELF);
         func_override_add("bof3.cheats.item.menu", kUseItem.at, use_item, FO_CREDIT_SELF);
         func_override_add("bof3.cheats.drops", kRollDrops.at, roll_drops, FO_CREDIT_SELF);
+        func_override_add("bof3.cheats.pilfer", kPilfer.at, pilfer, FO_CREDIT_SELF);
+        func_override_add("bof3.cheats.steal", kSteal.at, steal, FO_CREDIT_SELF);
         psx_mod_register_command("bof3.cheats", command);
     }
 } s_register;
 
 }  // namespace
 
-int bof3_cheats_on(void) { return s_health.now() || s_ap.now() || s_stats.now() || s_enemies.now(); }
+int bof3_cheats_on(void) { return s_health.now() || s_ap.now() || s_stats.now() || s_enemies.now() || bof3_give_on(); }
 
 void bof3_cheats_step(CPUState *cpu) {
     ap_step();

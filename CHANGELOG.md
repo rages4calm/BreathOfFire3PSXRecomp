@@ -2,6 +2,9 @@
 
 ## Next version (not released yet)
 
+- **Add items and skills** (page **Cheats**): lists in the in-game settings to add any item, weapon, armor or accessory to your bag, and any skill that can be learned to the Skill Notes. Works with all three discs. While it is on, achievements rest and a speedrun is practice.
+- **Steal and Pilfer** (page **Cheats**): **Always** makes both work every time there is something to take.
+- **Back buttons as shortcuts:** save states, fast-forward and rewind can be put on the back buttons of a controller that reports them, such as a DualSense Edge.
 - **Android and Linux:** a disc chosen with **Browse** on the page **Disc** is saved at once. In 0.5.0 it was only saved when you went to another page, and lost if you closed the app before that.
 
 ## 0.5.0

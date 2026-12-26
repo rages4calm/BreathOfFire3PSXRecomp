@@ -91,6 +91,8 @@ nearly always the original. **¹** only with the American disc: it needs that di
 | Enemies | **Original** · Fall at one hit | Any hit of yours that hurts an enemy finishes it, bosses too. The few that the story keeps standing stay as they are. |
 | Used items | **Are gone** · Stay in the bag | Whether an item is used up, in battle and in the menu. What you sell, give away, cook or fish with is always gone. |
 | What enemies leave behind | **By chance** · Always | Always: a beaten enemy leaves everything it carries. Goes together with Better drops and with the randomizer. |
+| Steal and Pilfer | **By chance** · Always | Always: the two skills never miss when an enemy has something to take. Some enemies carry nothing. |
+| Add items and skills | **Off** · On | While you play, this page of the in-game settings gets lists of every item, weapon, armor, accessory and learnable skill. Choose one and you have it. What you add stays in your save. |
 
 ## Fixes
 
@@ -175,11 +177,11 @@ nearly always the original. **¹** only with the American disc: it needs that di
 | Skip the start-up screen | Off · **On** | Goes straight to the game instead of the console's start-up screen. |
 | Fast-forward speed | 1.5x · 2x · 3x · **4x** · 5x | How fast the game runs while you fast-forward (Tab, or Select and L1 unless you change it below). There is no sound meanwhile. |
 | Fast-forward button | **Hold** · Press once | Hold it down, or press once to start and once more to stop. |
-| Controller: save states | Off · Select + L1 · **Select + R1** · Select + L2 · Select + R2 · Select + left stick · Select + right stick · Select + triangle (Y) · Select + square (X) · Press the left stick · Press the right stick · Press the touchpad | What to press on a controller for the save states. A single press of a stick is easier than two buttons at once. |
-| Controller: fast-forward | Off · **Select + L1** · Select + R1 · Select + L2 · Select + R2 · Select + left stick · Select + right stick · Select + triangle (Y) · Select + square (X) · Press the left stick · Press the right stick · Press the touchpad | What to press on a controller to fast-forward. |
+| Controller: save states | Off · Select + L1 · **Select + R1** · Select + L2 · Select + R2 · Select + left stick · Select + right stick · Select + triangle (Y) · Select + square (X) · Press the left stick · Press the right stick · Press the touchpad · Back button, upper right · Back button, upper left · Back button, lower right · Back button, lower left | What to press on a controller for the save states. A single press of a stick is easier than two buttons at once. Back buttons need a controller that reports them itself, such as a DualSense Edge. |
+| Controller: fast-forward | Off · **Select + L1** · Select + R1 · Select + L2 · Select + R2 · Select + left stick · Select + right stick · Select + triangle (Y) · Select + square (X) · Press the left stick · Press the right stick · Press the touchpad · Back button, upper right · Back button, upper left · Back button, lower right · Back button, lower left | What to press on a controller to fast-forward. Back buttons need a controller that reports them itself, such as a DualSense Edge. |
 | Rewind | **Off** · On | Keeps the last seconds of play so you can step back. Uses more memory, and on an older phone or computer some speed. |
 | Rewind length | Short · **Normal** · Long · Longest | How many steps back are kept. |
-| Controller: rewind | Off · Select + L1 · Select + R1 · Select + L2 · Select + R2 · Select + left stick · **Select + right stick** · Select + triangle (Y) · Select + square (X) · Press the left stick · Press the right stick · Press the touchpad | What to press on a controller to rewind. |
+| Controller: rewind | Off · Select + L1 · Select + R1 · Select + L2 · Select + R2 · Select + left stick · **Select + right stick** · Select + triangle (Y) · Select + square (X) · Press the left stick · Press the right stick · Press the touchpad · Back button, upper right · Back button, upper left · Back button, lower right · Back button, lower left | What to press on a controller to rewind. Back buttons need a controller that reports them itself, such as a DualSense Edge. |
 
 ## RetroAchievements
 

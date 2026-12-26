@@ -18,6 +18,9 @@ Companion and in the in-game settings (**Esc**; on a controller the guide button
 | win in a moment | **Enemies:** Fall at one hit, bosses too | Cheats |
 | keep my items | **Used items:** Stay in the bag, in battle and in the menu | Cheats |
 | get everything an enemy carries | **What enemies leave behind:** Always | Cheats |
+| steal without missing | **Steal and Pilfer:** Always | Cheats |
+| have a certain item, weapon, armor or accessory | **Add items and skills:** on. Then the page Cheats of the in-game settings has a list of each | Cheats |
+| have a certain skill in the Skill Notes | **Add items and skills:** on, then **Add a skill to the Skill Notes** | Cheats |
 | never lose progress | **Save states:** twelve with pictures, anywhere: **F7**. Quick save **F5**, quick load **Shift+F5** | always there |
 | take back a mistake | **Rewind:** switch it on, then **F8** or **Select+R3** | Game |
 | skip the waiting | **Fast-forward:** hold **Tab** or **Select+L1**, 1.5x to 5x | Game |
@@ -49,12 +52,24 @@ story would stop. So these keep the original's rules by themselves, and afterwar
 
 ## What there is not
 
-- **No item, level or money editor,** and no walking through walls. A save stays a normal save: "Max stats" is never written into it.
+- **No level editor,** and no walking through walls. "Max stats" is never written into a save.
 - **No old cheat codes.** They would change code that is now a program for your computer or phone.
+
+## Adding items and skills
+
+Switch on **Add items and skills**, then open the in-game settings while the party walks around. The page Cheats now ends with five lists:
+items, weapons, armor, accessories and skills. Choose a line and you have one more; the number beside it says how many. Left and right
+move ten lines at a time.
+
+- What you add is in your save from then on, so save to another place first if you want to keep the old one.
+- A skill goes into the **Skill Notes**, once for each time you choose it. At a camp, anyone can learn it from there. The list has the skills one can
+  learn by examining enemies, and the two that only masters teach. Masters still teach theirs.
+- The parts for the ship, the Water Jug and the Faerie Tiara are not in the list: the story hands them out itself. Neither are key items.
+- On the Japanese disc the lists use the American names, because our menu has no Japanese letters.
 
 ## Good to know
 
-- While **Party health**, **AP**, **Max stats** or **Enemies** is changed, [RetroAchievements](RETROACHIEVEMENTS.md) do not unlock and a
+- While **Party health**, **AP**, **Max stats**, **Enemies** or **Add items and skills** is changed, [RetroAchievements](RETROACHIEVEMENTS.md) do not unlock and a
   [speedrun](STATS.md) is practice. The other settings here leave both alone, except that save states and rewinding also make a run practice.
 - Someone who is already knocked out when you choose "Nobody falls" stays down until helped or until the battle ends.
 - A knockout still lowers someone's highest HP until they rest, as always. "Full after every battle" fills up to that.
