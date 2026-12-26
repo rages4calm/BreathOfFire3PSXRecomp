@@ -210,6 +210,7 @@ void keep_log() {
  * the game starts as it was, so the first start writes our defaults. A file that is there is left alone. */
 struct FirstSettings {
     FirstSettings() {
+        bof3_other_disc();
         keep_log();
         std::error_code ignored;                /* where packs go, there to be found */
         for (const char *name : {"pictures", "music"}) std::filesystem::create_directories(in_folder(name), ignored);

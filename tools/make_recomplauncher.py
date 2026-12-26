@@ -3,8 +3,9 @@
 
     python tools/make_recomplauncher.py OUT.json
 
-RecompLauncher checks the player's disc by its size and CRC32 (game.toml), then starts the game with its own data folder
-(--data-dir), which an update never replaces. The settings it shows come from options/options.json, like the launcher's and
+RecompLauncher checks the player's disc by its size and CRC32 (game.toml, game_japan.toml), then starts the game with its own data folder
+(--data-dir), which an update never replaces. A Japanese disc
+is passed on by the program itself (src/bof3_other_disc.cpp). The settings it shows come from options/options.json, like the launcher's and
 the in-game menu's. The file with the RetroAchievements sign-in is not listed as a save, because saves can be uploaded.
 """
 import json
@@ -23,7 +24,8 @@ PAGES_NOT_THERE = ("archipelago", "packs")
 
 
 def main(out):
-    disc = tomllib.loads((ROOT / "game.toml").read_text(encoding="utf-8"))["prepare_disc"]
+    discs = {name: tomllib.loads((ROOT / file).read_text(encoding="utf-8"))["prepare_disc"]
+             for name, file in (("USA", "game.toml"), ("Japan", "game_japan.toml"))}
     options = json.loads((ROOT / "options/options.json").read_text(encoding="utf-8"))
     pages = {p["id"]: p["label"] for p in options["pages"]}
     options = {o["id"]: o for o in options["options"]}
@@ -60,11 +62,12 @@ def main(out):
         "repo": "rages4calm/BreathOfFire3PSXRecomp",
         "inputs": [{
             "id": "game",
-            "label": "Your own copy of the Breath of Fire III (USA) disc for the PlayStation: pick the .cue file, with its .bin "
-                     "tracks beside it. It is only read. Other regions and patched discs do not work here.",
+            "label": "Your own copy of the Breath of Fire III disc for the PlayStation, American (SLUS-00422) or Japanese "
+                     "(SLPS-00990): pick the .cue file, with its .bin tracks beside it. It is only read. European and "
+                     "patched discs do not work here.",
             "formats": [{"type": "file", "extensions": ["cue"]}],
-            "check": {"iso9660": disc["boot_exe"]},
-            "dumps": [{"name": "USA", "size": disc["known_sizes"][0], "crc32": disc["known_crc32"][0]}],
+            "check": {"iso9660": "SYSTEM.CNF"},                 # on every PlayStation disc; the game itself says when it is another one
+            "dumps": [{"name": name, "size": disc["known_sizes"][0], "crc32": disc["known_crc32"][0]} for name, disc in discs.items()],
         }],
         "start": {
             "program": ["BreathOfFire3PSXRecomp.exe", "BreathOfFire3-Linux-x64.AppImage", "BreathOfFire3PSXRecomp"],

@@ -250,6 +250,17 @@ try
         // The real files can be read.
         _ = new DiscCheck(new[] { GameOptions.Resource("game.toml"), GameOptions.Resource("game_japan.toml") }, new FileHashCache(Path.Combine(root, "x.json")));
 
+        if (Environment.GetEnvironmentVariable("BOF3_DISC_JAPAN") is { Length: > 0 } realJapan)
+        {
+            var own = new GameAdapter((Path.Combine(root, "real-japan"), folder), GameOptions.Load(), GameOptions.Resource("game.toml"), GameOptions.Resource("game_japan.toml"));
+            values[GameAdapter.DiscId] = On(realJapan);
+            await own.RunCheckAsync(profile, values, null, default);
+            Console.WriteLine($"BOF3_DISC_JAPAN: {own.CheckReady(profile, values)}");
+            Check(own.CheckReady(profile, values).Ready, "the real Japanese disc is right");
+            var starts = own.BuildLaunchPlan(profile, values, false);
+            Console.WriteLine($"{starts.Executable} {string.Join(' ', starts.Arguments)}");
+            if (Path.GetExtension(starts.Arguments[2]) == ".cue") Console.WriteLine(File.ReadAllText(starts.Arguments[2]));
+        }
         // Your own discs, read in place.
         foreach (var name in new[] { "BOF3_DISC", "BOF3_DISC_11" })
             if (Environment.GetEnvironmentVariable(name) is { Length: > 0 } real)

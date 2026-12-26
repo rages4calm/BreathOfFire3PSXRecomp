@@ -1,12 +1,12 @@
 <h1 align="center"><img src="docs/images/logo.png" alt="Breath of Fire III Recomp" width="720"></h1>
 
-**Breath of Fire III** (PlayStation, USA) as a native game for Windows, Linux and Android: loading in moments, widescreen up to 48:9, 3D up to 16 times
+**Breath of Fire III** (PlayStation, **American or Japanese disc**) as a native game for Windows, Linux and Android: loading in moments, widescreen up to 48:9, 3D up to 16 times
 sharper, smooth motion, save anywhere, rewind, a Field Guide with a map, a randomizer, Archipelago, music and picture packs, hacks and translations, and about a
 hundred settings, all changed in the launcher or **while you play with Esc**. It is built on [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) from your own disc.
 
 **It plays like the original until you turn something on. Only the PlayStation's waiting is gone,** and even that you can have [back](#less-waiting). You never edit a file.
 
-[**Download**](https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/latest) · [**Is it supported?**](#is-it-supported) · [Quick start](#quick-start) · [Esc menu](#the-in-game-menu-press-esc) ·
+[**Download**](https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/latest) · [**Is it supported?**](#is-it-supported) · [Quick start](#quick-start) · [Japanese disc](#the-japanese-disc) · [Esc menu](#the-in-game-menu-press-esc) ·
 [Features](#features) · [Controls](#controls) · [Launcher](#the-companion-launcher) · [**FAQ**](#faq) · [Every setting](docs/SETTINGS.md) · [Report a bug](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/new/choose)
 
 **Discord:** `chrono.trigger` (project author) · [**R.A.I.D. — Retro AI Development**](https://discord.gg/Ad9BwSzctP)
@@ -38,7 +38,8 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 | **Randomizer, Archipelago** | **Yes, built in** | Their own pages |
 | **RetroAchievements** | **Built in, Casual only** | No real unlock has been earned with it yet |
 | **Controllers** | **Yes** | Xbox, PlayStation and others. Plug in and play, or change the buttons in the launcher |
-| **European or Japanese discs** | **No** | The game needs the USA version |
+| **Japanese disc** (SLPS-00990) | **Yes, new: please test** | The whole game in Japanese. [What is not in it yet](#the-japanese-disc) |
+| **European discs** (English, French, German) | **No** | |
 
 ### What works together
 
@@ -51,6 +52,15 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 | The switches of the **Definitive** page, Randomizer, Archipelago | ✅ | ❌ | ❌ |
 | Clear descriptions, RetroAchievements | ✅ | ❌ | ❌ |
 
+## The Japanese disc
+
+Put a Japanese disc in on the page **Disc** and press **Play**: the launcher sees which game it is and starts the right program. Pictures, sound, loading, comfort, cheats, fixes, map,
+guide, timer and the rest work as they do with the American disc. Its saves are kept apart, in `saves/japan`. Buttons are as on that disc: **circle** says yes and **cross** goes back,
+and **Yes and back buttons** on the page **Game** changes that.
+
+**Only with the American disc for now:** hacks and translations, the page **Definitive**, randomizer, Archipelago, RetroAchievements, read aloud and clear descriptions. They need the
+English texts or the numbers of that disc, so they are greyed out. The menus we added are in English.
+
 **Not together:** the randomizer and Archipelago, and achievements with either of them. **You don't have to remember this:** what does not fit
 your choice is **greyed out and says why**. Each hack, translation, seed and room has saves of its own.
 
@@ -58,7 +68,7 @@ your choice is **greyed out and says why**. Each hack, translation, seed and roo
 
 1. Download `breathoffire3-x.y.z-windows-x64.zip` from the [**latest release**](https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/latest) and unzip it into a folder of its own, one you can
    write to (not Program Files).
-2. Run **Breath of Fire III Companion.exe**, choose your own **Breath of Fire III (USA)** disc and press **Play**. The disc is a `.cue` file with its `.bin`
+2. Run **Breath of Fire III Companion.exe**, choose your own **Breath of Fire III** disc (American or Japanese) and press **Play**. The disc is a `.cue` file with its `.bin`
    files beside it, or a `.chd`. It is checked once and never changed.
 3. In the game press **Esc** (on a controller the **guide button**, or **both sticks pressed in**). Try **Picture shape: 16:9**, **3D sharpness: 4x** and
    **Smooth motion** first.
@@ -293,12 +303,12 @@ Keys and buttons can be changed in the Companion, on the pages **Keyboard** and 
 
 ### Getting it running
 
-**Which disc works?** The USA version, SLUS-00422, version 1.0 ([exact numbers](#disc-identity)). A `.cue` with its `.bin` files, or a `.chd`. The launcher checks it and
+**Which disc works?** The American version, SLUS-00422, or the Japanese one, SLPS-00990 ([exact numbers](#disc-identity)). A `.cue` with its `.bin` files, or a `.chd`. The launcher checks it and
 says what is wrong with any other. Please don't ask where to find one.
 
 **I only have an `.iso`, `.pbp`, `.ecm` or `.img`.** These don't work. Make a `.cue` and `.bin`, or a `.chd`, from your own disc.
 
-**It says my disc is wrong, but it is the USA version.** It may be patched or a bad copy. The launcher compares it with the known good one. For a hack, choose the
+**It says my disc is wrong, but it is the right version.** It may be patched or a bad copy. The launcher compares it with the known good one. For a hack, choose the
 plain disc on the **Disc** page and add the hack on **Hacks & languages**.
 
 **Do I need a BIOS?** No. A free replacement (OpenBIOS) is included.
@@ -351,7 +361,9 @@ a copy** does the opposite. Save states from emulators don't work.
 
 **Is there a better translation of the script?** Not in here. The original English is the default. You can add a fan translation you have.
 
-**Can I play in Japanese, French or German?** Not from a Japanese or European disc yet: those are other builds of the game, and only the USA disc works. A fan translation made for the USA disc can be added.
+**Can I play in Japanese?** Yes, with your own [Japanese disc](#the-japanese-disc).
+
+**In French or German?** Not from a European disc yet: those are other builds of the game. A fan translation made for the USA disc can be added.
 
 **Do achievements work?** They are built in, in Casual mode, and were tested with a stand-in for the site only. Hardcore is not possible with save states and rewind. If one unlocks for you, please tell us.
 
@@ -388,14 +400,14 @@ where you were and paste it. Folder names, room and slot names are taken out, an
 
 ## Disc identity
 
-| | |
-|---|---|
-| Disc | Breath of Fire III (USA), SLUS-00422, version 1.0 |
-| Publisher | Capcom |
-| Data track (Track 1) | 442938048 bytes |
-| CRC32 | `4d5b0d4b` |
-| SHA-1 | `5745d9dde965ed0ec673ba071deb762355fa3e1a` |
-| SHA-256 | `94835d58c8b19c39b551039010ee9669861f1421958002b2f6927bb2d50f2f55` |
+| | American | Japanese |
+|---|---|---|
+| Disc | Breath of Fire III (USA), SLUS-00422, version 1.0 | Breath of Fire III (Japan), SLPS-00990 |
+| Publisher | Capcom | Capcom |
+| Data track (Track 1) | 442938048 bytes | 442768704 bytes |
+| CRC32 | `4d5b0d4b` | `5a25c36d` |
+| SHA-1 | `5745d9dde965ed0ec673ba071deb762355fa3e1a` | `28175659e1cfdc5855cf306888eae367a5898adc` |
+| SHA-256 | `94835d58c8b19c39b551039010ee9669861f1421958002b2f6927bb2d50f2f55` | `b676d60dd5e8a8007f14227c1c5f168401032c04e1f27e96571d4c30cf7bd901` |
 
 ## All documents
 
@@ -414,6 +426,8 @@ python tools/build.py --disc "path/to/Breath of Fire III (USA).cue"
 ```
 
 Your disc is only read, never copied or changed. No BIOS file is needed: the build uses the toolkit's free OpenBIOS. The game is written to `build/release`.
+
+The Japanese game is a second program from the same source: the same command with `--japan` and that disc, written to `build/release-japan`. `tools/package.py` needs both.
 
 `python tools/package.py` then makes the player zip in `dist`. It also builds the launcher, which needs the .NET 8 SDK and the Companion Launcher packages (see [launcher/README.md](launcher/README.md)).
 

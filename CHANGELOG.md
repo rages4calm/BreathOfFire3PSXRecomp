@@ -1,5 +1,15 @@
 # Changes in each version
 
+## 0.4.0
+
+**The Japanese disc works.** The one you asked for most. Choose your own Japanese disc (SLPS-00990) on the page **Disc** and play the whole game in Japanese, on Windows, Linux and Android: loading in moments, widescreen, sharp 3D, smooth motion, save states, rewind, comfort, cheats, fixes, map, guide, jukebox and timer included.
+
+- Its saves are kept apart from those of the American game, in `saves/japan`.
+- Buttons are as on that disc: circle says yes, cross goes back. **Yes and back buttons** on the page **Game** now works for both games.
+- Only with the American disc for now: hacks and translations, the page **Definitive**, randomizer, Archipelago, RetroAchievements, read aloud and clear descriptions. They are greyed out and say why.
+- It is new, so please keep more than one save and tell us what breaks.
+- A disc whose `.cue` file names tracks that are not there is put right by the launcher, for both games.
+
 ## 0.3.0
 
 - **A map of every place.** It is drawn from the game's own ground, walls and houses, and fills in with what you have seen. It shows chests, opened or not, hiding places you found and ways you have not taken yet. Open it with **M**, on the page **Map** of the settings, or with a stick of the controller (**Map button** on the page **Game**). **Places you have been** in the Field Guide lists them all, with what is left in each.

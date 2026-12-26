@@ -1,7 +1,7 @@
 # Every setting
 
 All of them are in the Companion and in the menu of the game (**Esc**). The choice in **bold** is the one it starts with, and it is
-nearly always the original. This page is written by `tools/make_settings_doc.py`.
+nearly always the original. **¹** only with the American disc: it needs that disc's English texts or numbers. This page is written by `tools/make_settings_doc.py`.
 
 ## Display
 
@@ -47,11 +47,11 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Read text aloud | **Off** · On | A voice of your computer reads conversations, questions, shop talk, battle messages and level-ups. The next page cuts it off, and the game never waits for it. The spoken lines of the original stay as they are. |
-| Voice | what is there on your computer | Every voice installed in Windows. More can be added in the Windows settings under Time & language, Speech. On Linux the desktop chooses the voice. |
-| Voice speed | Slow · **Normal** · Fast · Fastest | How fast the voice reads. |
-| Voice volume | 10% · 20% · 30% · 40% · 50% · 60% · 70% · 80% · 90% · **100%** | How loud the voice is, beside the game's own volume. |
-| Captions | **Off** · On | Shows the same text once more in large plain letters at the top of the picture. Works with or without the voice. |
+| Read text aloud ¹ | **Off** · On | A voice of your computer reads conversations, questions, shop talk, battle messages and level-ups. The next page cuts it off, and the game never waits for it. The spoken lines of the original stay as they are. |
+| Voice ¹ | what is there on your computer | Every voice installed in Windows. More can be added in the Windows settings under Time & language, Speech. On Linux the desktop chooses the voice. |
+| Voice speed ¹ | Slow · **Normal** · Fast · Fastest | How fast the voice reads. |
+| Voice volume ¹ | 10% · 20% · 30% · 40% · 50% · 60% · 70% · 80% · 90% · **100%** | How loud the voice is, beside the game's own volume. |
+| Captions ¹ | **Off** · On | Shows the same text once more in large plain letters at the top of the picture. Works with or without the voice. |
 
 ## Comfort
 
@@ -67,7 +67,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Battle speed | **Original** · 2x · 3x · 4x | How fast attacks and magic play out. Choosing commands and the music keep their speed. |
 | Enemy HP | **Original** · Always a bar · Number | The game shows a ? until you have beaten that kind of enemy once. |
 | New equipment shows | **The new value** · The change | In shops and when changing equipment: what attack, defence and agility would become, or how much they go up or down. |
-| Descriptions | **Original** · Clear | What the menus say about items, equipment and abilities. Clear says what they do in numbers, in our own words. English only. |
+| Descriptions ¹ | **Original** · Clear | What the menus say about items, equipment and abilities. Clear says what they do in numbers, in our own words. English only. |
 | Running | **Hold the button** · Always · Always, twice as fast | Always runs without holding the button; holding it walks instead. The game's own Auto run setting does the same. |
 | Change the party | **World map** · Anywhere | Where the menu lets you swap party members. The game itself only allows it on the world map. |
 | Bag in order | **Off** · On | Sorts the bag whenever the menu, a shop or a battle opens: weapons and armour strongest first, the rest by kind. |
@@ -106,47 +106,47 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Everything on this page | **Off** · On | Switches on all of Definitive Edition at once. It is off for each part that you want to choose yourself. |
-| Levels | **Off** · On | Less experience is needed for the later levels, and every level gives an even gain. Learned skills move with it. By RoSoDude. |
-| Spells | **Off** · On | Weak attack spells hit harder and some cost more. Enemies that cast them get the magic points for it. |
-| Dragon breath | **Off** · On | The breath attacks of the two weakest kinds of dragon hit as hard as the next kind up. |
-| Swords that hit twice | **Off** · On | Royal Sword, Flare Sword and Scramasax strike twice at every attack, with less power per strike. |
-| Learning by Examine | **Off** · On | Examine teaches an enemy's skill more often. The odds go by the skill alone, the same for everyone. |
-| New skills | **Off** · On | Ryu learns Smoke, which keeps monsters away for 128 steps, and Garr learns Giant Growth. Once Rei is back, Nina learns Warp, which takes you from the world map to any town you have been to since. |
-| Quiet places | **Off** · On | No random battles around Bunyan's house and at the foot of Momo's Tower. |
-| Berserker and Archmage | **Off** · On | The two rare enemies of the container yard turn up far more often. |
-| Harder late game | **Off** · On | Enemies after the volcano have more health and strength, stand in other groups and pay better. |
-| Better drops | **Off** · On | The rarest things from late enemies drop more often. |
-| Weakening bosses | **Off** · On | Skills that lower an enemy's power, defense, agility or intelligence work on bosses about half the time or more. |
-| Easier masters | **Off** · On | D'Lonzo asks for ten kinds of weapon in place of fifteen, and Meryleep no longer for her gift. |
-| Faster fairy village | **Off** · On | Work in the fairy village takes a tenth of the time. |
-| Shisu in Parch | **Off** · On | The shop in Parch sells two things that the shisu needs. |
+| Everything on this page ¹ | **Off** · On | Switches on all of Definitive Edition at once. It is off for each part that you want to choose yourself. |
+| Levels ¹ | **Off** · On | Less experience is needed for the later levels, and every level gives an even gain. Learned skills move with it. By RoSoDude. |
+| Spells ¹ | **Off** · On | Weak attack spells hit harder and some cost more. Enemies that cast them get the magic points for it. |
+| Dragon breath ¹ | **Off** · On | The breath attacks of the two weakest kinds of dragon hit as hard as the next kind up. |
+| Swords that hit twice ¹ | **Off** · On | Royal Sword, Flare Sword and Scramasax strike twice at every attack, with less power per strike. |
+| Learning by Examine ¹ | **Off** · On | Examine teaches an enemy's skill more often. The odds go by the skill alone, the same for everyone. |
+| New skills ¹ | **Off** · On | Ryu learns Smoke, which keeps monsters away for 128 steps, and Garr learns Giant Growth. Once Rei is back, Nina learns Warp, which takes you from the world map to any town you have been to since. |
+| Quiet places ¹ | **Off** · On | No random battles around Bunyan's house and at the foot of Momo's Tower. |
+| Berserker and Archmage ¹ | **Off** · On | The two rare enemies of the container yard turn up far more often. |
+| Harder late game ¹ | **Off** · On | Enemies after the volcano have more health and strength, stand in other groups and pay better. |
+| Better drops ¹ | **Off** · On | The rarest things from late enemies drop more often. |
+| Weakening bosses ¹ | **Off** · On | Skills that lower an enemy's power, defense, agility or intelligence work on bosses about half the time or more. |
+| Easier masters ¹ | **Off** · On | D'Lonzo asks for ten kinds of weapon in place of fifteen, and Meryleep no longer for her gift. |
+| Faster fairy village ¹ | **Off** · On | Work in the fairy village takes a tenth of the time. |
+| Shisu in Parch ¹ | **Off** · On | The shop in Parch sells two things that the shisu needs. |
 
 ## Randomizer
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Randomizer | **Off** · On | A new game with everything below shuffled. Your normal saves are not used and not changed. Achievements are off. |
-| Seed | text | The same seed with the same choices is the same game for everybody. Any text. Empty: the game makes one up. |
-| Chests | Off · **On** | What lies in the 104 chests. |
-| Hiding places | Off · **On** | What lies in the 163 cupboards, barrels, pots and other places to search. Together with the chests, things move between both. |
-| Shops | **Off** · On | What the shops sell. A weapon shop still sells weapons, and each thing keeps its price. The fairies' shop stays. |
-| What enemies leave behind | **Off** · On | Every kind of enemy leaves other things. |
-| Dragon genes | **Off** · On | The 13 genes that lie somewhere change places. The five that come with the story stay. |
-| Spells learned by level | **Off** · On | The characters learn each other's spells: healing in place of healing, attacks in place of attacks. What they can do from the start stays. |
-| What masters teach | **Off** · On | The 43 lessons of the masters change places. What a master asks for, and what a level-up brings with them, stays. |
-| Who fights together | **Off** · On | The enemies of a map stand together in other groups. No enemy leaves its map, so the strength of a place stays fair. Bosses stay. |
-| Music of places | **Off** · On | Towns, dungeons and the world map play each other's songs. Battles and scenes keep their own. |
-| Spoiler file | **Off** · On | Writes what lies where into spoiler.txt in the save folder of the seed. |
+| Randomizer ¹ | **Off** · On | A new game with everything below shuffled. Your normal saves are not used and not changed. Achievements are off. |
+| Seed ¹ | text | The same seed with the same choices is the same game for everybody. Any text. Empty: the game makes one up. |
+| Chests ¹ | Off · **On** | What lies in the 104 chests. |
+| Hiding places ¹ | Off · **On** | What lies in the 163 cupboards, barrels, pots and other places to search. Together with the chests, things move between both. |
+| Shops ¹ | **Off** · On | What the shops sell. A weapon shop still sells weapons, and each thing keeps its price. The fairies' shop stays. |
+| What enemies leave behind ¹ | **Off** · On | Every kind of enemy leaves other things. |
+| Dragon genes ¹ | **Off** · On | The 13 genes that lie somewhere change places. The five that come with the story stay. |
+| Spells learned by level ¹ | **Off** · On | The characters learn each other's spells: healing in place of healing, attacks in place of attacks. What they can do from the start stays. |
+| What masters teach ¹ | **Off** · On | The 43 lessons of the masters change places. What a master asks for, and what a level-up brings with them, stays. |
+| Who fights together ¹ | **Off** · On | The enemies of a map stand together in other groups. No enemy leaves its map, so the strength of a place stays fair. Bosses stay. |
+| Music of places ¹ | **Off** · On | Towns, dungeons and the world map play each other's songs. Battles and scenes keep their own. |
+| Spoiler file ¹ | **Off** · On | Writes what lies where into spoiler.txt in the save folder of the seed. |
 
 ## Archipelago
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Archipelago | **Off** · On | The room decides what lies in chests, in hiding places and where genes were, and keeps saves of its own. The randomizer and achievements are off meanwhile. |
-| Server | text | Address and port as your room's page shows them, for example archipelago.gg:12345. |
-| Slot name | text | Your player name in the room, exactly as in your YAML file. |
-| DeathLink | **Off** · On | When your party falls in battle, everybody with DeathLink falls, and the other way round. The room's own choice counts when you connect. |
+| Archipelago ¹ | **Off** · On | The room decides what lies in chests, in hiding places and where genes were, and keeps saves of its own. The randomizer and achievements are off meanwhile. |
+| Server ¹ | text | Address and port as your room's page shows them, for example archipelago.gg:12345. |
+| Slot name ¹ | text | Your player name in the room, exactly as in your YAML file. |
+| DeathLink ¹ | **Off** · On | When your party falls in battle, everybody with DeathLink falls, and the other way round. The room's own choice counts when you connect. |
 
 ## Packs
 
@@ -183,4 +183,4 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Use RetroAchievements | Off · **On** | Unlocks achievements while you play, once you are signed in. Without a sign-in the game never contacts the site. Casual only: save states and rewind rule out Hardcore. |
+| Use RetroAchievements ¹ | Off · **On** | Unlocks achievements while you play, once you are signed in. Without a sign-in the game never contacts the site. Casual only: save states and rewind rule out Hardcore. |

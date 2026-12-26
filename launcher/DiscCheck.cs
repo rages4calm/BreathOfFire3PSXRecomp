@@ -89,7 +89,7 @@ public sealed class DiscCheck
         catch (Exception error) when (repaired is not null && File.Exists(path) && error is DiscImageException or FileNotFoundException && Path.GetExtension(path).Equals(".cue", StringComparison.OrdinalIgnoreCase) && Path.GetDirectoryName(path) is { } folder && Directory.Exists(folder))
         {
             foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*.bin").Where(file => games.Any(game => game.RightLength(file.Length))))
-                if (DiscImage.Open(file.FullName) is { Kind: DiscFileKind.Image, DataTrack: { } track } found && games.Any(game => game.Serial == PlayStationDisc.Read(track)?.Serial)) return found;
+                if (DiscImage.Open(file.FullName) is { DataTrack: { } track } found && games.Any(game => game.Serial == PlayStationDisc.Read(track)?.Serial)) return found;
             throw;
         }
     }

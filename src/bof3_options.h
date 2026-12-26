@@ -58,6 +58,8 @@ int bof3_cheats_on(void);
 const char *bof3_folder(void);
 /* Whether this word is on the command line. */
 int bof3_started_with(const char *word);
+/* Hands a Japanese disc over to the program made for it, and then does not come back. */
+void bof3_other_disc(void);
 
 #ifdef __cplusplus
 }

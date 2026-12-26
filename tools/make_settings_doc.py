@@ -11,7 +11,7 @@ def text():
     data = json.loads((ROOT / "options/options.json").read_text(encoding="utf-8"))
     out = ["# Every setting", "",
            "All of them are in the Companion and in the menu of the game (**Esc**). The choice in **bold** is the one it starts with, and it is",
-           "nearly always the original. This page is written by `tools/make_settings_doc.py`.", ""]
+           "nearly always the original. **¹** only with the American disc: it needs that disc's English texts or numbers. This page is written by `tools/make_settings_doc.py`.", ""]
     for page in data["pages"]:
         rows = [o for o in data["options"] if o["page"] == page["id"]]
         if not rows:
@@ -26,7 +26,8 @@ def text():
                 choices = " · ".join(f"**{label}**" if value == o["default"] else label
                                      for value, label in o.get("choices") or [["false", "Off"], ["true", "On"]])
             where = " In the Companion it is on the page Controller." if o.get("controllers") else ""
-            out.append(f"| {o['label']} | {choices} | {o['help']}{where} |")
+            mark = "" if o.get("japan", True) else " ¹"
+            out.append(f"| {o['label']}{mark} | {choices} | {o['help']}{where} |")
         out.append("")
     return "\n".join(out)
 
