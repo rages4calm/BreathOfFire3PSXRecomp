@@ -4,13 +4,13 @@
 
 **The French disc works.** Choose your own French disc (SLES-01319) on the page **Disc** and play the whole game in French, on Windows, Linux and Android, with everything the Japanese game got: loading in moments, widescreen, sharp 3D, smooth motion, save states, rewind, comfort, cheats, fixes, map, guide, jukebox and timer.
 
-- **At full speed.** On a French PlayStation the game ran a sixth slower than in America, because European televisions showed 50 pictures a second. Here it has the American speed, with the music and the play clock right. **Speed of the French disc** on the page **Comfort** gives the original back.
+- **At full speed.** On a French PlayStation the game ran a sixth slower than in America, because European televisions showed 50 pictures a second. Here it has the American speed, with the music and the play clock right. **Speed of the French disc** on the page **Comfort** gives the original back. A save state keeps the speed it was made at.
 - Its saves are kept apart, in `saves/france`. Buttons are as in the American game.
 - Only with the American disc for now: hacks and translations, the page **Definitive**, randomizer, Archipelago, RetroAchievements, read aloud and clear descriptions.
 - **A disc with everything in one `.bin`** works without its `.cue` too, for all three games, on phones as well.
 - It is new, so please keep more than one save and tell us what breaks.
 
-**Warp to towns.** Switch on **Warp** on the page **Comfort**. On the world map, the first page of the settings (Esc) then takes you to a town you have been to, without Nina and without AP. It works from the fight at the gorge to Angel Tower, and again from the return of the grown-up Rei to the end. In between, and wherever the story has closed a road, it stays shut. Works with all three discs. A speedrun with it is practice.
+**Warp to towns.** Switch on **Warp** on the page **Comfort**. On the world map, the first page of the settings (Esc) then takes you to a town you have been to, without Nina and without AP. It works from the fight at the gorge to Angel Tower, and again from the return of the grown-up Rei to the end. In between, and wherever the story has closed a road, it stays shut. Older saves work too: the story tells it where you have been. Works with all three discs. A speedrun with it is practice.
 
 - Nina's own Warp (**New skills**, page **Definitive**) no longer gets into Wyndia while the story has it closed, or over the sea before there is a way back.
 - The launcher says more clearly what is wrong with a disc: nearly always the copy, not the disc.
