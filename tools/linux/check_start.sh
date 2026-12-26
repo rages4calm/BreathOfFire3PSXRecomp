@@ -47,7 +47,7 @@ set -- $disc; country=$1
 head -c 1000000 /dev/zero > "$work/made up.bin"; printf "$2;1" | dd of="$work/made up.bin" bs=1 seek=60000 conv=notrunc 2>/dev/null
 printf 'FILE "made up.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n' > "$work/made up.cue"
 for from in "$folder/BreathOfFire3PSXRecomp" "$root/AppRun"; do
-  LIBGL_ALWAYS_SOFTWARE=1 timeout 60 "$from" --hidden-window --no-launcher --data-dir "$work/handed" --disc "$work/made up.cue" > "$work/handed.log" 2>&1
+  LIBGL_ALWAYS_SOFTWARE=1 timeout 10 "$from" --hidden-window --no-launcher --data-dir "$work/handed" --disc "$work/made up.cue" > "$work/handed.log" 2>&1
   grep -q "game_$country.toml" "$work/handed.log" && ok "a disc of $country starts its program ($(basename "$from"))" || { bad "a disc of $country does not start its program ($(basename "$from"))"; head -20 "$work/handed.log" | sed 's/^/      /'; }
 done
 done
