@@ -1,16 +1,17 @@
-/* The Japanese disc has a program of its own beside this one. The Companion picks the right one; started any other way (from
- * RecompLauncher, a shortcut, a terminal) with that disc, this program starts the other with the same words, waits for it
+/* The Japanese and the French disc have a program of their own beside this one. The Companion picks the right one; started any
+ * other way (from RecompLauncher, a shortcut, a terminal) with such a disc, this program starts the other with the same words, waits for it
  * and ends the way it ended. */
 #include "bof3_options.h"
 #include "bof3_where.h"
 
-#if !defined(BOF3_JAPAN) && !defined(__ANDROID__)
+#if !defined(BOF3_JAPAN) && !defined(BOF3_FRANCE) && !defined(__ANDROID__)
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
@@ -26,8 +27,9 @@
 namespace {
 namespace fs = std::filesystem;
 
-/* The disc's own list of files is in its first blocks, and the game's program is named in it. */
-bool japanese(fs::path disc) {
+/* The program for this disc, or nullptr when it is this one. The disc's own list of files is in its first blocks, and the game's
+ * program is named in it. */
+const char *program_for(fs::path disc) {
     auto kind = disc.extension().u8string();
     std::transform(kind.begin(), kind.end(), kind.begin(), [](auto c) { return c >= 'A' && c <= 'Z' ? (decltype(c))(c + 32) : c; });
     if (kind == u8".cue") {
@@ -37,14 +39,16 @@ bool japanese(fs::path disc) {
             const auto a = line.find("FILE \""), b = a == std::string::npos ? a : line.find('"', a + 6);
             if (b != std::string::npos) name = line.substr(a + 6, b - a - 6);
         }
-        if (name.empty()) return false;
+        if (name.empty()) return nullptr;
         disc = disc.parent_path() / fs::u8path(name);
     }
     std::ifstream in(disc, std::ios::binary);
     std::string start(64 * 2352, '\0');
     in.read(start.data(), (std::streamsize)start.size());
     start.resize((size_t)std::max<std::streamsize>(0, in.gcount()));
-    return start.find("SLPS_009.90") != std::string::npos;
+    for (const auto &[file, program] : {std::pair{"SLPS_009.90", "BreathOfFire3Japan"}, std::pair{"SLES_013.19", "BreathOfFire3France"}})
+        if (start.find(file) != std::string::npos) return program;
+    return nullptr;
 }
 }  // namespace
 
@@ -60,8 +64,9 @@ void bof3_other_disc() {
         wchar_t self[4096];
         const DWORD length = GetModuleFileNameW(nullptr, self, 4096);
         if (disc.empty() || !length || length == 4096) return;
-        const fs::path other = fs::path(self).parent_path() / L"BreathOfFire3Japan.exe";
-        if (!fs::exists(other) || !japanese(disc)) return;
+        const char *const name = program_for(disc);
+        const fs::path other = fs::path(self).parent_path() / (std::string(name ? name : "") + ".exe");
+        if (!name || !fs::exists(other)) return;
         std::vector<std::wstring> words{other.wstring()};
         for (int i = 1; i < count; ++i) words.emplace_back(given[i]);
         std::vector<const wchar_t *> list;
@@ -100,8 +105,9 @@ void bof3_other_disc() {
         fs::path disc;
         for (size_t i = 1; i + 1 < words.size(); ++i) if (words[i] == "--disc") disc = words[i + 1];
         if (disc.empty()) return;
-        const fs::path other = fs::read_symlink("/proc/self/exe").parent_path() / "BreathOfFire3Japan";
-        if (!fs::exists(other) || !japanese(disc)) return;
+        const char *const name = program_for(disc);
+        const fs::path other = fs::read_symlink("/proc/self/exe").parent_path() / (name ? name : "");
+        if (!name || !fs::exists(other)) return;
         words[0] = other.string();
         std::vector<char *> list;
         for (auto &word : words) list.push_back(word.data());

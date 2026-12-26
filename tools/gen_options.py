@@ -8,6 +8,9 @@ import sys
 from pathlib import Path
 
 
+GAMES = {"usa": 1, "japan": 2, "france": 4}                    # src/bof3_where.h
+
+
 def text(value):
     return json.dumps(value, ensure_ascii=True)
 
@@ -29,7 +32,7 @@ def main(source, output):
             text(o["id"]), text(o["label"]), text(o["help"]), pages.index(o["page"]), o["store"] == "game",
             o["kind"] == "bool" or o.get("number", False), text(o["default"]), n, n, len(choices),
             text(when) if when else "0", text("|".join(needs)) if when else "0", clash,
-            text(o["folder"]) if "folder" in o else "0", text(o["list"]) if "list" in o else "0", not o.get("phone", True), o.get("controllers", False), not o.get("japan", True)))
+            text(o["folder"]) if "folder" in o else "0", text(o["list"]) if "list" in o else "0", not o.get("phone", True), o.get("controllers", False), sum(GAMES[g] for g in o.get("not_in", ()))))
     for o in data["options"]:
         for name, values in o.get("when", {}).items():
             assert name in seen, (o["id"], name)

@@ -1,4 +1,4 @@
-# Written by tools/make_japan_map.py. The rest is that of title.toml.
+# Written by tools/make_region_map.py. The rest is that of title.toml.
 inherits = "title.toml"
 
 [title]

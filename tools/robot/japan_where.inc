@@ -1,4 +1,4 @@
-/* Written by tools/make_japan_map.py: what only the robot reads. */
+/* Written by tools/make_region_map.py: what only the robot reads. */
 {0x80104004, 0x80104004},
 {0x80104030, 0x80104030},
 {0x80143B00, 0x80143B00},

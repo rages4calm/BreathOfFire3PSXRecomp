@@ -6,13 +6,14 @@ set(PSX_RECOMP_UI OFF CACHE BOOL "Never used in this project" FORCE)
 
 set(PSXRECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/psxrecomp" CACHE PATH "Shared engine")
 include("${PSXRECOMP_ROOT}/cmake/PsxTitle.cmake")
-if(PSX_TITLE_MANIFEST MATCHES "japan")            # the toolkit knows one name for the list of disc-loaded code; the Japanese game has its own
-    macro(bof3_japan_profile _name _access _value)
+if(PSX_TITLE_MANIFEST MATCHES "title_([a-z]+)\\.toml$")   # the toolkit knows one name for the list of disc-loaded code; the Japanese and the French game have their own
+    set(BOF3_REGION "${CMAKE_MATCH_1}")
+    macro(bof3_region_profile _name _access _value)
         if("${_access}" STREQUAL "MODIFIED_ACCESS" AND "${_value}" MATCHES "/aot/overlays.json$")
-            set(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/aot/overlays_japan.json")
+            set(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/aot/overlays_${BOF3_REGION}.json")
         endif()
     endmacro()
-    variable_watch(PSXOS_PROFILE bof3_japan_profile)
+    variable_watch(PSXOS_PROFILE bof3_region_profile)
 endif()
 psxrecomp_add_title()
 if(ANDROID)                                       # inside the library, calls and variables are reached directly, not through its table of names

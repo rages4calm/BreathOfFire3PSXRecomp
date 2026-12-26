@@ -250,6 +250,8 @@ void bof3_lifetime_step() {
     if (passed > 900) { look_again(); bof3_timer_jump(); return; }      /* the console's own count went back, or far ahead */
     if (passed) {
         add(FRAMES, passed);
+        static uint32_t s_slower = 0;                      /* the page and the file count sixtieths of a second */
+        if (bof3_pictures_50() && (s_slower += passed) >= 5) { add(FRAMES, s_slower / 5); s_slower %= 5; }
         bof3_timer_frames(passed);
         s_since += passed;
         if (s_since > 3600) { s_since = 0; write_file(); }

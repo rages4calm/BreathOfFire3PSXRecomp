@@ -17,7 +17,7 @@ everything you ever played. "Enemies defeated" opens the list of which ones.
 ## Speedrun timer
 
 - **Real time** is the clock on the wall. It goes on while the settings menu is open.
-- **Game time** counts the console's own picture frames, 59.94 a second, waiting for the disc included. The settings menu does
+- **Game time** counts the console's own picture frames, 59.94 a second (49.75 in the French game at its original speed), waiting for the disc included. The settings menu does
   not count, and playing faster than normal does not help: the frames are the same.
 - A run starts when a new game begins, or with "Any save", when a save is loaded. Loading a save during a run goes on with it.
 - Loading a save state or rewinding makes a run practice. So does Party health, AP, Max stats or Enemies on the page [Cheats](CHEATS.md).

@@ -18,7 +18,7 @@ typedef struct Bof3Option {
     const char *list;               /* "voices": the voices of this computer are choices too */
     int desktop;                    /* 1: of no use on a phone, so not shown there */
     int stick;                      /* 1: the stick's dead zone, 0 to 32767: chosen in percent, and other values are the player's own */
-    int american;                   /* 1: not in the Japanese game: it stays at its default there */
+    int not_in;                     /* the games (bof3_where.h, GAME_...) that do not have it: it stays at its default there */
 } Bof3Option;
 
 int bof3_option_count(void);
@@ -54,11 +54,14 @@ void bof3_definitive_step(void);
 /* Whether health, AP, stats or enemies on the page Cheats are changed: achievements rest and a speedrun is practice. */
 int bof3_cheats_on(void);
 
+/* 1: the French game at its own 50 pictures a second. */
+int bof3_pictures_50(void);
+
 /* The folder the program is in, with a slash at the end. */
 const char *bof3_folder(void);
 /* Whether this word is on the command line. */
 int bof3_started_with(const char *word);
-/* Hands a Japanese disc over to the program made for it, and then does not come back. */
+/* Hands a Japanese or French disc over to the program made for it, and then does not come back. */
 void bof3_other_disc(void);
 
 #ifdef __cplusplus

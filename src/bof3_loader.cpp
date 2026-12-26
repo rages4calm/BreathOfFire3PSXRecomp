@@ -31,7 +31,7 @@ constexpr uint32_t kLoad = us(0x80161FDC);                 /* EMI_ArchiveLoad(fi
 constexpr uint32_t kUpdate = us(0x80163010);               /* EMI_Update: once every step */
 constexpr uint32_t kOnReady = us(0x80162230);              /* CD_OnReady: takes one sector */
 constexpr uint32_t kUnpackOn = us(0x8016327C), kUnpackFirst = us(0x80163238), kSendSound = us(0x80163418);
-constexpr uint32_t kCode = us(0x80161FDC), kCodeEnd = us(0x80163634), kCodeSum = kJapan ? 0x3E14A2A6 : 0xC6B6E998;
+constexpr uint32_t kCode = us(0x80161FDC), kCodeEnd = us(0x80163634), kCodeSum = kJapan ? 0x3E14A2A6 : kFrance ? 0x7FC113E3 : 0xC6B6E998;
 constexpr uint32_t kCdSync = us(0x80175640), kCdReady = us(0x80175660), kCdReadyCallback = us(0x80175698), kCdGetSector = us(0x80175A78);
 constexpr uint32_t kDrawSync = us(0x8017B3CC);
 constexpr uint32_t kColours = us(0x80145988), kSendColours = us(0x8014E22C);  /* g_GfxPalettePending, GFX_PaletteUpload */

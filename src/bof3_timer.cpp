@@ -4,7 +4,7 @@
  * the clock on the wall. A run starts when a new game begins, or when any save is loaded. A split is a boss won, a map
  * entered or a step of the story; the built-in list is every boss of the story in any order and ends with the last one.
  * A runner's own list is speedrun/splits.json, in the shape of speedrun/splits.example.json. A save state,
- * rewinding or the page Cheats makes the run practice: it still times, but sets no record. Written: speedrun/current.json,
+ * rewinding, a warp from the settings or the page Cheats makes the run practice: it still times, but sets no record. Written: speedrun/current.json,
  * speedrun/pb.json, and speedrun/pb-own.json for the runner's own list. Runs with the console's own loading times and runs
  * with faster ones cannot be compared, so the latter have files of their own: pb-fast.json and pb-own-fast.json. */
 #include "bof3_lifetime.h"
@@ -21,7 +21,7 @@
 
 namespace {
 
-constexpr double kFps = 59.94;                          /* as the toolkit runs the console's picture */
+double rate() { return bof3_pictures_50() ? 49.75 : 59.94; }           /* as the toolkit runs the console's picture */
 
 struct Boss { uint8_t number; const char *name; };
 /* The fights of the story by the number the game gives them, in the order of the story. */
@@ -131,7 +131,7 @@ void read_best() {
 }
 void write_best() {
     std::ostringstream o;
-    o << "{\n  \"timing\": \"game time, frames at 59.94 a second\",\n  \"list\": \"" << (t_own ? "own" : "bosses") << "\",\n  \"best_total\": " << t_best << ",\n  \"splits\": [\n";
+    o << "{\n  \"timing\": \"game time, frames at " << (bof3_pictures_50() ? "49.75" : "59.94") << " a second\",\n  \"list\": \"" << (t_own ? "own" : "bosses") << "\",\n  \"best_total\": " << t_best << ",\n  \"splits\": [\n";
     for (size_t i = 0; i < t_split.size(); ++i)
         o << "    {\"name\": \"" << t_split[i].name << "\", \"event\": \"" << t_split[i].event << "\", \"best\": " << t_split[i].best << ", \"shortest\": " << t_split[i].gold
           << (i + 1 < t_split.size() ? "},\n" : "}\n");
@@ -142,7 +142,7 @@ void write_current() {
     static const char *const state[] = {"off", "waiting", "running", "finished"};
     std::ostringstream o;
     char n[64];
-    std::snprintf(n, sizeof n, "%.3f,\n  \"real_seconds\": %.3f", t_frames / kFps, real_time());
+    std::snprintf(n, sizeof n, "%.3f,\n  \"real_seconds\": %.3f", t_frames / rate(), real_time());
     o << "{\n  \"state\": \"" << state[t_state] << "\",\n  \"practice\": " << (t_practice ? "true" : "false") << ",\n  \"loading\": \"" << (t_fast ? "fast" : "original") << "\",\n  \"game_frames\": " << t_frames << ",\n  \"game_seconds\": " << n
       << ",\n  \"splits\": [\n";
     for (size_t i = 0; i < t_split.size(); ++i) {
@@ -187,7 +187,7 @@ void finish() {
 std::string state_text() {
     if (t_state == OFF) return "off";
     if (t_state == WAITING) return t_start ? "waits for a save" : "waits for a new game";
-    return clock_text(t_show == 2 ? t_frames / kFps : real_time()) + "  " + std::to_string(reached()) + " of " + std::to_string(t_split.size());
+    return clock_text(t_show == 2 ? t_frames / rate() : real_time()) + "  " + std::to_string(reached()) + " of " + std::to_string(t_split.size());
 }
 
 } // namespace
@@ -257,9 +257,9 @@ std::vector<Bof3GuideRow> bof3_timer_rows() {
     rows.push_back(head);
     for (const Split &s : t_split) {
         Bof3GuideRow r; r.label = s.name;
-        r.middle = s.best ? clock_text(s.best / kFps) : "-";
-        r.value = s.frames ? clock_text(s.frames / kFps) : "-";
-        r.help = "Game time." + (s.gold ? " The shortest stretch to here: " + clock_text(s.gold / kFps) + "." : std::string()) + (s.late ? " Out of order in this run." : "");
+        r.middle = s.best ? clock_text(s.best / rate()) : "-";
+        r.value = s.frames ? clock_text(s.frames / rate()) : "-";
+        r.help = "Game time." + (s.gold ? " The shortest stretch to here: " + clock_text(s.gold / rate()) + "." : std::string()) + (s.late ? " Out of order in this run." : "");
         rows.push_back(r);
     }
     return rows;
@@ -270,7 +270,7 @@ std::vector<Bof3TimerLine> bof3_timer_lines() {
     std::lock_guard<std::mutex> lock(t_lock);
     std::vector<Bof3TimerLine> lines;
     if (t_state < RUNNING || t_corner == 4) return lines;
-    const std::string real = clock_text(real_time()), game = clock_text(t_frames / kFps);
+    const std::string real = clock_text(real_time()), game = clock_text(t_frames / rate());
     lines.push_back({t_show == 2 ? game : real, t_state == FINISHED ? 2 : 0});
     if (t_show == 3) lines.push_back({"game " + game, 1});
     const Split *last = nullptr;
@@ -279,7 +279,7 @@ std::vector<Bof3TimerLine> bof3_timer_lines() {
         lines.push_back({last->name.substr(0, 18), 1});
         if (last->best && !t_practice) {
             const bool behind = last->frames > last->best;
-            lines.push_back({(behind ? "+" : "-") + clock_text((behind ? last->frames - last->best : last->best - last->frames) / kFps), behind ? 4 : 3});
+            lines.push_back({(behind ? "+" : "-") + clock_text((behind ? last->frames - last->best : last->best - last->frames) / rate()), behind ? 4 : 3});
         }
     }
     if (t_practice) lines.push_back({"practice", 4});

@@ -2,7 +2,8 @@
 """Make the Android app from a finished library: dist/breathoffire3-<VERSION>-android-arm64.apk (+ .sha256).
 
     python tools/build.py --disc <American .cue> --mode release --android
-    python tools/build.py --disc <Japanese .cue> --mode release --android --japan
+    python tools/build.py --disc <Japanese .cue> --mode release --android --region japan
+    python tools/build.py --disc <French .cue> --mode release --android --region france
     python tools/package_android.py
 
 Only the files named here go in: the game, the launcher, the free OpenBIOS, licences. Never a disc, a save or anyone's settings.
@@ -28,10 +29,10 @@ import package
 
 ROOT = package.ROOT
 BUILD = package.BUILD = ROOT / "build/release-android"
-LIBRARIES = {"libmain.so": BUILD, "libjapan.so": ROOT / "build/release-japan-android"}      # GameActivity.java loads one of them
+LIBRARIES = {"libmain.so": BUILD, "libjapan.so": ROOT / "build/release-japan-android", "libfrance.so": ROOT / "build/release-france-android"}      # GameActivity.java loads one of them
 APP = ROOT / "launcher/android"
 SDK = Path(os.environ.get("ANDROID_HOME") or Path(os.environ.get("LOCALAPPDATA", "")) / "Android/Sdk")
-DATA = ["game.toml", "game_japan.toml", "bios/openbios.bin", "bios/OpenBIOS.LICENSE"]
+DATA = ["game.toml", "game_japan.toml", "game_france.toml", "bios/openbios.bin", "bios/OpenBIOS.LICENSE"]
 
 
 def licences(to):
@@ -71,7 +72,7 @@ def check(apk):
     for need in (*(f"lib/arm64-v8a/{n}" for n in LIBRARIES), *(f"assets/game/{n}" for n in (*DATA, "assets/psxrecomp.png", "LICENSE", "README.md", "licenses/psxrecomp-LICENSE.txt", "licenses/SDL3-LICENSE.txt"))):
         if need not in inside:
             bad.append(f"{need}: missing")
-    # .NET must leave both to GameActivity: it would load them, one over the other, in every process of the app.
+    # .NET must leave them to GameActivity: it would load them, one over the other, in every process of the app.
     early = (APP / "obj/Release/net10.0-android/android-arm64/android/environment.arm64-v8a.ll").read_text(encoding="utf-8")
     names = {m[1]: m[2] for m in re.finditer(r"^(@\.DSOCacheEntry\.\d+_name) = .*c\"([^\"\\]+)", early, re.M)}
     if not {*LIBRARIES} <= {*names.values()}:
@@ -104,7 +105,7 @@ def main():
     shutil.rmtree(stage, ignore_errors=True)
     for f in DATA:
         (stage / f).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2((LIBRARIES["libjapan.so"] if "japan" in f else BUILD) / f, stage / f)
+        shutil.copy2((LIBRARIES["lib" + f[5:-5] + ".so"] if f.startswith("game_") else BUILD) / f, stage / f)
     (stage / "assets").mkdir()
     Image.open(ROOT / "assets/bof3.ico").convert("RGBA").save(stage / "assets/psxrecomp.png")
     for f in ("README.md", "LICENSE"):

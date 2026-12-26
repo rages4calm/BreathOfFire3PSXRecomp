@@ -1,4 +1,4 @@
-# Written by tools/make_japan_map.py from game.toml: the Japanese game, SLPS-00990. Do not edit.
+# Written by tools/make_region_map.py from game.toml: the Japanese game, SLPS-00990. Do not edit.
 
 [game]
 name = "Breath of Fire III"

@@ -1,0 +1,47 @@
+# Written by tools/make_region_map.py from game.toml: the French game, SLES-01319. Do not edit.
+
+[game]
+name = "Breath of Fire III"
+id = "SLES-01319"
+players = 1
+exe = "build/disc_france/SLES_013.19"
+disc = "build/disc_france/Breath of Fire III (France).cue"
+load_address = "0x80096800"
+entry_pc = "0x8014AA0C"
+text_size = "0x160800"
+stack_base = "0x801FFFF0"
+
+[prepare_disc]
+out_dir = "build/disc_france"
+bin_name = "Breath of Fire III (France) (Track 1).bin"
+cue_name = "Breath of Fire III (France).cue"
+boot_exe = "SLES_013.19"
+known_sizes = [442716960]
+known_md5 = ["6a77056780db78d4a4eef85f352c3c4f"]
+known_sha1 = ["a3bbddbf9f638481759a7459e89fe6a5c18e69de"]
+known_sha256 = ["3f9ee19ac8adf3113520df1e304aa50559fe387394f9dce52441fb7908ffbb41"]
+known_crc32 = ["1b1d4284"]
+
+[recompiler]
+seeds = "seeds/france_funcs.txt"
+out_dir = "build/generated/france"
+strict = true
+
+[runtime]
+window_title = "Breath of Fire III"
+memcard_dir = "saves"
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+pgxp_tolerance = -1.0
+pgxp_position_fallback = false
+
+[controller]
+default_mode = "digital"
+deadzone = 7849
+
+[widescreen.cull]
+bias_sites = ["0x8014C734", "0x80153660", "0x8015633C", "0x80156564", "0x80156808", "0x80157CBC"]
+range_sites = ["0x8014C73C", "0x80153668", "0x80156344", "0x8015656C", "0x80156810", "0x80157CC4"]

@@ -8,8 +8,9 @@ using Companion.Launcher.Core;
 /// </summary>
 internal static class MenuSounds
 {
-    /// <summary>Where the pieces are on the disc, in bytes of its data, and how many blocks of 28 samples each has.</summary>
+    /// <summary>Where the pieces are on the disc, in bytes of its data, and how many blocks of 28 samples each has: on the American disc, and how much further on on the French and the Japanese one.</summary>
     private static readonly (long At, int Blocks)[] Pieces = { (127633232, 187), (127635200, 64), (127652720, 42), (127661184, 348), (127681536, 49) };
+    private static readonly long[] Moved = { 0, 100352, -184320 };
     private const string PiecesHash = "d7e5aa365a3974c1a882afb148d418e2bc8adc629b31661fb6288aa750fc31e8";
 
     /// <summary>Two voices each, as the game plays them: the piece and its speed (0x1000 is as recorded).</summary>
@@ -29,7 +30,7 @@ internal static class MenuSounds
             if (Enumerable.Range(0, Sounds.Length).All(i => File.Exists(At(i)))) return files;
             if (string.IsNullOrEmpty(disc) || !Path.IsPathFullyQualified(disc) || !File.Exists(disc)) return null;
             if (DiscImage.Open(disc) is not { Chd: null, DataTrack: { } track }) return null;
-            var pieces = Read(track);
+            var pieces = Moved.Select(moved => Read(track, moved)).FirstOrDefault(found => found is not null);
             if (pieces is null) return null;
             Directory.CreateDirectory(folder);
             for (var i = 0; i < Sounds.Length; i++) File.WriteAllBytes(At(i), Wave(Mix(pieces, Sounds[i].Voices)));
@@ -38,13 +39,14 @@ internal static class MenuSounds
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException) { return null; }
     }
 
-    private static short[][]? Read(DiscTrack track)
+    private static short[][]? Read(DiscTrack track, long moved)
     {
         using var file = File.OpenRead(track.FilePath);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var all = new List<short[]>();
-        foreach (var (at, blocks) in Pieces)
+        foreach (var (american, blocks) in Pieces)
         {
+            var at = american + moved;
             if (track.Length < (at / 2048 + 8) * 2352) return null;
             var data = new byte[blocks * 16];
             for (var done = 0; done < data.Length;)

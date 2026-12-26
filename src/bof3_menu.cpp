@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "bof3_warp.h"
 #include "bof3_achievements.h"
 #include "bof3_guide.h"
 #include "bof3_lifetime.h"
@@ -62,7 +63,7 @@ struct Row {
     Bof3Pupil pupil;
     int pick = -1;                      /* the master shown for a pupil, not yet chosen */
 };
-enum Doing { DO_CLOSE = 1, DO_SLOTS, DO_RESTART, DO_QUIT };
+enum Doing { DO_CLOSE = 1, DO_SLOTS, DO_RESTART, DO_QUIT, DO_WARP, DO_BACK, DO_TOWN = 100 };
 
 struct Menu {
     std::mutex mutex;
@@ -204,8 +205,16 @@ void build() {
     const auto action = [](int what, const char *label, const char *help, bool live = true) {
         Row r; r.number = what; r.label = label; r.help = help; r.live = live; m.rows.push_back(r);
     };
-    if (m.page == 0) {
+    if (m.page == 0 && m.list) {
+        action(DO_BACK, "Back", "");
+        for (const Bof3Town &t : bof3_warp_towns()) action(DO_TOWN + t.number, t.name, "Takes the party there.");
+    } else if (m.page == 0) {
         action(DO_CLOSE, "Back to the game", "");
+        if (bof3_warp_on()) {
+            const bool here = bof3_warp_ready(), towns = !bof3_warp_towns().empty();
+            action(DO_WARP, "Warp", !here ? "Works while the party walks around on the world map." : !towns
+                ? "Not at this point of the story: the towns behind you are closed for now." : "Takes the party to a town it has been to.", here && towns);
+        }
         action(DO_SLOTS, "Save states", "Keep a moment and come back to it. The game's own saves at the diary are separate.");
         action(DO_RESTART, "Restart the game", m.restart
             ? "Some of your changes start working after a restart. Save first: the game starts from the title."
@@ -255,6 +264,7 @@ void build() {
         for (int i = 0; i < bof3_option_count(); ++i) {
             const Bof3Option *o = bof3_option(i);
             if (o->page != m.page - 1) continue;
+            if (o->not_in & kGame && o->not_in & GAME_USA) continue;       /* made for the disc of another country */
 #if defined(__ANDROID__)
             if (o->desktop) continue;
 #else
@@ -444,7 +454,7 @@ void paint(int fb_w, int fb_h) {
     if (!slots && !m.rows.empty()) {                 /* room for the longest text of the page, and for a note under it */
         const Row &r = m.rows[m.row];
         std::string say = r.help;
-        if (r.option && bof3_hack_blocks(r.option)) say = kJapan && r.option->american ? "Only in the American game: it needs the English texts or the numbers of that disc." : std::string("Not with ") + bof3_hack_name() + (bof3_rando_on() && r.option->clash == 2 ? "." : r.option->clash == 1 ? ", which brings its own changes." : ": only for the original English game.");
+        if (r.option && bof3_hack_blocks(r.option)) say = (r.option->not_in & kGame) ? "Only in the American game: it needs the English texts or the numbers of that disc." : std::string("Not with ") + bof3_hack_name() + (bof3_rando_on() && r.option->clash == 2 ? "." : r.option->clash == 1 ? ", which brings its own changes." : ": only for the original English game.");
         else if (r.option && !r.live) say = std::string("Needs \"") + bof3_option_find(r.option->when)->label + "\". " + say;
         help = wrap(say, help_across);
         size_t most = help.size();
@@ -744,7 +754,11 @@ void act(Act a) {
             if (std::string no; r.live && !(no = refused(r.number)).empty()) m.note = no;
             else if (r.live) ask("Load slot " + std::to_string(r.number + 1) + "? What you did since your last save is lost.", ASK_LOAD, r.number);
             else if (m.host->state_save(r.number)) show(false);
-        } else if (r.number == DO_CLOSE) show(false);
+        } else if (!r.live) break;
+        else if (r.number == DO_WARP) open_list(DO_WARP);
+        else if (r.number == DO_BACK) open_list(0);
+        else if (r.number >= DO_TOWN) { show(false); bof3_warp_go(r.number - DO_TOWN); }
+        else if (r.number == DO_CLOSE) show(false);
         else if (r.number == DO_SLOTS) go_page(slots_page());
         else if (r.number == DO_RESTART) ask("Restart the game? What you have not saved is lost.", DO_RESTART);
         else if (r.number == DO_QUIT) ask("Quit the game? What you have not saved is lost.", DO_QUIT);

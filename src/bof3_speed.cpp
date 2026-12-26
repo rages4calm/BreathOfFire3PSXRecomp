@@ -2,6 +2,7 @@
  * the map, and these numbers tell them apart. Nothing is written while all is well, but for two lines every ten minutes. */
 #include "bof3_where.h"
 #include "bof3_loader.h"
+#include "bof3_options.h"
 #include "bof3_touch.h"
 #include "mod_plugins.h"
 #include "psx_sdl.h"
@@ -14,7 +15,7 @@ extern "C" int psx_audio_out_stats(double *fill_ms, double *target_ms, uint64_t 
 namespace {
 constexpr uint32_t kPictures = us(0x801856C4);             /* Vcount: the PlayStation's own count of pictures, about 59.8 a second */
 constexpr uint32_t kGameMode = us(0x80143B90), kArea = us(0x80143F00), kTitleStep = us(0x80143C10);
-constexpr double kRate = 59.82;
+double rate() { return bof3_pictures_50() ? 49.75 : 59.82; }
 constexpr int kSlow = 96, kFast = 110;                 /* per cent; above it the player is fast-forwarding */
 
 struct Count { int seconds = 0, slow = 0, worst = 100, mode = 0, area = 0, dry = 0; double sum = 0, longest = 0; };
@@ -61,7 +62,7 @@ void bof3_speed_step(void) {
     s_time += gap; s_made += pictures; s_gap = std::max(s_gap, gap);
     s_long.dry += (int)more; s_minute.dry += (int)more;
     if (s_time < 1000) return;
-    const int speed = (int)(s_made * 100000.0 / (s_time * kRate) + 0.5);
+    const int speed = (int)(s_made * 100000.0 / (s_time * rate()) + 0.5);
     const double longest = s_gap;
     s_time = 0; s_made = 0; s_gap = 0;
     if (speed > kFast) return;

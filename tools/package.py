@@ -29,14 +29,15 @@ import pack_linux
 ROOT = Path(__file__).resolve().parents[1]
 LINUX = "--linux" in sys.argv[1:]
 BUILD = ROOT / "build" / ("release-linux" if LINUX else "release")
-BUILD_JAPAN = ROOT / "build" / ("release-japan-linux" if LINUX else "release-japan")
 ENGINE = ROOT / "psxrecomp"
 EXE = "BreathOfFire3PSXRecomp" + ("" if LINUX else ".exe")
-EXE_JAPAN = "BreathOfFire3Japan" + ("" if LINUX else ".exe")
 LAUNCHER = "Breath of Fire III Companion" + ("" if LINUX else ".exe")
 
 GAME = [EXE, "BreathOfFire3PSXRecomp.execution.json", "libSDL3.so.0" if LINUX else "SDL3.dll", "game.toml", "bios/openbios.bin", "bios/OpenBIOS.LICENSE"]
-GAME_JAPAN = [EXE_JAPAN, "BreathOfFire3Japan.execution.json", "game_japan.toml"]
+OTHERS = {}                                        # the games of other countries: the build folder, and what goes in from it, the program first
+for country in ("japan", "france"):
+    program = "BreathOfFire3" + country.capitalize()
+    OTHERS[ROOT / "build" / (f"release-{country}" + "-linux" * LINUX)] = [program + ("" if LINUX else ".exe"), program + ".execution.json", f"game_{country}.toml"]
 PLAYERS = {"settings.toml", "bof3.ini", "input.ini", "keybinds.ini"}      # an update must not replace these
 DISC = {".cue", ".bin", ".chd", ".iso", ".img", ".mcd", ".mcr", ".srm", ".sav", ".pst", ".ppf", ".xdelta", ".ips",
         ".bps", ".emi", ".str", ".xa", ".c", ".pdb", ".log", ".psxrpl"}
@@ -126,7 +127,7 @@ def check(folder):
             bad.append(f"{rel}: has a login token in it")
         if b"dear imgui" in data.lower():        # the toolkit's own launcher; this project never ships it
             bad.append(f"{rel}: has recomp-ui in it")
-    for need in (*GAME, *GAME_JAPAN, LAUNCHER, "recomplauncher.json", "archipelago/bof3.apworld", "README.md", "LICENSE", "licenses/psxrecomp-LICENSE.txt"):
+    for need in (*GAME, *(f for files in OTHERS.values() for f in files), LAUNCHER, "recomplauncher.json", "archipelago/bof3.apworld", "README.md", "LICENSE", "licenses/psxrecomp-LICENSE.txt"):
         if not (folder / need).is_file():
             bad.append(f"{need}: missing")
     if bad:
@@ -135,7 +136,7 @@ def check(folder):
 
 def main():
     version = (ROOT / "VERSION").read_text().strip()
-    for build in (BUILD, BUILD_JAPAN):
+    for build in (BUILD, *OTHERS):
         built = (build / "psx_game_version.txt").read_text().strip()
         if version not in built:
             sys.exit(f"the game in {build} is version {built}, VERSION says {version}: build it again")
@@ -143,13 +144,13 @@ def main():
     stage, archive = ROOT / "dist" / name, ROOT / "dist" / (name + ".zip")
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
-    for build, f in [*((BUILD, f) for f in GAME), *((BUILD_JAPAN, f) for f in GAME_JAPAN)]:
+    for build, f in [(build, f) for build, files in {BUILD: GAME, **OTHERS}.items() for f in files]:
         (stage / f).parent.mkdir(exist_ok=True)
         shutil.copy2(build / f, stage / f)
     (stage / "assets").mkdir()                     # the picture of the game's window; the toolkit looks for this name
     Image.open(ROOT / "assets/bof3.ico").convert("RGBA").save(stage / "assets/psxrecomp.png")
     if LINUX:
-        subprocess.run(["llvm-strip", "--strip-all", str(stage / EXE), str(stage / EXE_JAPAN)], check=True)
+        subprocess.run(["llvm-strip", "--strip-all", str(stage / EXE), *(str(stage / files[0]) for files in OTHERS.values())], check=True)
         project, extra = "launcher/desktop/Game.Companion.Desktop.csproj", ["-r", "linux-x64", "--self-contained", "-p:PublishSingleFile=true"]
         (stage / "VERSION").write_text(version + "\n", newline="\n")        # packaging/linux/AppRun compares it
     else:

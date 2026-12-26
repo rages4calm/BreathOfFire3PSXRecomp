@@ -6,7 +6,10 @@
  * saved state made with a switch on is no trouble either. Names are from bof3-decomp. */
 #include "bof3_where.h"
 #include "bof3_ap.h"
+#include "bof3_lifetime.h"
+#include "bof3_masters.h"
 #include "bof3_memory.h"
+#include "bof3_warp.h"
 #include "bof3_options.h"
 #include "bof3_rando.h"
 #include "cpu_state.h"
@@ -389,7 +392,7 @@ constexpr uint32_t kUse = us(0x801E7D20), kAddAbility = us(0x801651DC), kAreaFla
 constexpr uint32_t kMessageRequest = us(0x801490A8), kMessageScript = us(0x801490AC), kMessageCursor = us(0x801490B0), kMessageStep = us(0x801490A1);
 constexpr uint32_t kMessagePhase = us(0x801490B8), kMessageChoice = us(0x801490C7), kChoicePanel = us(0x80148357);
 constexpr uint32_t kMessageOpen = us(0x80150304), kAnswer = us(0x8015136C), kHoldParty = us(0x8015C088), kFreeParty = us(0x8015C058);
-constexpr uint32_t kPressed = us(0x80145AA8), TRIANGLE = 0x10;
+constexpr uint32_t kPressed = us(0x80145AA8), TRIANGLE = 0x10, kStory = us(0x80144E88);
 constexpr uint32_t kGoTo = us(0x8019FA28), kUpdateField = us(0x80197378), kEntryKind = us(0x80143F1E), kFade = 0x1F800001;
 enum { RYU, NINA, GARR, TEEPO, REI, WERETIGER = 64, NOT_USED = 4, USED = 1 };
 
@@ -404,18 +407,42 @@ uint32_t find_skill(int who, uint8_t ability) {
 }
 bool on_world_map() { return (psx_mod_read_byte(kAreaFlags) & 0x21) == 1; }
 
+enum { DESERT_OF_DEATH = 189 };
 enum { NOTHING, CAST, ASKING };
 enum { NOWHERE = -1, NEXT_PAGE = -2 };                 /* choices that are no town */
 const Bof3Kept s_warp{Bof3Kept::WARP}, s_page{Bof3Kept::WARP_PAGE}, s_pick{Bof3Kept::WARP_PICK, NOWHERE};
 const Bof3Kept s_who{Bof3Kept::WARP_WHO}, s_price{Bof3Kept::WARP_PRICE};     /* who paid for it, and how much */
 
+/* Whether a scene of the story is over; numbers as in bof3-decomp. */
+bool over(int scenario, int scene) { return psx_mod_read_byte(kStory + (uint32_t)scenario * 8 + (uint32_t)scene / 8) >> scene % 8 & 1; }
+
+/* The towns one can go to now: those the party has been to, but for the times when the game itself blocks the road. */
 std::vector<int> towns() {
+    enum { WYNDIA = 2, KOMBINAT = 8 };
     std::vector<int> all;
     const uint32_t been = psx_mod_read_word(kBeenTo);
-    for (int i = 0; i < kTownCount; ++i)
-        if (been >> i & 1) all.push_back(i);
+    const int area = psx_mod_read_half(kArea);
+    const bool overseas = area == 151 || area == 152;
+    for (int i = 0; i < kTownCount && been & kRiseOfRei; ++i)
+        if (been >> i & 1 && (i != WYNDIA || !over(9, 35) || over(9, 33))      /* from Durandal to the great stone nobody gets in */
+            && ((i >= KOMBINAT) == overseas || over(13, 15))) all.push_back(i);    /* there is no way back over the sea before that */
     return all;
 }
+
+/* The same without the magic, for the option Warp. It works for the children too, from the fight at the gorge until Angel
+ * Tower: before that every road closes behind them. By then the story has led them through these towns. */
+std::vector<int> towns_for_all() {
+    enum { WYNDIA = 2, GENMEL, RHAPALA = 5, URKAN_TAPA };
+    if (psx_mod_read_word(kBeenTo) & kRiseOfRei) return towns();
+    std::vector<int> all;
+    if (!over(6, 1) || over(8, 0)) return all;
+    if (over(6, 3)) all.push_back(WYNDIA);
+    all.push_back(GENMEL);
+    if (over(6, 12)) all.push_back(RHAPALA);
+    if (over(7, 4)) all.push_back(URKAN_TAPA);
+    return all;
+}
+int s_go = NOWHERE;                                    /* chosen in the settings menu, for the next step on the world map */
 
 std::vector<int> choices() {                           /* what the box offers now */
     const std::vector<int> all = towns();
@@ -474,6 +501,12 @@ int answer(CPUState *cpu) {                            /* what follows a choice 
     return 1;
 }
 
+void go_to(CPUState *cpu, const Town &t) {
+    psx_mod_write_byte(kFade, 0);
+    psx_mod_call_guest(cpu, kGoTo, kUpdateField, t.area, t.x, t.y, t.facing);
+    psx_mod_write_byte(kEntryKind, 0);
+}
+
 void warp(CPUState *cpu) {
     const uint8_t request = psx_mod_read_byte(kRequest);
     if (s_warp == CAST) {
@@ -492,10 +525,7 @@ void warp(CPUState *cpu) {
             psx_mod_write_half(ap, (uint16_t)(psx_mod_read_half(ap) + s_price));
             return;
         }
-        const Town &t = kTowns[s_pick];
-        psx_mod_write_byte(kFade, 0);
-        psx_mod_call_guest(cpu, kGoTo, kUpdateField, t.area, t.x, t.y, t.facing);
-        psx_mod_write_byte(kEntryKind, 0);
+        go_to(cpu, kTowns[s_pick]);
     }
 }
 
@@ -509,6 +539,12 @@ void learn(CPUState *cpu) {
     if (been & kRiseOfRei && !(psx_mod_read_byte(kAreaFlags) & 1))
         for (int i = 0; i < kTownCount; ++i)
             if (kTowns[i].area == area) been |= 1u << i;
+    /* A save from before this was counted: the scenes of the story say where the grown-up party has been for sure. */
+    struct Scene { int scenario, scene; };
+    constexpr Scene kSeen[kTownCount] = {{8, 7}, {8, 10}, {9, 47}, {13, 15}, {8, 17}, {10, 18}, {13, 15}, {10, 9}, {13, 2}, {13, 17}, {14, 53}};
+    if (been & kRiseOfRei)
+        for (int i = 0; i < kTownCount; ++i)
+            if (over(kSeen[i].scenario, kSeen[i].scene)) been |= 1u << i;
     if (been != before) psx_mod_write_word(kBeenTo, been);
     for (const Fresh &f : kFresh) {
         const uint32_t at = character(f.who);
@@ -559,7 +595,24 @@ void bof3_definitive_field(CPUState *cpu) {            /* from bof3_masters.cpp:
     static unsigned steps = 0;
     if (++steps % 32 == 0) learn(cpu);
     if (s_warp != NOTHING) warp(cpu);
+    if (s_go == NOWHERE) return;
+    const std::vector<int> open = towns_for_all();
+    const int to = s_go;
+    s_go = NOWHERE;
+    if (bof3_warp_ready() && std::find(open.begin(), open.end(), to) != open.end()) {
+        bof3_timer_jump();                             /* no record with it */
+        go_to(cpu, kTowns[to]);
+    }
 }
+
+bool bof3_warp_on() { return bof3_option_index("comfort.warp") == 1; }
+bool bof3_warp_ready() { return bof3_masters_ready() && s_warp == NOTHING && on_world_map() && psx_mod_read_half(kArea) != DESERT_OF_DEATH && !psx_mod_read_byte(kRequest); }
+std::vector<Bof3Town> bof3_warp_towns() {
+    std::vector<Bof3Town> all;
+    for (const int i : towns_for_all()) all.push_back({i, kTowns[i].name});
+    return all;
+}
+void bof3_warp_go(int town) { s_go = town; }
 
 /* From bof3_minigames.cpp, right after the buttons are read: once Warp is cast, the menu closes by itself. */
 void bof3_definitive_buttons() {

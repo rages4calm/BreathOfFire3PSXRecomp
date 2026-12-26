@@ -23,15 +23,16 @@ var track = MadeUpDisc.Track("SLUS_004.22");
 var toml = MadeUpDisc.GameToml(track);
 var trackJapan = MadeUpDisc.Track("SLPS_009.90")[..^2352];
 var tomlJapan = MadeUpDisc.GameToml(trackJapan, "SLPS-00990");
+var trackFrance = MadeUpDisc.Track("SLES_013.19")[..^4704];
+var tomlFrance = MadeUpDisc.GameToml(trackFrance, "SLES-01319");
 string NewGame(string name)
 {
     var folder = Path.Combine(root, name);
     Directory.CreateDirectory(folder);
-    File.WriteAllText(Path.Combine(folder, GameProcess.ExeName), "not a program");
-    File.WriteAllText(Path.Combine(folder, GameProcess.JapanExeName), "not a program");
+    foreach (var country in Country.All) File.WriteAllText(Path.Combine(folder, country.ExeName), "not a program");
     return folder;
 }
-GameAdapter Adapter(string folder, string data = "data", GameOptions? options = null, string? game = null) => new((Path.Combine(root, data), folder), options ?? GameOptions.Load(), game ?? toml, tomlJapan);
+GameAdapter Adapter(string folder, string data = "data", GameOptions? options = null, string? game = null) => new((Path.Combine(root, data), folder), options ?? GameOptions.Load(), game ?? toml, tomlJapan, tomlFrance);
 JsonElement On(string value) => OptionValue.From(value);
 
 try
@@ -184,7 +185,7 @@ try
         var cue = MadeUpDisc.Write(Path.Combine(root, "disc"), track);
         Check(!With(cue).Ready && adapter.PendingCheck(profile, values) is not null, "a new disc has to be checked");
         await adapter.RunCheckAsync(profile, values, null, default);
-        Check(With(cue).Ready && adapter.PendingCheck(profile, values) is null && With(cue).Summary.Contains("version 1.0"), "the right disc");
+        Check(With(cue).Ready && adapter.PendingCheck(profile, values) is null && With(cue).Summary.Contains("disc is right"), "the right disc");
         Check(Adapter(folder, "disc-data").CheckReady(profile, values).Ready, "remembered at the next start");
         With(Path.Combine(root, "disc", "two.bin"));
         var plan = adapter.BuildLaunchPlan(profile, values, false);
@@ -233,13 +234,35 @@ try
         With(japan);
         await adapter.RunCheckAsync(profile, values, null, default);
         Check(With(japan) is { Ready: true } right && right.Summary.Contains("(Japan)"), "the Japanese disc is right: " + With(japan).Summary);
-        Check(adapter.BuildLaunchPlan(profile, values, false) is var plays && plays.Executable == Path.Combine(folder, GameProcess.JapanExeName) && plays.Arguments[2] == japan, "it starts the Japanese program");
+        Check(adapter.BuildLaunchPlan(profile, values, false) is var plays && plays.Executable == Path.Combine(folder, Country.Japan.ExeName) && plays.Arguments[2] == japan, "it starts the Japanese program");
         var without = adapter.CheckOptions(profile, values);
         Check(new[] { "voice.read", "comfort.descriptions", "definitive.levels", "randomizer.enabled", "archipelago.enabled", GameAdapter.PlayId }.All(id => without.Options.ContainsKey(id)) && !without.Options.ContainsKey("picture.shape"), "what needs the American disc is greyed out");
-        Check(NativeConfig.CardPath(folder, 1, japan: true) == Path.Combine(folder, "saves", "japan", "card1.mcd") && NativeConfig.CardPath(folder, 1) == Path.Combine(folder, "saves", "card1.mcd"), "each game has its own memory cards");
-        File.Delete(Path.Combine(folder, GameProcess.JapanExeName));
-        Check(Fails(() => adapter.BuildLaunchPlan(profile, values, false), "a missing program").Contains(GameProcess.JapanExeName), "a missing Japanese program is named");
-        File.WriteAllText(Path.Combine(folder, GameProcess.JapanExeName), "not a program");
+        Check(NativeConfig.CardPath(folder, 1, Country.Japan) == Path.Combine(folder, "saves", "japan", "card1.mcd") && NativeConfig.CardPath(folder, 1) == Path.Combine(folder, "saves", "card1.mcd"), "each game has its own memory cards");
+        File.Delete(Path.Combine(folder, Country.Japan.ExeName));
+        Check(Fails(() => adapter.BuildLaunchPlan(profile, values, false), "a missing program").Contains(Country.Japan.ExeName), "a missing Japanese program is named");
+        File.WriteAllText(Path.Combine(folder, Country.Japan.ExeName), "not a program");
+        // The French disc, as one .bin with the music track behind the data, which is how many copies come: with its cue sheet, and without.
+        Check(without.Options["comfort.europe_speed"].Contains("French"), "its speed is only for the French disc");
+        var france = Path.Combine(root, "disc-french", "disc.cue");
+        Directory.CreateDirectory(Path.GetDirectoryName(france)!);
+        var whole = trackFrance.Concat(new byte[2352 * 5]).ToArray();
+        var second = trackFrance.Length / 2352;
+        File.WriteAllBytes(Path.Combine(root, "disc-french", "disc.bin"), whole);
+        File.WriteAllText(france, $"FILE \"disc.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    PREGAP 00:02:00\n    INDEX 01 00:{second / 75:00}:{second % 75:00}\n");
+        var bare = Path.Combine(root, "french.bin");
+        File.WriteAllBytes(bare, whole);
+        foreach (var (path, what) in new[] { (france, "with a cue sheet"), (bare, "alone") })
+        {
+            With(path);
+            await adapter.RunCheckAsync(profile, values, null, default);
+            Check(With(path) is { Ready: true } french && french.Summary.Contains("(France)"), $"the French disc in one file, {what}: " + With(path).Summary);
+            Check(adapter.BuildLaunchPlan(profile, values, false).Executable == Path.Combine(folder, Country.France.ExeName), "it starts the French program");
+        }
+        without = adapter.CheckOptions(profile, values);
+        Check(!without.Options.ContainsKey("comfort.europe_speed") && without.Options.ContainsKey("randomizer.enabled"), "the French game has its speed and not the randomizer");
+        Check(NativeConfig.CardPath(folder, 1, Country.France) == Path.Combine(folder, "saves", "france", "card1.mcd"), "and its own memory cards");
+        whole[19 * 2352 + 1000] ^= 1;
+        await Refused("french-patched", whole, "patch");
         Check(!With(Path.Combine(root, "nothing.cue")).Ready, "a file that is gone");
         var chd = Path.Combine(root, "disc.chd");
         File.WriteAllBytes(chd, MadeUpDisc.Chd(MadeUpDisc.Bytes / 2352));
@@ -248,15 +271,17 @@ try
         Check(!With(chd).Ready, "a CHD of another size");
         Check(MenuSounds.Ensure(root, Path.Combine(root, "disc-right", "disc.cue")) is null && MenuSounds.Ensure(root, null) is null, "no menu sounds without the real disc");
         // The real files can be read.
-        _ = new DiscCheck(new[] { GameOptions.Resource("game.toml"), GameOptions.Resource("game_japan.toml") }, new FileHashCache(Path.Combine(root, "x.json")));
+        _ = new DiscCheck(Country.Tomls(), new FileHashCache(Path.Combine(root, "x.json")));
 
-        if (Environment.GetEnvironmentVariable("BOF3_DISC_JAPAN") is { Length: > 0 } realJapan)
+        foreach (var name in new[] { "BOF3_DISC_JAPAN", "BOF3_DISC_FRANCE" })
         {
-            var own = new GameAdapter((Path.Combine(root, "real-japan"), folder), GameOptions.Load(), GameOptions.Resource("game.toml"), GameOptions.Resource("game_japan.toml"));
-            values[GameAdapter.DiscId] = On(realJapan);
+            if (Environment.GetEnvironmentVariable(name) is not { Length: > 0 } real) continue;
+            var own = new GameAdapter((Path.Combine(root, "real-" + name), folder), GameOptions.Load(), Country.Tomls());
+            values[GameAdapter.DiscId] = On(real);
             await own.RunCheckAsync(profile, values, null, default);
-            Console.WriteLine($"BOF3_DISC_JAPAN: {own.CheckReady(profile, values)}");
-            Check(own.CheckReady(profile, values).Ready, "the real Japanese disc is right");
+            Console.WriteLine($"{name}: {own.CheckReady(profile, values)}");
+            Check(own.CheckReady(profile, values).Ready, "the real disc is right: " + name);
+            Check(MenuSounds.Ensure(Path.Combine(root, "sounds-" + name), real) is { } heard && File.Exists(heard.Page), "the menu sounds are found on it");
             var starts = own.BuildLaunchPlan(profile, values, false);
             Console.WriteLine($"{starts.Executable} {string.Join(' ', starts.Arguments)}");
             if (Path.GetExtension(starts.Arguments[2]) == ".cue") Console.WriteLine(File.ReadAllText(starts.Arguments[2]));

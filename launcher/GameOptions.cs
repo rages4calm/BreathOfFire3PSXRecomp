@@ -27,8 +27,8 @@ public sealed class GameOptions
         public bool Found { get; init; }
         /// <summary>False: of no use on a phone, so not shown there.</summary>
         public bool Phone { get; init; } = true;
-        /// <summary>False: the Japanese game does not have it.</summary>
-        public bool Japan { get; init; } = true;
+        /// <summary>The countries whose game does not have it.</summary>
+        public IReadOnlyList<string> NotIn { get; init; } = Array.Empty<string>();
     }
 
     public IReadOnlyList<Entry> All { get; }
@@ -92,7 +92,7 @@ public sealed class GameOptions
                 : new();
             all.Add(new(row, store, number, start, when) { Fraction = number && row.Choices!.Any(choice => choice.Value.Contains('.')), Clash = option.TryGetProperty("clash", out var clash) ? clash.GetString()! : "",
                 Folder = option.TryGetProperty("folder", out var folder) ? folder.GetString()! : "",
-                Found = option.TryGetProperty("list", out _), Phone = !option.TryGetProperty("phone", out var phone) || phone.GetBoolean(), Japan = !option.TryGetProperty("japan", out var japan) || japan.GetBoolean() });
+                Found = option.TryGetProperty("list", out _), Phone = !option.TryGetProperty("phone", out var phone) || phone.GetBoolean(), NotIn = option.TryGetProperty("not_in", out var others) ? others.EnumerateArray().Select(other => other.GetString()!).ToArray() : Array.Empty<string>() });
         }
         return new(all, intros);
     }

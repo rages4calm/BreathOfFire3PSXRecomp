@@ -37,7 +37,7 @@
 #endif
 
 namespace {
-constexpr const char *kGame = "Breath of Fire III";
+constexpr const char *kApGame = "Breath of Fire III";
 constexpr int64_t BASE = 0x0B3F0000;                    /* tools/apworld/bof3/__init__.py has the same */
 enum Kind { CHEST = 1, HIDDEN = 2, GENE = 3, KEY = 4 };
 enum { MONEY = 0x400, GENES = 0x500, KEYS = 0x600 };
@@ -133,7 +133,7 @@ std::string own_name(int id) {
 std::string item_name(int64_t item, int player) {
     char text[96];
     if (Bof3ApNetItemName(item, player, text, sizeof text)) return text;
-    if (ours(item) && Bof3ApNetPlayerGameIs(player, kGame)) return own_name((int)(item - BASE));
+    if (ours(item) && Bof3ApNetPlayerGameIs(player, kApGame)) return own_name((int)(item - BASE));
     return "item " + std::to_string(item);
 }
 std::string player_name(int player) {
@@ -545,7 +545,7 @@ std::string bof3_ap_start() {
     std::snprintf(net.uuid, sizeof net.uuid, "%s", first_line(uuid).c_str());
     std::snprintf(net.host, sizeof net.host, "%s", bof3_ini_row("archipelago.server").c_str());
     std::snprintf(net.slot, sizeof net.slot, "%s", our_slot().c_str());
-    std::snprintf(net.game, sizeof net.game, "%s", kGame);
+    std::snprintf(net.game, sizeof net.game, "%s", kApGame);
     net.port = 38281;
     net.version[1] = 6; net.version[2] = 8;
     net.deathlink = bof3_ini_row("archipelago.deathlink") == "true";

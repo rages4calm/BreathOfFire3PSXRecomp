@@ -1,7 +1,7 @@
 # Every setting
 
 All of them are in the Companion and in the menu of the game (**Esc**). The choice in **bold** is the one it starts with, and it is
-nearly always the original. **¹** only with the American disc: it needs that disc's English texts or numbers. This page is written by `tools/make_settings_doc.py`.
+nearly always the original. **¹** only with the American disc: it needs that disc's English texts or numbers. **²** only with the French disc. This page is written by `tools/make_settings_doc.py`.
 
 ## Display
 
@@ -57,6 +57,7 @@ nearly always the original. **¹** only with the American disc: it needs that di
 
 | Setting | Choices | What it does |
 |---|---|---|
+| Speed of the French disc ² | Original (50 a second) · **Full (60 a second)** | European televisions showed 50 pictures a second, so on a French PlayStation everything ran a sixth slower than in America: walking, battles, animations. Full is the speed of the American game, with the music in time and the clock right. Counts from the next start of the game. A save state keeps the speed it was made at. |
 | Loading | Original · **Fast** | Fast leaves out the wait for the disc and the memory card, so the start, doors, menus, battles and saving are quick. Original waits as long as the PlayStation did. The game counts on while it waits, so random battles can come at other steps. |
 | Transitions | Original · **Quick** | Quick makes the dark at doors and around menus shorter and turns pages faster, and a button ends messages in battle and the night at an inn. Scenes of the story keep their time. |
 | Opening | **Play** · Skip | Skip goes straight to the title. Any button also ends the opening movie while it plays. |
@@ -70,6 +71,7 @@ nearly always the original. **¹** only with the American disc: it needs that di
 | Descriptions ¹ | **Original** · Clear | What the menus say about items, equipment and abilities. Clear says what they do in numbers, in our own words. English only. |
 | Running | **Hold the button** · Always · Always, twice as fast | Always runs without holding the button; holding it walks instead. The game's own Auto run setting does the same. |
 | Change the party | **World map** · Anywhere | Where the menu lets you swap party members. The game itself only allows it on the world map. |
+| Warp | **Off** · On | On the world map, the first page of the in-game settings (Esc) can take you to a town you have been to. No magic needed. It is closed where the story needs you to stay. |
 | Bag in order | **Off** · On | Sorts the bag whenever the menu, a shop or a battle opens: weapons and armour strongest first, the rest by kind. |
 | Masters | **Visit them** · From the menu | From the menu adds a page to the settings menu in the game, where anyone can study with a master you have met and learn what they teach. |
 | New lessons | **Say nothing** · Tell me | Says so when someone has studied long enough for the next lesson from their master. |

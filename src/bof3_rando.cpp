@@ -62,7 +62,7 @@ std::string &our_folder() { static std::string folder; return folder; }
 /* [memcard] dir of settings.toml: the toolkit keeps cards and save states there. Everything else in the file stays as it is.
  * False when that did not work. */
 bool save_folder(const std::string &asked) {
-    const std::string sub = kJapan ? "japan" : asked;
+    const std::string sub = kGame == GAME_USA ? asked : BOF3_REGION;
     const auto path = in_folder("settings.toml");
     std::string all;
     if (const auto found = psx::read_player_file(path, all); found != psx::PlayerFile::Read) return found == psx::PlayerFile::Missing && asked.empty();
@@ -89,9 +89,10 @@ bool save_folder(const std::string &asked) {
     our_folder().clear();
     for (const std::string own : {"/rando/", "/ap/"})
         if (const auto mark = dir.rfind(own); mark != std::string::npos && dir.find('/', mark + own.size()) == std::string::npos) dir.erase(mark);
-    /* Save states are named after the place where the program starts, which is the same in both games: the Japanese one has a folder of its own. */
-    if (const auto mark = dir.rfind("/japan"); mark != std::string::npos && mark + 6 == dir.size()) dir.erase(mark);
-    if (kJapan)
+    /* Save states are named after the place where the program starts, which is the same in all the games: the Japanese and the French one have a folder of their own. */
+    for (const std::string own : {"/japan", "/france"})
+        if (const auto mark = dir.rfind(own); mark != std::string::npos && mark + own.size() == dir.size()) dir.erase(mark);
+    if (kGame != GAME_USA)
         if (const auto mark = dir.rfind("/hacks/"); mark != std::string::npos && dir.find('/', mark + 7) == std::string::npos) dir.erase(mark);
     if (!sub.empty()) dir = (dir.empty() ? "saves" : dir) + "/" + sub;
     if (dir == before || (before.empty() && dir == "saves")) { our_folder() = sub; return true; }
@@ -215,7 +216,10 @@ void check_save_folder() {
     const auto last = root.rfind('/'), above = last && last != std::string::npos ? root.rfind('/', last - 1) : last;
     std::string taken = above == std::string::npos ? "" : root.substr(above + 1);
     const bool seed = taken.rfind("rando/", 0) == 0 && taken.size() == 6 + 8, room = taken.rfind("ap/", 0) == 0 && taken.find('-') != std::string::npos;
-    if (!seed && !room) taken = last != std::string::npos && root.substr(last + 1) == "japan" ? "japan" : "";
+    if (!seed && !room) {
+        taken = last == std::string::npos ? "" : root.substr(last + 1);
+        if (taken != "japan" && taken != "france") taken.clear();
+    }
     if (taken == our_folder()) return;
     const char *title = "Breath of Fire III", *text =
         "The game was closed to keep your saves safe.\n\n"

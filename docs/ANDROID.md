@@ -1,6 +1,6 @@
 # Android
 
-The same game and the same Companion, as an app. You need your own **Breath of Fire III** PlayStation disc, American or Japanese, as a file, as on
+The same game and the same Companion, as an app. You need your own **Breath of Fire III** PlayStation disc, American, Japanese or French, as a file, as on
 Windows. Nothing of the game is included.
 
 **We test it in an Android emulator only.** What we know about real phones comes from players, so please

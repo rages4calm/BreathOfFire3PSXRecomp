@@ -21,7 +21,7 @@ public sealed partial class GameAdapter
             "Your download: .xdelta, .ppf, .zip or .7z, or a disc you patched.");
     }
 
-    private Hacks.Entry? Playing(IReadOnlyDictionary<string, JsonElement> values) => Text(values, PlayId) is { } id && id != Unchanged && !Japanese(values) ? hacks.Find(id) : null;
+    private Hacks.Entry? Playing(IReadOnlyDictionary<string, JsonElement> values) => Text(values, PlayId) is { } id && id != Unchanged && CountryOf(values).American ? hacks.Find(id) : null;
 
     /// <summary>Takes in the file on the Add row, and returns the values with it chosen and the row empty again.</summary>
     private IReadOnlyDictionary<string, JsonElement> TakeIn(IReadOnlyDictionary<string, JsonElement> values)

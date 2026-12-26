@@ -18,13 +18,13 @@ import subprocess
 import time
 
 import minigames
-from where import JAPAN, us
+from where import REGION, us
 
 NAMES = json.loads(Path(__file__).with_name("names.json").read_text())
 BUTTONS = {n: 1 << i for i, n in enumerate(
     "SELECT L3 R3 START UP RIGHT DOWN LEFT L2 R2 L1 R1 TRIANGLE CIRCLE CROSS SQUARE".split())}
 # The robot names buttons by what they do in the American game; the Japanese one has the same jobs on other buttons.
-MOVED = {"CROSS": "CIRCLE", "CIRCLE": "SQUARE", "SQUARE": "TRIANGLE", "TRIANGLE": "CROSS"} if JAPAN else {}
+MOVED = {"CROSS": "CIRCLE", "CIRCLE": "SQUARE", "SQUARE": "TRIANGLE", "TRIANGLE": "CROSS"} if REGION == "japan" else {}
 
 GAME_MODE, SUBSTATE, REQUEST = us(0x80143B90), us(0x80143B92), us(0x80143BB0)
 AREA, SPAWNED, SAVE, GAME = us(0x80143F00), us(0x80143FC8), us(0x801448D8), us(0x80145E90)
@@ -132,7 +132,7 @@ class Game:
         self.log = open(self.work / "game.log", "w")
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         self.process = subprocess.Popen(
-            [str(exe), "--hidden-window", "--no-launcher", "--game", "game_japan.toml" if JAPAN else "game.toml", "--disc", str(disc),
+            [str(exe), "--hidden-window", "--no-launcher", "--game", f"game_{REGION}.toml" if REGION else "game.toml", "--disc", str(disc),
              "--memcard-dir", str(self.work / "cards"), "--debug-port", str(port)],
             cwd=exe.parent, env=env, stdout=self.log, stderr=subprocess.STDOUT, creationflags=flags)
         self._tie()
@@ -236,7 +236,7 @@ class Game:
     @staticmethod
     def _known(address):
         if address < 0x100000:
-            raise Stuck("an address the Japanese game's list does not have: see where.py")
+            raise Stuck("an address this game's list does not have: see where.py")
 
     def write(self, address, data):
         self._known(address)
@@ -439,7 +439,7 @@ class Game:
             return False
         self.step(400)
         card = self.work / "cards" / "card1.mcd"
-        empty = not card.exists() or (b"BISLPS-00990" if JAPAN else b"BASLUS-00422") not in card.read_bytes()[:8192]
+        empty = not card.exists() or {"": b"BASLUS-00422", "japan": b"BISLPS-00990", "france": b"BESLES-01319"}[REGION] not in card.read_bytes()[:8192]
         self.tap("CROSS", 4, 500)            # memory card 1
         if empty:
             self.tap("CROSS", 4, 90)         # "No save file found"
