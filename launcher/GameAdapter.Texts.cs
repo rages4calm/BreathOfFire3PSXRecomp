@@ -6,6 +6,7 @@ public sealed partial class GameAdapter : IGameTexts
 {
     public IEnumerable<string> MoreTexts { get; } = new[]
     {
+        DiscCheck.Any,
         "Choose your disc, {0}: a .chd, or the big .bin (Track 1).",
         "Choose your disc, {0}: the .cue, .bin or .chd file.",
         "Choose the big .bin (Track 1) itself, or a .chd: the .cue only names the other files, and the app cannot open those through it.",

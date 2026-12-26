@@ -1,5 +1,20 @@
 # Changes in each version
 
+## 0.8.0
+
+**Music and sound effects have a volume each.** Asked for by a player on GitHub.
+
+- **Music volume** and **Sound effects volume** are on the page **Sound**, in the Companion and in the game (Esc). Each goes from off to 100%, so you can play with the effects only. A music pack follows the music volume.
+
+**Old and unusual joysticks can be set up.** Found by a player with a generic USB joystick.
+
+- The page **Controller** of the Companion now has a **guided setup** for a joystick it does not know, or knows wrongly. It asks for one button or direction at a time, sticks and D-pads included. The game uses it from its next start. Windows and Linux.
+- **Press…** no longer waits for ever: when it cannot use what you press, it says so.
+
+**The Companion speaks Brazilian Portuguese.** Asked for by a player on GitHub.
+
+- It starts in Portuguese on a Brazilian system, and you can choose the language at the bottom left. This is the launcher; the game's own text comes from your disc or from a translation you add. No native speaker has checked it yet: please tell us what sounds wrong.
+
 ## 0.7.2
 
 **Any button for save states, fast-forward and rewind.** Found by a player with an AYN Odin 3.

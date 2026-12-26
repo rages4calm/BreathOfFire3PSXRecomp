@@ -95,7 +95,7 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 | **Fan translations** | **Should work** | Added the same way. We have not tried a real one yet: [tell us](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues) |
 | **Randomizer, Archipelago** | **Yes, built in** | Their own pages |
 | **RetroAchievements** | **Built in, Casual only** | No real unlock has been earned with it yet |
-| **Controllers** | **Yes** | Xbox, PlayStation and others. Plug in and play, or change the buttons in the launcher |
+| **Controllers** | **Yes** | Xbox, PlayStation and others. Plug in and play, or change the buttons in the launcher. An old or unusual USB joystick: the page **Controller** sets it up with you, button by button |
 | **Japanese disc** (SLPS-00990) | **Yes, new: please test** | The whole game in Japanese. [What is not in it yet](#the-japanese-disc) |
 | **French disc** (SLES-01319) | **Yes, new: please test** | The whole game in French, at the speed of the American one. [What is not in it yet](#the-french-and-the-german-disc) |
 | **German disc** (SLES-01320) | **Yes, new: please test** | The whole game in German, at the speed of the American one. [What is not in it yet](#the-french-and-the-german-disc) |
@@ -359,10 +359,11 @@ While Party health, AP, Max stats, Enemies or Add items and skills is changed, a
 
 **On a controller:** the **guide button**, **both sticks pressed in** or **Select+R1** opens the settings, where the save states are too. **Select+R3** rewinds when Rewind is on, **Select+L1** is fast-forward. All three can be other buttons, or one stick pressed alone: page **Game** of the settings, where you press the button you want, or two together.
 Keys and buttons can be changed in the Companion, on the pages **Keyboard** and **Controller**.
+**Music and sound effects** each have their own volume, on the page **Sound**.
 
 ## The Companion launcher
 
-**Breath of Fire III Companion** checks your disc, changes every setting, sets keys and buttons, adds hacks, translations and packs, backs up saves and updates the game.
+**Breath of Fire III Companion** checks your disc, changes every setting, sets keys and buttons, adds hacks, translations and packs, backs up saves and updates the game. It speaks **English** and **Brazilian Portuguese** (choose at the bottom left).
 
 <table>
   <tr>
@@ -428,6 +429,10 @@ a copy** does the opposite. Save states from emulators don't work.
 **I walk without touching anything.** The stick of your controller is worn and no longer rests in the middle. Raise **Stick dead zone** on the page **Game** (**Esc**), or raise **Stick deadzone** on the page **Controller** of the Companion.
 
 **My Steam Controller misses buttons, or a button opens a keyboard on the screen.** Steam is running and uses the controller at the same time. Either close Steam completely (right-click its icon beside the clock, **Exit Steam**), or add the Companion to Steam (in Steam: **Games**, **Add a Non-Steam Game to My Library**) and start it from there, so that Steam hands the buttons over properly.
+
+**The buttons or sticks of my joystick are all mixed up.** In the Companion, page **Controller**, choose the joystick and start the guided setup. It asks for one button or direction at a time, and the game uses the result from its next start. On Windows and Linux.
+
+**Can I turn off only the music, or only the sound effects?** Yes: **Music volume** and **Sound effects volume** on the page **Sound**, in the Companion or in the game (**Esc**).
 
 **Can I use the back buttons of my controller or handheld?** If they send a signal of their own: in the game press **Esc**, page **Game**, choose **Controller: save states**, **fast-forward** or **rewind**, confirm, and press the back button. If it is taken for another button, your device makes it a copy of that one: change that in the device's own settings. Many others only copy another button, and Windows does not pass on those of an Xbox Elite. There, give a back button the job of another one in the maker's own app.
 

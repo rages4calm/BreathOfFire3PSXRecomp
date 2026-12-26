@@ -555,6 +555,7 @@
   "Enter the room's Server first (for example archipelago.gg:12345).": "Primeiro, digite o Servidor da sala (por exemplo archipelago.gg:12345).",
   "The password is wrong, or the room needs one and none is set. Enter the room's password in the Password row.": "A senha está errada, ou a sala pede uma e nenhuma foi definida. Digite a senha da sala na linha Senha.",
   "On: press Play to join the room.": "Ligado: aperte Jogar para entrar na sala.",
-  "Off: turn it On on this page, then press Play.": "Desligado: ligue nesta página e depois aperte Jogar."
+  "Off: turn it On on this page, then press Play.": "Desligado: ligue nesta página e depois aperte Jogar.",
+  "Breath of Fire III (USA), (Japan), (France) or (Germany)": "Breath of Fire III (USA), (Japan), (France) ou (Germany)"
  }
 }

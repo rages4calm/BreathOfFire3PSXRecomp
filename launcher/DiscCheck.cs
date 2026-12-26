@@ -60,7 +60,7 @@ public sealed class DiscCheck
     /// <summary>Quick: a whole track is never read here, only looked up.</summary>
     public Verdict Look(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return new(Kind.NotChosen, HostPlatform.Mobile ? TrF($"Choose your disc, {Any}: a .chd, or the big .bin (Track 1).") : TrF($"Choose your disc, {Any}: the .cue, .bin or .chd file."));
+        if (string.IsNullOrWhiteSpace(path)) return new(Kind.NotChosen, HostPlatform.Mobile ? TrF($"Choose your disc, {Tr(Any)}: a .chd, or the big .bin (Track 1).") : TrF($"Choose your disc, {Tr(Any)}: the .cue, .bin or .chd file."));
         if (HostPlatform.Mobile && Path.GetExtension(path).Equals(".cue", StringComparison.OrdinalIgnoreCase) && !Alone(path)) return Wrong("Choose the big .bin (Track 1) itself, or a .chd: the .cue only names the other files, and the app cannot open those through it.");
         try
         {
