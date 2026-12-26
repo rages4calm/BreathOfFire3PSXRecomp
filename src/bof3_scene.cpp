@@ -75,10 +75,11 @@ struct Taker {
     Bof3Scene &s;
     int x, y;
     bool world;
+    uint8_t plant = 0;
     void piece(const Corner (&c)[4], uint16_t number, int order, uint32_t light, uint32_t look) {
         Bof3Piece p{};
         for (int i = 0; i < 4; ++i) { p.at[i][0] = (int16_t)c[i].x; p.at[i][1] = (int16_t)c[i].y; p.at[i][2] = (int16_t)c[i].up; }
-        p.texture = number; p.x = (uint8_t)x; p.y = (uint8_t)y; p.order = (uint8_t)order; p.light = (uint8_t)light; p.look = (uint8_t)look;
+        p.texture = number; p.x = (uint8_t)x; p.y = (uint8_t)y; p.order = (uint8_t)order; p.light = (uint8_t)light; p.look = (uint8_t)look; p.plant = plant;
         s.pieces.push_back(p);
     }
     void tile(const Corner (&c)[4], uint32_t part, int order) {
@@ -122,6 +123,7 @@ void bof3_scene_take(Bof3Scene &scene, int x, int y) {
         if (byte(at) != y || byte(at + 1) != x) continue;
         for (uint32_t r = at + 4; r < at + size && byte(r + 2); r += 4u * (uint32_t)byte(r + 2)) {
             const int kind = byte(r + 3), n = byte(r + 2);
+            t.plant = kind == 39 || (kind && kind < 15 && kind != 4) || (kind >= 49 && kind < 63 && kind != 52);
             const auto order = [](uint32_t part) { return part >> 30 & 1 ? 1 : 2; };
             Corner c[4];
             if (kind == 0) {

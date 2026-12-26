@@ -9,7 +9,7 @@ struct Bof3Texture { uint8_t w = 0, h = 0; std::vector<uint16_t> px; };       /*
 struct Bof3Piece {                      /* four corners in the order of the console: across, then down */
     int16_t at[4][3];                   /* 128 to a cell; the third is how high */
     uint16_t texture;
-    uint8_t x, y, order, light, look, unused = 0;       /* look: bit 0 see-through, bits 1 and 2 how */
+    uint8_t x, y, order, light, look, plant = 0;        /* look: bit 0 see-through, bits 1 and 2 how; plant: a flat picture of something round */
 };
 struct Bof3Scene {
     std::vector<Bof3Piece> pieces;

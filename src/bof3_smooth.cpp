@@ -7,6 +7,7 @@
  * functions are from bof3-decomp. */
 #include "bof3_where.h"
 #include "bof3_smooth.h"
+#include "bof3_light.h"
 #include "func_override.h"
 #include "mod_plugins.h"
 #include "cpu_state.h"
@@ -86,7 +87,25 @@ bool writing(uint32_t from) {
 enum { FIELD = 2, MESSAGE = 4, BATTLE = 5, FISHING = 8 };
 bool moving(uint32_t mode) { return mode == FIELD || mode == MESSAGE || mode == BATTLE || mode == FISHING; }
 
+/* Flat pictures of things that stand on the map: where they stand, for the light. */
+void stand(CPUState *cpu) {
+    constexpr uint32_t kScratch = 0x1F800000;
+    const uint32_t from = cpu->gpr[31];
+    const bool actor = from >= kDrawSprite && from < kDrawSpriteEnd, sprite = from >= us(0x801579A8) && from < us(0x80157CE4), pair = from >= us(0x8015642C) && from < us(0x8015684C);
+    if (!actor && !sprite && !pair) return;
+    bof3_light_camera((int32_t)cpu->gte_ctrl[25] / 65536.0, (int)(cpu->gte_ctrl[26] & 0xFFFF));
+    Bof3Foot foot;
+    if (actor) {
+        const uint32_t who = psx_mod_read_word(kSelf);
+        foot = {(int16_t)psx_mod_read_half(who + 0x30), psx_mod_read_word(who + 0x60) * 4};
+        bof3_light_who(who);
+    } else if (sprite) foot = {(int16_t)psx_mod_read_half(kScratch + 0x36), cpu->gte_data[19] & 0xFFFF};       /* Area_SceneDrawSprite */
+    else foot = bof3_light_foot((int32_t)psx_mod_read_word(kScratch), (int32_t)psx_mod_read_word(kScratch + 4), (int32_t)psx_mod_read_word(kScratch + 8));      /* Area_DrawCellSpritePairs */
+    bof3_light_sprite(psx_mod_read_word(kCursor), foot);
+}
+
 int add_prim(CPUState *cpu) {
+    if (bof3_light_on()) stand(cpu);
     if (!psx_mod_draw_interpolation_active()) return 0;
     if (writing(cpu->gpr[31]) || !moving(psx_mod_read_half(kGameMode))) return 0;
     const uint32_t from = cpu->gpr[31], first = psx_mod_read_word(kCursor);
