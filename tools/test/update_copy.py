@@ -16,7 +16,7 @@ import zipfile
 GAME, COMPANION = "BreathOfFire3PSXRecomp.exe", "Breath of Fire III Companion.exe"
 STATES = "BreathOfFire3PSXRecomp.execution.json"             # says which save states that program can load
 LIST = "diagnostics/files-of-the-release.txt"
-MINE = {"settings.toml", "bof3.ini", "input.ini", "keybinds.ini"}
+MINE = {"settings.toml", "bof3.ini", "input.ini", "controller-mappings.txt", "keybinds.ini"}
 MINE_FOLDERS = {"saves", "diagnostics", "logs", "mods", "music", "pictures", "speedrun"}
 
 

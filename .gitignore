@@ -70,6 +70,7 @@ retroachievements.token
 /settings.toml
 /config.ini
 /input.ini
+/controller-mappings.txt
 /bios.cfg
 /bof3.ini
 

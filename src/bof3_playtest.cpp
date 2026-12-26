@@ -138,7 +138,7 @@ bool start() {
     else
 #endif
     line("# version %s", BOF3_VERSION);
-    for (const char *name : {"settings.toml", "bof3.ini", "input.ini", "keybinds.ini", "mods/state.toml"}) copy_settings(name);
+    for (const char *name : {"settings.toml", "bof3.ini", "input.ini", "controller-mappings.txt", "keybinds.ini", "mods/state.toml"}) copy_settings(name);
     line("# hack or translation: %s", *bof3_hack_name() ? bof3_hack_name() : "none");
     line("# frame event map x y");
     std::fprintf(stderr, "[playtest] marking is on: %s\n", text(p_dir).c_str());

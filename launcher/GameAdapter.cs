@@ -368,6 +368,8 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     private const string PadPrefix = "psx.";
     public IReadOnlyList<InputActionDefinition> InputActions { get; } = PsxRecompInput.Actions(PadPrefix, rightStick: false, stickPresses: false);
     public string ControllerConfigurationPath(ProfileDescriptor profile) => Path.Combine(DataRoot, GameId, "controllers.json");
+    /// <summary>The guided setup for a controller SDL does not know, beside the game: src/bof3_options.cpp hands it to SDL before that starts.</summary>
+    public string? GamepadMappingsPath(ProfileDescriptor profile) => CurrentFolder(profile) is { } folder && Usable(folder) ? Path.Combine(folder, NativeConfig.MappingsFile) : null;
     public IEnumerable<string> Sdl3SearchDirectories => Usable(StartupFolder) ? new[] { StartupFolder } : Array.Empty<string>();
     /// <summary>The 24% the game comes with (game.toml, [controller] deadzone).</summary>
     private const double GameDeadzone = 7849 / 32767.0;

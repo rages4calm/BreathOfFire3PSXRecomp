@@ -12,7 +12,7 @@ public sealed record FileEdit(string Path, byte[]? Original, string Revision, by
 /// </summary>
 public static class NativeConfig
 {
-    public const string SettingsFile = "settings.toml", GameFile = "bof3.ini", KeysFile = "keybinds.ini", PadFile = "input.ini", TitleFile = "game.toml", RoomFile = "archipelago.key";
+    public const string SettingsFile = "settings.toml", GameFile = "bof3.ini", KeysFile = "keybinds.ini", PadFile = "input.ini", MappingsFile = "controller-mappings.txt", TitleFile = "game.toml", RoomFile = "archipelago.key";
     public const string KeysPage = "Keyboard", KeyPrefix = "keys.", KeysSection = "player1";
     private const string FormatKey = "settings_format";
     private const long Format = 2;   // without it the game takes video.fast_boot for an old leftover and ignores it

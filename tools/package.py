@@ -38,7 +38,7 @@ OTHERS = {}                                        # the games of other countrie
 for country in ("japan", "france", "germany"):
     program = "BreathOfFire3" + country.capitalize()
     OTHERS[ROOT / "build" / (f"release-{country}" + "-linux" * LINUX)] = [program + ("" if LINUX else ".exe"), program + ".execution.json", f"game_{country}.toml"]
-PLAYERS = {"settings.toml", "bof3.ini", "input.ini", "keybinds.ini"}      # an update must not replace these
+PLAYERS = {"settings.toml", "bof3.ini", "input.ini", "controller-mappings.txt", "keybinds.ini"}      # an update must not replace these
 DISC = {".cue", ".bin", ".chd", ".iso", ".img", ".mcd", ".mcr", ".srm", ".sav", ".pst", ".ppf", ".xdelta", ".ips",
         ".bps", ".emi", ".str", ".xa", ".c", ".pdb", ".log", ".psxrpl"}
 

@@ -4,62 +4,65 @@
     "net8.0-windows7.0": {
       "Companion.Launcher.Core": {
         "type": "Direct",
-        "requested": "[0.21.4, 0.21.4]",
-        "resolved": "0.21.4",
-        "contentHash": "r3pP49Y1qKG8gmfo64xMEL/vndq6WzVmwu5ibm9gDPUkuu/8vXFyvN3dP7EPs9Xi8WZze2pQv6hfjdsvZUvn9A=="
+        "requested": "[0.25.0, 0.25.0]",
+        "resolved": "0.25.0",
+        "contentHash": "jSq5ZIUpD66xrLsZr9ql0twz7laWgXLXlWMuKSFvY4vGEVxLnGAt3IaSKVXG+RSG0tD2CsOg4US6em9cafESIw=="
       },
       "Companion.Launcher.Input": {
         "type": "Direct",
-        "requested": "[0.21.4, 0.21.4]",
-        "resolved": "0.21.4",
-        "contentHash": "wL1/DKLj8NugBS5avu2hlbZKHSJpmuyRog678/3Rlulqo0JQfxnfRS01Y0j9ssCEFe5KPB5ZP9paPpVPvLB5cw==",
+        "requested": "[0.25.0, 0.25.0]",
+        "resolved": "0.25.0",
+        "contentHash": "5unfCZXP1xe93Po1MinuL5N/0uYQpNrpZmKVPOPv7BW+odp16c5ExCKjAVfsZ9xIAtP+txl5RSIhQ0LmMq1Egg==",
         "dependencies": {
-          "Companion.Launcher.Core": "0.21.4"
+          "Companion.Launcher.Core": "0.25.0"
         }
       },
       "Companion.Launcher.RetroAchievements": {
         "type": "Direct",
-        "requested": "[0.21.4, 0.21.4]",
-        "resolved": "0.21.4",
-        "contentHash": "H86Q5q2VHnjJpjMsNs5Ql+MO15e5HzUv07xTfbfin/OGbND4feQlJ1rfMouQE1UIfenwoLr/UgQspSwJgz++sQ==",
+        "requested": "[0.25.0, 0.25.0]",
+        "resolved": "0.25.0",
+        "contentHash": "31/U7XZvrVNpjQ7dJIKiQI2R4d5dUQGINmk79x9AQn/zPkaIgv5hd9tJnmIU0wolNBMCCUqvAJNkADTziv5Rcg==",
         "dependencies": {
-          "Companion.Launcher.Core": "0.21.4"
+          "Companion.Launcher.Core": "0.25.0"
         }
       },
       "Companion.Launcher.Updates": {
         "type": "Direct",
-        "requested": "[0.21.4, 0.21.4]",
-        "resolved": "0.21.4",
-        "contentHash": "uZpMbVVKD4mgFuaogYFRCsTzHA4jF3VmnDgNvi0Qsl8fVjuPdelINOQfYNDY8m/31d7lNMlKYouO6xmyX27fAw=="
+        "requested": "[0.25.0, 0.25.0]",
+        "resolved": "0.25.0",
+        "contentHash": "cvH77tevpYCBcXEXj8yoHw6wWOrS/1C6yPlgHfFQvl6SrpCGRwFgBWWd7xrOjjS8BXVBo+8PwWZURNK9przY8w==",
+        "dependencies": {
+          "Companion.Launcher.Core": "0.25.0"
+        }
       },
       "Companion.Launcher.Windows": {
         "type": "Direct",
-        "requested": "[0.21.4, 0.21.4]",
-        "resolved": "0.21.4",
-        "contentHash": "9uW/5yodwnV2ZU3PMSz+7pmIxN8cz39D2XbtIS0s2DFsRAlK92MqkhJ9l+knhykaZEMctGnmuWRg1D/Xo7mn4Q==",
+        "requested": "[0.25.0, 0.25.0]",
+        "resolved": "0.25.0",
+        "contentHash": "FXXCjXjgQCuRaF1oXQbs2KRTbAHggXYtEKXnKqWRnEF8ADpWNOx06biUNEVovYpVHDnfHK77WXVNJ1SeXsi1+Q==",
         "dependencies": {
-          "Companion.Launcher.Core": "0.21.4",
-          "Companion.Launcher.Input": "0.21.4",
-          "Companion.Launcher.Languages": "0.21.4",
-          "Companion.Launcher.Music": "0.21.4",
-          "Companion.Launcher.RetroAchievements": "0.21.4",
-          "Companion.Launcher.Updates": "0.21.4"
+          "Companion.Launcher.Core": "0.25.0",
+          "Companion.Launcher.Input": "0.25.0",
+          "Companion.Launcher.Languages": "0.25.0",
+          "Companion.Launcher.Music": "0.25.0",
+          "Companion.Launcher.RetroAchievements": "0.25.0",
+          "Companion.Launcher.Updates": "0.25.0"
         }
       },
       "Companion.Launcher.Languages": {
         "type": "Transitive",
-        "resolved": "0.21.4",
-        "contentHash": "5+v8e4w4EXzaRQDwoAO/66f2CcrpKMcXReA4kvjb9dZ00ydzOpIwiAQimWD/BUNLKh915zAwOjp/D/ps44yTNA==",
+        "resolved": "0.25.0",
+        "contentHash": "/8407ecNywOPO1x8JyhQw7aArmhT7HyvforBJYhTe+WU90Tj0/IKmSHctazTaN9UX87S5/i6MIk3q99nV02nhQ==",
         "dependencies": {
-          "Companion.Launcher.Core": "0.21.4"
+          "Companion.Launcher.Core": "0.25.0"
         }
       },
       "Companion.Launcher.Music": {
         "type": "Transitive",
-        "resolved": "0.21.4",
-        "contentHash": "LSxwM/CWAjoPdLPDkV+rtAxhk53t1bCfCZwFYmRgssbvUvCWLq1Mm1aBMkJcH6fB+AADYVpmyJfSuEG1vyAKTw==",
+        "resolved": "0.25.0",
+        "contentHash": "wQVR58Bjcaorv9NAiRh3MF3apTQTJXnhwkvfwfLTkyNIPBlTFuiNx8Dp78RKUr7Vy+UN/FFwqeTj5go3asrDzw==",
         "dependencies": {
-          "Companion.Launcher.Core": "0.21.4"
+          "Companion.Launcher.Core": "0.25.0"
         }
       }
     }
