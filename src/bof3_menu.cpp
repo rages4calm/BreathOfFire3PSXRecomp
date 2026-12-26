@@ -381,7 +381,7 @@ void paint_map(int x, int right, int top, int low, int) {
     const int column = beside ? 150 : right - x, text_x = beside ? right - column + 12 : x + 10;
     int y = beside ? top + 10 : low - 58;
     g_map = {x, top, beside ? right - column - x : right - x + 10, (beside ? low : y - 6) - top};
-    if (t.empty) { g_map.w = 0; write(x + 10, top + 12, m.host && bof3_map_places().empty() ? "Walk around in a game, and it fills in." : "Nothing to show here.", kDim); return; }
+    if (t.empty) { g_map.w = 0; write(x + 10, top + 12, m.host && bof3_map_places().empty() ? "Walk around in a game, and it fills in." : t.soon ? "It starts once you walk around here." : "Nothing to show here.", kDim); return; }
     const auto line = [&](const std::string &s, uint32_t c) { write(text_x, y, s, c); y += 12; };
     for (const auto &s : wrap(t.name, beside ? 17 : 200)) line(s, kGold);
     if (beside) y += 6;

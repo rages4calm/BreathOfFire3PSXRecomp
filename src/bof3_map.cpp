@@ -50,7 +50,11 @@ std::bitset<kAreas> s_been;
 Place s_here, s_other;                                 /* where the party is, and a place somebody looks up */
 double s_view_x = 0, s_view_y = 0, s_view_k = 1, s_aim_x = 0, s_aim_y = 0;       /* the part of the picture shown last; where to look closer */
 bool s_aimed = false;
+struct Frame { int x = 0, y = 0, w = 0, h = 0; };
+struct Shown { int area = -1, x = -1, y = -1; bool operator==(const Shown &) const = default; };
 Bof3Picture s_picture;                                 /* of the place shown, kept while somebody looks at it */
+Shown s_pictured;                                      /* what it is of: the place, and where the party stood */
+Frame s_frame;                                         /* the part of it that is shown when nobody looks closer */
 int s_chosen = -1, s_x = -1, s_y = -1, s_still = 0, s_since = 0;
 
 bool bit(uint32_t at, int n) { return psx_mod_read_byte(at + n / 8) >> (n % 8) & 1; }
@@ -219,6 +223,8 @@ void look_again() {
 }
 
 const Place &shown() { return s_chosen >= 0 && s_chosen != s_here.area ? s_other : s_here; }
+/* Not at a camp or a fishing spot, nor in the first moments of the next place: s_here is still the one before. */
+bool present() { return s_here.area >= 0 && s_x >= 0 && psx_mod_read_half(kArea) == s_here.area; }
 bool seen(const Place &p, int x, int y) { return x >= 0 && y >= 0 && x < p.w && y < p.h && p.seen[(size_t)(y * p.w + x)]; }
 
 /* Places without a chest, which the randomizer does not name. */
@@ -243,6 +249,37 @@ const Bof3Map kMoreNames[] = {
 /* camps, fishing spots, the title and the like: nothing to explore */
 constexpr uint8_t kNoMap[] = {25, 30, 31, 53, 54, 89, 90, 129, 153, 154, 187, 191, 192, 193, 194, 199};
 
+bool no_map(int area) { return std::find(std::begin(kNoMap), std::end(kNoMap), area) != std::end(kNoMap); }
+
+/* Rooms, cellars and grounds of one place lie far apart on its map. The part the party stands in is what hangs together with
+ * their cell; without this a room was a speck beside the woods one had just left. */
+Frame part_of(const Place &p, const Bof3Picture &all, int x, int y) {
+    const Frame whole{0, 0, all.w, all.h};
+    std::vector<uint8_t> cells((size_t)(p.w * p.h), 0);
+    for (const Bof3Piece &q : p.scene.pieces) if (q.x < p.w && q.y < p.h) cells[(size_t)(q.y * p.w + q.x)] = 1;
+    if (x < 0 || y < 0 || x >= p.w || y >= p.h || !cells[(size_t)(y * p.w + x)]) return whole;
+    std::vector<int> next{y * p.w + x};
+    cells[(size_t)next[0]] = 2;
+    while (!next.empty()) {
+        const int cx = next.back() % p.w, cy = next.back() / p.w;
+        next.pop_back();
+        for (int j = std::max(0, cy - 1); j <= std::min(p.h - 1, cy + 1); ++j)
+            for (int i = std::max(0, cx - 1); i <= std::min(p.w - 1, cx + 1); ++i)
+                if (uint8_t &c = cells[(size_t)(j * p.w + i)]; c == 1) { c = 2; next.push_back(j * p.w + i); }
+    }
+    int left = all.w, top = all.h, right = 0, low = 0;
+    for (const Bof3Piece &q : p.scene.pieces) {
+        if (q.x >= p.w || q.y >= p.h || cells[(size_t)(q.y * p.w + q.x)] != 2) continue;
+        for (const auto &c : q.at) {
+            int sx, sy;
+            all.place(c[0] / 128.0 + 0.5, c[1] / 128.0 + 0.5, c[2], &sx, &sy);
+            left = std::min(left, sx); right = std::max(right, sx); top = std::min(top, sy); low = std::max(low, sy);
+        }
+    }
+    left = std::max(0, left - 4); top = std::max(0, top - 4); right = std::min(all.w, right + 4); low = std::min(all.h, low + 4);
+    return right > left && low > top ? Frame{left, top, right - left, low - top} : whole;
+}
+
 } // namespace
 
 const char *bof3_map_name(int area) {
@@ -255,7 +292,7 @@ void bof3_map_step() {
     const int area = psx_mod_read_half(kArea), level = psx_mod_read_byte(kRyuLevel);
     if (psx_mod_read_byte(kGameMode) != FIELD || psx_mod_read_half(kRequest) || !level || level >= 100 || area >= kAreas || !bof3_guide_on()) { s_still = 0; return; }
     if (++s_still < 12) return;                        /* the map is there and lit */
-    if (std::find(std::begin(kNoMap), std::end(kNoMap), area) != std::end(kNoMap)) return;
+    if (no_map(area)) return;
     std::lock_guard<std::mutex> lock(s_lock);
     const uint32_t game = bof3_playthrough(true);
     if (game != s_game) take_game(game);
@@ -291,8 +328,9 @@ Bof3MapText bof3_map_text(int area) {
     if (!s_game || bof3_playthrough(false) != s_game) return t;
     if (area >= 0 && area != s_here.area) read_place(other, area);
     const Place &p = area == -2 ? shown() : area == s_here.area ? s_here : other;
+    if (area == -2 && s_chosen < 0 && !present()) { t.soon = !no_map(psx_mod_read_half(kArea)); return t; }
     if (p.area < 0) return t;
-    t.name = bof3_map_name(p.area); t.world = p.world; t.here = p.area == s_here.area; t.empty = false;
+    t.name = bof3_map_name(p.area); t.world = p.world; t.here = p.area == s_here.area && present(); t.empty = false;
     for (const Thing &g : p.things) { Bof3Found &f = g.hidden ? t.spots : t.chests; ++f.all; f.had += taken(g); }
     return t;
 }
@@ -307,22 +345,25 @@ void bof3_map_draw(std::vector<uint32_t> &px, int w, int h, int size, bool close
     px.assign((size_t)w * h, 0xFF000000);
     std::lock_guard<std::mutex> lock(s_lock);
     const Place &p = shown();
-    const bool here = &p == &s_here && s_x >= 0;
-    if (p.area < 0) return;
-    if (s_picture.px.empty()) {
+    const bool here = &p == &s_here && present();
+    if (p.area < 0 || (s_chosen < 0 && !here)) return;
+    const Shown now{p.area, here ? s_x : -1, here ? s_y : -1};
+    if (s_picture.px.empty() || s_pictured != now) {
         const auto from = std::chrono::steady_clock::now();
         if (here) look_again();
         s_picture = bof3_scene_draw(p.scene);
+        s_pictured = now;
+        s_frame = here && s_chosen < 0 ? part_of(p, s_picture, s_x, s_y) : Frame{0, 0, s_picture.w, s_picture.h};
         if (everything()) std::fprintf(stderr, "[map] area %d: %zu pieces, %zu pictures, %d by %d, %.1f ms\n", p.area, p.scene.pieces.size(), p.scene.textures.size(), s_picture.w, s_picture.h,
                                        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count());
     }
     const Bof3Picture &all = s_picture;
     if (all.px.empty()) return;
-    /* The whole place, or so close that a dot of the game is a few dots of the screen. */
-    const double fit = std::min((double)w / all.w, (double)h / all.h), k = close ? std::max(2.0, std::ceil(fit)) * std::max(1, size / 3) : std::min(fit, (double)std::max(2, size));
+    /* The whole place, or the part of it where the party is, or so close that a dot of the game is a few dots of the screen. */
+    const double fit = std::min((double)w / s_frame.w, (double)h / s_frame.h), k = close ? std::max(2.0, std::ceil(fit)) * std::max(1, size / 3) : std::min(fit, (double)std::max(2, size));
     int sx, sy;
     const auto dots = [&](double x, double y, int up, int *to_x, int *to_y) { all.place(x, y, up, to_x, to_y); };
-    double mid_x = all.w / 2.0, mid_y = all.h / 2.0;
+    double mid_x = s_frame.x + s_frame.w / 2.0, mid_y = s_frame.y + s_frame.h / 2.0;
     const auto ground = [&](int x, int y) { return p.scene.height(x, y); };
     double party_x = mid_x, party_y = mid_y;
     if (here) { dots(s_x + 0.5, s_y + 0.5, ground(s_x, s_y), &sx, &sy); party_x = sx; party_y = sy; }
@@ -332,7 +373,7 @@ void bof3_map_draw(std::vector<uint32_t> &px, int w, int h, int size, bool close
     }
     if (close) { mid_x = party_x; mid_y = party_y; }
     const auto keep = [](double at, double all, double part) { return all <= part ? all / 2 : std::clamp(at, part / 2, all - part / 2); };
-    const double at_x = keep(mid_x + *pan_x / k, all.w, w / k), at_y = keep(mid_y + *pan_y / k, all.h, h / k);
+    const double at_x = close ? keep(mid_x + *pan_x / k, all.w, w / k) : mid_x, at_y = close ? keep(mid_y + *pan_y / k, all.h, h / k) : mid_y;
     *pan_x = close ? (int)std::lround((at_x - mid_x) * k) : 0; *pan_y = close ? (int)std::lround((at_y - mid_y) * k) : 0;
     const double x0 = at_x - w / k / 2, y0 = at_y - h / k / 2;
     s_view_x = x0; s_view_y = y0; s_view_k = k;
@@ -385,3 +426,13 @@ void bof3_map_draw(std::vector<uint32_t> &px, int w, int h, int size, bool close
     }
     if (here) { spot(s_x, s_y); mark(sx, sy, kParty, 7, 7); }
 }
+
+#if !defined(PSX_NO_DEBUG_TOOLS)
+/* For tests: "bof3.map" answers with the place it is in, where the party stands and how long it has stood still there. */
+static int command(const char *, char *out, int cap) {
+    std::lock_guard<std::mutex> lock(s_lock);
+    std::snprintf(out, (size_t)cap, "%d %d %d %d %d", s_here.area, s_x, s_y, s_still, present());
+    return 0;
+}
+[[maybe_unused]] static const int s_command = psx_mod_register_command("bof3.map", command);
+#endif

@@ -5,11 +5,11 @@
 #include <vector>
 
 struct Bof3Found { int all = 0, had = 0; };
-struct Bof3MapText { std::string name; Bof3Found chests, spots; int doors = 0, open = 0; bool world = false, here = false, empty = true; };
+struct Bof3MapText { std::string name; Bof3Found chests, spots; int doors = 0, open = 0; bool world = false, here = false, empty = true, soon = false; };      /* soon: once the party walks here */
 
 void bof3_map_step();                   /* from the vertical sync */
 void bof3_map_close();                  /* write what is new */
-void bof3_map_choose(int area);         /* the place to show, -1: where the party is */
+void bof3_map_choose(int area);         /* the place to show, all of it; -1: where the party is */
 int bof3_map_chosen();
 std::vector<int> bof3_map_places();     /* everywhere the party has been */
 Bof3MapText bof3_map_text(int area = -2);                /* -2: the chosen one */
