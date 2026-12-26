@@ -1,5 +1,9 @@
 # Changes in each version
 
+## Next version (not released yet)
+
+- **Android and Linux:** a disc chosen with **Browse** on the page **Disc** is saved at once. In 0.5.0 it was only saved when you went to another page, and lost if you closed the app before that.
+
 ## 0.5.0
 
 **The French disc works.** Choose your own French disc (SLES-01319) on the page **Disc** and play the whole game in French, on Windows, Linux and Android, with everything the Japanese game got: loading in moments, widescreen, sharp 3D, smooth motion, save states, rewind, comfort, cheats, fixes, map, guide, jukebox and timer.

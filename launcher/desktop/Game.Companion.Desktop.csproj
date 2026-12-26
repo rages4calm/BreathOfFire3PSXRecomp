@@ -25,11 +25,11 @@
     <EmbeddedResource Include="../../game_france.toml" LogicalName="game_france.toml" />
     <EmbeddedResource Include="../../docs/images/logo.png" LogicalName="logo.png" />
     <EmbeddedResource Include="../scene.jpg" LogicalName="scene.jpg" />
-    <PackageReference Include="Companion.Launcher.Core" Version="[0.21.2]" />
-    <PackageReference Include="Companion.Launcher.Avalonia" Version="[0.21.2]" />
-    <PackageReference Include="Companion.Launcher.Input" Version="[0.21.2]" />
-    <PackageReference Include="Companion.Launcher.Updates" Version="[0.21.2]" />
-    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.21.2]" />
+    <PackageReference Include="Companion.Launcher.Core" Version="[0.21.3]" />
+    <PackageReference Include="Companion.Launcher.Avalonia" Version="[0.21.3]" />
+    <PackageReference Include="Companion.Launcher.Input" Version="[0.21.3]" />
+    <PackageReference Include="Companion.Launcher.Updates" Version="[0.21.3]" />
+    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.21.3]" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The Android launcher without Android: its real pages, rows and saving, with files picked the way Android hands them
        over (no path, only a stream). Run from this folder: BOF3_TRACK1=<Track 1 of your disc, .bin> dotnet run -c Release
+       BOF3_OTHER_TRACK1=<another country's disc> also changes the disc on the page Disc.
        BOF3_PICTURES=<folder> also saves the pages as pictures. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -18,11 +19,11 @@
     <EmbeddedResource Include="../../../game_france.toml" LogicalName="game_france.toml" />
     <EmbeddedResource Include="../../../docs/images/logo.png" LogicalName="logo.png" />
     <EmbeddedResource Include="../../scene.jpg" LogicalName="scene.jpg" />
-    <PackageReference Include="Companion.Launcher.Core" Version="[0.21.2]" />
-    <PackageReference Include="Companion.Launcher.Avalonia" Version="[0.21.2]" />
-    <PackageReference Include="Companion.Launcher.Input" Version="[0.21.2]" />
-    <PackageReference Include="Companion.Launcher.Updates" Version="[0.21.2]" />
-    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.21.2]" />
+    <PackageReference Include="Companion.Launcher.Core" Version="[0.21.3]" />
+    <PackageReference Include="Companion.Launcher.Avalonia" Version="[0.21.3]" />
+    <PackageReference Include="Companion.Launcher.Input" Version="[0.21.3]" />
+    <PackageReference Include="Companion.Launcher.Updates" Version="[0.21.3]" />
+    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.21.3]" />
     <PackageReference Include="Avalonia.Headless" Version="12.1.6" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
