@@ -92,6 +92,9 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
 
 <table>
   <tr>
+    <td colspan="2" align="center"><img src="docs/images/esc-map.png" alt="In-game settings: the map of Wyndia, drawn from the game's own tiles"><br><b>Map</b>, here with all of Wyndia explored</td>
+  </tr>
+  <tr>
     <td width="50%" align="center"><img src="docs/images/esc-picture.png" alt="In-game settings: Picture"><br><b>Picture</b></td>
     <td width="50%" align="center"><img src="docs/images/esc-comfort.png" alt="In-game settings: Comfort"><br><b>Comfort</b></td>
   </tr>
@@ -348,7 +351,7 @@ a copy** does the opposite. Save states from emulators don't work.
 
 **Is there a better translation of the script?** Not in here. The original English is the default. You can add a fan translation you have.
 
-**Can I play in French or German?** Not from a European disc yet. A fan translation made for the USA disc can be added.
+**Can I play in Japanese, French or German?** Not from a Japanese or European disc yet: those are other builds of the game, and only the USA disc works. A fan translation made for the USA disc can be added.
 
 **Do achievements work?** They are built in, in Casual mode, and were tested with a stand-in for the site only. Hardcore is not possible with save states and rewind. If one unlocks for you, please tell us.
 
