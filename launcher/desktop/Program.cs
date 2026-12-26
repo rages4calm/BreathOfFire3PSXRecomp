@@ -1,6 +1,9 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Companion.Launcher.Avalonia;
 using Companion.Launcher.Core;
 
@@ -17,6 +20,15 @@ internal static class Program
             else rest.Add(args[i]);
         args = rest.ToArray();
         if (DirectPlay.IsRequested(args) && DirectPlay.Run(new LauncherController(new GameAdapter(gameFolder: game)), Console.Error) is { } exitCode) { Environment.ExitCode = exitCode; return; }
+        // What the button Move the game does, without its question: tools/linux/check_start.sh uses it. The window then opens and
+        // starts again from the new folder, as after the button.
+        string? movedTo = null;
+        if (args is ["--move-game", var place])
+        {
+            try { var adapter = new GameAdapter(gameFolder: game); Console.WriteLine(adapter.MoveTo(GameAdapter.Original, place, null, CancellationToken.None)); movedTo = adapter.CurrentFolder(GameAdapter.Original); }
+            catch (InvalidOperationException error) { Console.Error.WriteLine(error.Message); Environment.ExitCode = 1; return; }
+            args = Array.Empty<string>();
+        }
         FileQuestions.Open = async (owner, title, kind, extensions) =>
         {
             if (TopLevel.GetTopLevel(owner as Visual) is not { } window) return null;
@@ -35,8 +47,15 @@ internal static class Program
             var folders = await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title });
             return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
         };
+        FileQuestions.StartAgain = folder => DispatcherTimer.RunOnce(() =>
+        {
+            // It goes on in the new folder. The game's place is noted down, so a start by hand works too.
+            try { using var next = Process.Start(new ProcessStartInfo(Path.Combine(folder, Path.GetFileName(Environment.ProcessPath)!)) { WorkingDirectory = folder, UseShellExecute = false }); }
+            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException) { Console.Error.WriteLine(error.Message); return; }
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime app) app.Shutdown();
+        }, TimeSpan.FromSeconds(2));
         CompanionApp.AdapterFactory = () => new GameAdapter(gameFolder: game);
-        AppBuilder.Configure<CompanionApp>().UsePlatformDetect().WithInterFont().StartWithClassicDesktopLifetime(args);
+        AppBuilder.Configure<CompanionApp>().UsePlatformDetect().WithInterFont().AfterSetup(_ => { if (movedTo is not null) Dispatcher.UIThread.Post(() => FileQuestions.StartAgain(movedTo)); }).StartWithClassicDesktopLifetime(args);
     }
 
     /// <summary>Linux file names tell big letters from small ones.</summary>

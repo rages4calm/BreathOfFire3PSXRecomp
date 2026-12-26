@@ -38,6 +38,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     {
         StartupFolder = startup.Folder;
         if (OperatingSystem.IsLinux()) BringAppImageSaves(Environment.GetEnvironmentVariable("APPIMAGE"), startup.Folder);
+        if (OperatingSystem.IsLinux() && MoveGame.Note is not null) _ = Task.Run(() => FinishMove());     // it may wait for the Companion that moved the game to close
         this.options = options;
         this.hacks = hacks;
         disc = new(gameTomls, new FileHashCache(Path.Combine(DataRoot, GameId, "disc-hashes.json")), HostPlatform.Mobile ? null : Path.Combine(DataRoot, GameId, "disc"));
@@ -79,7 +80,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         {
             OptionDefinition.FilePath(DiscId, DiscPage, "Your disc", "", PathPicker.File("PlayStation discs", "cue", "bin", "chd"),
                 HostPlatform.Mobile ? DiscCheck.Any + ". The app makes a copy of about 440 MB for itself." : DiscCheck.Any + ". It is only read, never changed."),
-            OptionDefinition.FolderPath(FolderId, DiscPage, "Game folder", folder, "The folder holding the game. Normally already set."),
+            OptionDefinition.FolderPath(FolderId, DiscPage, "Game folder", folder, MoveGame.Note is null ? "The folder holding the game. Normally already set." : "The folder the game is in. To have it on another drive, press Move the game."),
         };
         rows.AddRange(HackRows(hacks));
         rows.AddRange(options.All.Select(entry => entry.Row));
@@ -157,6 +158,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     {
         var errors = new List<string>(NativeConfig.Problems(values));
         if (!Path.IsPathFullyQualified(Text(values, FolderId) ?? "")) errors.Add($"Game folder: enter the full path of the folder holding {GameProcess.ExeName}.");
+        else if (MoveGame.Note is not null && Text(values, FolderId) is { } folder && Directory.Exists(folder) && !HoldsGame(folder)) errors.Add("Game folder: the game is not in " + folder + ". To put it there, press Move the game and choose that folder.");
         if (Text(values, DiscId) is { Length: > 0 } path && !Path.IsPathFullyQualified(path)) errors.Add("Your disc: enter the full path of the .cue, .bin or .chd file.");
         return errors;
     }

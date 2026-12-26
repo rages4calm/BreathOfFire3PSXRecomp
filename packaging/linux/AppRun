@@ -2,25 +2,64 @@
 # Breath of Fire III AppImage. With no arguments: the Breath of Fire III Companion (the launcher). With arguments: the game
 # itself, straight from the image (RecompLauncher starts it like this and names its own data folder with --data-dir).
 here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)/game"
-home="${RECOMPLAUNCHER_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}}/breath-of-fire-3-recomp"
+shared="${RECOMPLAUNCHER_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}}"
+
+version() { cat "$1/VERSION" 2>/dev/null; }
+newest() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" = "$1" ]; }
+# The game folder $1, or the newest of those the Companion's own updater put beside it ("$1 0.7.1"). Nothing when there is none.
+game_at() {
+    [ -n "$1" ] || return 1
+    found=""; [ -f "$1/VERSION" ] && found="$1"
+    for other in "$1 "*/; do
+        if [ -f "$other/VERSION" ] && newest "$(version "$other")" "$(version "$found")"; then found="${other%/}"; fi
+    done
+    [ -n "$found" ] && printf '%s' "$found"
+}
+# An AppImage is opened from a desktop, where nobody sees a terminal.
+tell() {
+    echo "Breath of Fire III: $1" >&2
+    [ -n "$DISPLAY$WAYLAND_DISPLAY" ] || return 0
+    if command -v kdialog >/dev/null 2>&1; then kdialog --title "Breath of Fire III" --error "$1"
+    elif command -v zenity >/dev/null 2>&1; then zenity --error --title "Breath of Fire III" --text "$1"; fi 2>/dev/null
+}
+
+# An AppImage cannot be written to, and the Companion keeps settings and saves beside the game, so the game gets a folder of
+# its own (about 510 MB). First of all where it is now: the place noted down, beside this AppImage, or the player's data folder,
+# where every version up to 0.7.0 put it. A new one goes beside the AppImage: the player chose that drive.
+note="$shared/breath-of-fire-3-recomp.place"
+usual="$shared/breath-of-fire-3-recomp"
+beside=""; place=""
+if [ -z "$RECOMPLAUNCHER_DATA" ]; then
+    if [ -n "$APPIMAGE" ]; then beside="$(dirname "$(readlink -f "$APPIMAGE")")/Breath of Fire III Recomp"; fi
+    place="$(sed -n 1p "$note" 2>/dev/null)"
+fi
+home="$(game_at "$place" || game_at "$beside" || game_at "$usual")"
+if [ -z "$home" ]; then
+    home="$usual"
+    if [ -n "$beside" ] && [ -w "$(dirname "$beside")" ]; then home="$beside"; fi
+    # On a drive or card that is out: a new, empty game would look as if every save were lost.
+    if [ $# -eq 0 ] && [ -n "$place" ] && [ ! -d "$(dirname "$place")" ]; then
+        tell "Your game is in $place, and that drive or card is not there. Put it in and start again. To begin anew instead, delete the file $note."
+        exit 1
+    fi
+fi
+
 if [ $# -gt 0 ]; then
     # Nothing can be written beside the game in an image: without a folder from the caller, the Companion's is the one.
     [ -n "$RECOMPLAUNCHER_DATA$RECOMP_DATA_DIR" ] || export RECOMP_DATA_DIR="$home"
     exec "$here/BreathOfFire3PSXRecomp" "$@"
 fi
 
-# An AppImage cannot be written to, and the Companion keeps settings and saves beside the game. So the game lives in the
-# player's own data folder; a newer AppImage replaces the program files there and touches nothing else. The Companion's
-# own updater puts a new version in a folder beside the old one, so the newest of those is the one to use.
-version() { cat "$1/VERSION" 2>/dev/null; }
-newest() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" = "$1" ]; }
-for other in "$home "*/; do
-    if [ -f "$other/VERSION" ] && newest "$(version "$other")" "$(version "$home")"; then home="${other%/}"; fi
-done
+# A newer AppImage replaces the program files there and touches nothing else.
 if newest "$(version "$here")" "$(version "$home")"; then
-    # VERSION goes last: after a copy that was cut short, the same folder is chosen again and the copy starts over.
+    # VERSION goes last: after a copy that was cut short, the copy starts over.
     mkdir -p "$home" && ( cd "$here" && for item in *; do
         [ "$item" = VERSION ] || cp -R "$item" "$home/" || exit 1; done ) && cp "$here/VERSION" "$home/" || {
-        echo "Breath of Fire III: could not write to $home" >&2; exit 1; }
+        tell "The game could not be put in $home. It needs about 510 MB of free space there. To have it on another drive, put this AppImage there."; exit 1; }
+fi
+if [ -z "$RECOMPLAUNCHER_DATA" ]; then
+    # The second line, if any, is the folder the game was moved from; the Companion removes it.
+    if [ "$place" != "$home" ]; then mkdir -p "$shared" && printf '%s\n' "$home" > "$note"; fi
+    export BOF3_PLACE_NOTE="$note"      # the Companion can move the game, and writes the new place there
 fi
 exec "$home/Breath of Fire III Companion"

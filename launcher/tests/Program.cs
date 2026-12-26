@@ -767,6 +767,54 @@ try
         Check(File.ReadAllBytes(At("card1.mcd")).SequenceEqual(newer) && !File.Exists(At("openbios/state_8014AA0C_slot00.pst")) && File.ReadAllBytes(Path.Combine(beside, "card1.mcd")).SequenceEqual(mine), "never over a card with saves, and the old one stays");
     }
 
+    // ---- the game an AppImage unpacked moves to another folder
+    {
+        var here = NewGame("move-from");
+        // profile: the one from above
+        var data = Path.Combine(root, "move-data");
+        var note = Path.Combine(data, "note.place");
+        void Put(string name, string text) { Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(here, name))!); File.WriteAllText(Path.Combine(here, name), text); }
+        Put("VERSION", "0.7.1"); Put("saves/openbios/state.pst", "a state"); Put("own disc.cue", "x");
+        Put("bof3.ini", "[picture]\npack = " + Path.Combine(here, "pictures", "mine") + "\n");
+        GameAdapter At(string folder) => new(data, folder);
+        var chosen = Path.Combine(root, "move-to"); Directory.CreateDirectory(chosen); File.WriteAllText(Path.Combine(chosen, "someone's.txt"), "stays");
+        Check(At(here).Tools.All(tool => tool.Id != GameAdapter.MoveId), "no Move the game without the AppImage");
+        Environment.SetEnvironmentVariable(MoveGame.NoteVariable, note);
+        try
+        {
+            var adapter = At(here);
+            Check(adapter.Tools.Any(tool => tool.Id == GameAdapter.MoveId), "Move the game with the AppImage");
+            var values = new Dictionary<string, JsonElement>(adapter.ReadSettings(profile).Values) { [GameAdapter.FolderId] = OptionValue.From(chosen) };
+            Check(adapter.ValidateCustom(profile, values).Any(error => error.Contains("Move the game")), "a game folder without the game says how to move it");
+            values[GameAdapter.FolderId] = OptionValue.From(here); values[GameAdapter.DiscId] = OptionValue.From(Path.Combine(here, "own disc.cue"));
+            adapter.ApplySettings(profile, values, adapter.ReadSettings(profile).Revision);
+            string? Refused(string to, Func<string, bool>? starts = null) { try { adapter.MoveTo(profile, to, null, default, starts ?? (_ => true)); return null; } catch (InvalidOperationException error) { return error.Message; } }
+            Check(Refused(here)?.Contains("outside") == true && Directory.GetFiles(here).Length > 3, "not into itself");
+            var target = Path.Combine(chosen, MoveGame.FolderName);
+            Check(Refused(chosen, _ => false)?.Contains("cannot be started") == true && !Directory.Exists(target) && !File.Exists(note), "a drive that starts no programs: nothing changed");
+            Directory.CreateDirectory(target); File.WriteAllText(Path.Combine(target, "x"), "y");
+            Check(Refused(chosen)?.Contains("not empty") == true && File.Exists(Path.Combine(target, "x")), "never over something else");
+            Directory.Delete(target, true);
+
+            Check(adapter.MoveTo(profile, chosen, null, default, _ => true).Contains(target), "moved");
+            Check(File.ReadAllText(Path.Combine(target, "saves", "openbios", "state.pst")) == "a state" && File.ReadAllText(Path.Combine(chosen, "someone's.txt")) == "stays", "the saves came along");
+            Check(File.ReadAllText(Path.Combine(target, "bof3.ini")).Contains(Path.Combine(target, "pictures", "mine")), "a setting that named a file in the old folder names the new one");
+            Check(File.ReadAllLines(note).SequenceEqual(new[] { target, here }) && GameAdapter.HoldsGame(here), "the note has both folders, and the old one is still whole");
+            Check(GameAdapter.SamePath(adapter.CurrentFolder(profile), target), "from now on it plays from the new folder");
+            Check(MoveGame.Finish(note, here, _ => false) is null && GameAdapter.HoldsGame(here), "the old Companion removes nothing");
+            Check(MoveGame.Finish(note, target, _ => true) is null && GameAdapter.HoldsGame(here), "nothing is removed while something runs there");
+            var next = At(target);
+            next.FinishMove(_ => false);
+            Check(!Directory.Exists(here) && GameAdapter.HoldsGame(target) && File.ReadAllLines(note).SequenceEqual(new[] { target }), "the new one removes the old folder");
+            var after = next.ReadSettings(profile).Values;
+            Check(after[GameAdapter.DiscId].GetString() == Path.Combine(target, "own disc.cue") && after[GameAdapter.FolderId].GetString() == target, "the disc in that folder is still chosen");
+            Check(!File.ReadAllText(Directory.GetFiles(data, "settings.json", SearchOption.AllDirectories).Single()).Contains(GameAdapter.FolderId), "after an update the launcher follows its own folder again");
+            var empty = Path.Combine(root, "move-empty"); Directory.CreateDirectory(empty);
+            Check(MoveGame.Target(empty) == empty, "an empty folder is taken as it is");
+        }
+        finally { Environment.SetEnvironmentVariable(MoveGame.NoteVariable, null); }
+    }
+
     // ---- an update keeps everything the player made
     {
         var parent = Path.Combine(root, "installs");

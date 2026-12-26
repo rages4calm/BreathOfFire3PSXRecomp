@@ -88,10 +88,29 @@ show zip "$folder/Breath of Fire III Companion"
 head -c 131072 /dev/zero > "$work/card1.mcd"; printf 'MC' | dd of="$work/card1.mcd" conv=notrunc 2>/dev/null
 printf '\121\0\0\0\0\040\0\0\377\377BASLUS-00422A' | dd of="$work/card1.mcd" bs=1 seek=128 conv=notrunc 2>/dev/null
 APPIMAGE="$work/game.AppImage" show image "$root/AppRun"
-home="$HOME/.local/share/breath-of-fire-3-recomp"
-[ "$(cat "$home/VERSION" 2>/dev/null)" = "$version" ] && [ -x "$home/BreathOfFire3PSXRecomp" ] && ok "the AppImage put the game in the player's data folder" || bad "no game in $home"
+home="$work/Breath of Fire III Recomp"; old="$HOME/.local/share/breath-of-fire-3-recomp"
+[ "$(cat "$home/VERSION" 2>/dev/null)" = "$version" ] && [ -x "$home/BreathOfFire3PSXRecomp" ] && ok "the AppImage put the game beside itself" || bad "no game in $home"
+[ ! -e "$old" ] && [ "$(du -sk "$HOME" | cut -f1)" -lt 20000 ] && ok "and nothing big in the home folder" || { bad "the home folder has grown:"; du -ak "$HOME" | sort -rn | head -5 | sed 's/^/      /'; }
 [ "$(sha256sum < "$work/card1.mcd")" = "$(sha256sum < "$home/saves/card1.mcd")" ] && ok "the save beside the AppImage was brought there" || bad "the save beside the AppImage was not brought to $home/saves"
 # As the Companion starts the game there. APPIMAGE is still set, and must not lead the game to the folder of the .AppImage.
 APPIMAGE="$work/game.AppImage" LIBGL_ALWAYS_SOFTWARE=1 timeout 60 "$home/BreathOfFire3PSXRecomp" --hidden-window --no-launcher --data-dir "$home" > "$work/started.log" 2>&1
 grep -q "loaded game config $home/game.toml" "$work/started.log" && ok "the game finds its own files" || { bad "the game does not find its own files"; head -30 "$work/started.log" | sed 's/^/      /'; }
+
+# A player of 0.7.0 or older has the game in the home folder. It stays there, until Move the game puts it on another drive.
+mkdir -p "$(dirname "$old")"; mv "$home" "$old"; note="$HOME/.local/share/breath-of-fire-3-recomp.place"; rm -f "$note"
+APPIMAGE="$work/game.AppImage" show before "$root/AppRun"
+[ "$(cat "$note" 2>/dev/null)" = "$old" ] && [ ! -e "$home" ] && ok "a game in the home folder stays the one in use" || bad "the game in the home folder is not used"
+mkdir -p "$work/SD Card"; new="$work/SD Card"; (cd "$old" && find . -type f ! -name '.*' | sort) > "$work/files before"
+BOF3_PLACE_NOTE="$note" LIBGL_ALWAYS_SOFTWARE=1 timeout 90 "$old/Breath of Fire III Companion" --move-game "$new" > "$work/moved.log" 2>&1; code=$?
+[ $code = 0 ] && ok "the game moves: $(head -1 "$work/moved.log")" || { bad "the game does not move ($code)"; sed 's/^/      /' "$work/moved.log" | head -20; }
+for _ in $(seq 40); do [ -e "$old" ] || break; sleep 1; done
+running=""; for p in /proc/[0-9]*; do [ "$(readlink "$p/exe" 2>/dev/null)" = "$new/Breath of Fire III Companion" ] && running=yes; done
+[ -n "$running" ] && ok "the launcher runs again from the new folder" || bad "the launcher does not run from the new folder"
+[ ! -e "$old" ] && ok "the old folder is gone" || bad "the old folder is still there"
+(cd "$new" && find . -type f ! -name '.*' | sort) > "$work/files after"; lost="$(comm -23 "$work/files before" "$work/files after")"
+[ -z "$lost" ] && [ -s "$work/files before" ] && ok "every file came along" || bad "missing after the move: $(echo "$lost" | head -5)"
+[ "$(sha256sum < "$work/card1.mcd")" = "$(sha256sum < "$new/saves/card1.mcd")" ] && ok "the save too" || bad "the save did not come along"
+pkill -f 'Breath of Fire III Companion' 2>/dev/null; sleep 1
+APPIMAGE="$work/game.AppImage" show moved "$root/AppRun"
+[ ! -e "$old" ] && [ ! -e "$home" ] && [ "$(cat "$note")" = "$new" ] && ok "the AppImage opens the moved game" || bad "the AppImage does not open the moved game"
 echo "== $fails failed"; [ $fails = 0 ]

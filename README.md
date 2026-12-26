@@ -151,6 +151,7 @@ The game needs a graphics card with OpenGL 3.3. **No BIOS file is needed.**
 Updates come from the Companion's **Updates** page and keep your saves and settings.
 
 **Linux and Steam Deck:** open `BreathOfFire3-x.y.z-Linux-x64.AppImage`, or unzip `breathoffire3-x.y.z-linux-x64.zip`. Nothing else has to be installed.
+The AppImage puts the game (about 510 MB) in a folder beside itself, so put it on the drive you want first, such as the SD card.
 More in [docs/LINUX.md](docs/LINUX.md).
 
 **Android:** open `breathoffire3-x.y.z-android-arm64.apk` on the phone or tablet, and choose your disc in the app. [What to know first](#android), and more in [docs/ANDROID.md](docs/ANDROID.md).
@@ -409,7 +410,7 @@ interpreter, and the console's picture and sound chips are recreated in software
 
 ### Saves
 
-**Where are my saves?** In the `saves` folder beside the game: `card1.mcd` and `card2.mcd` are the two memory cards. With the Linux AppImage they are in `~/.local/share/breath-of-fire-3-recomp`, and from RecompLauncher in its own data folder.
+**Where are my saves?** In the `saves` folder beside the game: `card1.mcd` and `card2.mcd` are the two memory cards. With the Linux AppImage they are in the folder `Breath of Fire III Recomp` beside the AppImage ([versions up to 0.7.0](docs/LINUX.md#where-the-game-is): `~/.local/share/breath-of-fire-3-recomp`), and from RecompLauncher in its own data folder.
 
 **Can I use my save from an emulator or a real memory card?** Yes. Companion, **Tools**, **Memory card 1: use a card file**. It takes `.mcr`, `.mcd`, `.mc`, `.srm`, `.gme` and `.vmp`. **Save
 a copy** does the opposite. Save states from emulators don't work.

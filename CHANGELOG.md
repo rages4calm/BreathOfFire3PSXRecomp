@@ -1,5 +1,13 @@
 # Changes in each version
 
+## 0.7.1
+
+**Linux and Steam Deck: the game goes where you want it.** The AppImage used to put the game, about 510 MB, in the home folder, wherever you kept the AppImage.
+
+- **New players:** it now goes in the folder **Breath of Fire III Recomp** beside the AppImage. Put the AppImage on the drive you want, such as the SD card, and open it there.
+- **If you play already:** your game stays where it is. **Move the game** on the page **Disc** puts it in the folder you choose, with saves and settings, and removes the old one.
+- Without enough free space, or with the drive missing, the AppImage now says so in a window.
+
 ## 0.7.0
 
 **The German disc works.** Choose your own German disc (SLES-01320) on the page **Disc** and play the whole game in German, on Windows, Linux and Android.
