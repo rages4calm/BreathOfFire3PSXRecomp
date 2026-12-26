@@ -8,6 +8,7 @@
 - Buttons are as on that disc: circle says yes, cross goes back. **Yes and back buttons** on the page **Game** now works for both games.
 - Only with the American disc for now: hacks and translations, the page **Definitive**, randomizer, Archipelago, RetroAchievements, read aloud and clear descriptions. They are greyed out and say why.
 - It is new, so please keep more than one save and tell us what breaks.
+- **Text speed Fast and Instant** could freeze a scene for good: the lift at Mount Boumore, where the talking was over before the camera had arrived. Fixed, and in every other scene that works that way.
 - A disc whose `.cue` file names tracks that are not there is put right by the launcher, for both games.
 
 ## 0.3.0

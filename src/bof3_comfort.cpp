@@ -16,7 +16,9 @@
 #include "mod_plugins.h"
 #include "cpu_state.h"
 #include <algorithm>
+#include <bitset>
 #include <cstdio>
+#include <iterator>
 
 bool bof3_definitive_quiet(CPUState *cpu);             /* bof3_definitive.cpp */
 void bof3_cheats_step(CPUState *cpu);                  /* bof3_cheats.cpp */
@@ -28,6 +30,9 @@ constexpr uint32_t kVSync = us(0x80174700);                /* VSync(2) in SYS_Ma
 constexpr uint32_t kMain = us(0x8014AAC8), kMainEnd = us(0x8014ACA0);
 constexpr uint32_t kRunText = us(0x8015083C);              /* UI_MessageRunScript: writes one letter */
 constexpr uint32_t kMessage = us(0x801490A0);              /* g_UIMessageState: state, ..., flags at 4, count at 6 */
+constexpr uint32_t kCounterIs = us(0x8015BA50);            /* Game_ScriptVarIsEqual: a script waits for a counter of the scene */
+constexpr uint32_t kCounterUp = us(0x8015BA84);            /* Game_ScriptVarInc */
+constexpr uint32_t kCounters = us(0x80146864), kArea = us(0x80143F00);      /* g_ScriptVars, four of them; g_GameAreaId */
 constexpr uint32_t kCanStart = us(0x801B3EB0);             /* Area_EncounterCanStart: asked after every step */
 constexpr uint32_t kThreshold = us(0x80145FB8);            /* g_EncounterStepThreshold: steps until the next battle */
 constexpr uint32_t kBattle = us(0x801462E0);               /* g_Battle: the first byte is the part of the battle */
@@ -210,6 +215,74 @@ int run_text(CPUState *cpu) {
     return 1;
 }
 
+/* A scene is played by many small scripts, one for each person and one for the camera. They keep step by a counter: one
+ * says "I am done" and adds 1, another waits until it is exactly 11. With faster text the talking can add 1 again while
+ * the camera is still on its way. It then waits for a number that has passed, and the scene never goes on (the lift of
+ * Mount Boumore). So with faster text a script that was there for an earlier number, and finds that the one it waits
+ * for has been and gone, goes on. */
+struct Counter {
+    uint8_t now = 0;
+    uint32_t round = 1;                                    /* a new one each time the counter goes back */
+    std::bitset<256> been;
+} counters[4];
+struct Follower { uint32_t script = 0, text = 0, round = 0; uint8_t at = 0; };
+Follower followers[4][48];
+unsigned next_follower;
+uint32_t counters_area = ~0u;
+
+Counter &look(unsigned which) {
+    if (const uint32_t area = psx_mod_read_half(kArea); area != counters_area) {
+        counters_area = area;
+        for (auto &c : counters) ++c.round, c.been.reset();
+    }
+    Counter &c = counters[which];
+    const uint8_t now = psx_mod_read_byte(kCounters + which);
+    if (now < c.now) ++c.round, c.been.reset();
+    c.been.set(c.now = now);
+    return c;
+}
+
+/* The script that is asking: where it is kept, and its text. 0 if this was not called by a script at all. */
+Follower *follower(CPUState *cpu, unsigned which, uint32_t at, bool add) {
+    const uint32_t script = cpu->gpr[16], text = cpu->gpr[18];
+    if ((script >> 21) != (0x80000000u >> 21) || text + psx_mod_read_half(script + 10) != at) return nullptr;
+    for (auto &f : followers[which]) if (f.script == script && f.text == text) return &f;
+    if (!add) return nullptr;
+    Follower &f = followers[which][next_follower++ % std::size(followers[which])];
+    f = {script, text, 0, 0};
+    return &f;
+}
+
+int counter_is(CPUState *cpu) {
+    if (!s_text.now()) return 0;
+    const uint32_t at = cpu->gpr[4];
+    const unsigned which = psx_mod_read_byte(at) >> 2 & 3;
+    const uint8_t wanted = psx_mod_read_byte(at + 1);
+    const Counter &c = look(which);
+    if (Follower *f = follower(cpu, which, at, c.now == wanted)) {
+        const bool late = c.now > wanted && c.been[wanted] && f->round == c.round && f->at < wanted;
+        if (c.now == wanted || late) f->round = c.round, f->at = wanted;
+        if (late) {
+            std::fprintf(stderr, "[bof3] scene: a script came late for %u, the counter is at %u\n", wanted, c.now);
+            cpu->gpr[2] = 1;                               /* what the game answers when it is that number */
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int counter_up(CPUState *cpu) {
+    if (!s_text.now()) return 0;
+    const uint32_t at = cpu->gpr[4];
+    const unsigned which = psx_mod_read_byte(at) >> 2 & 3;
+    look(which);
+    Follower *f = follower(cpu, which, at, true);
+    func_override_call_original(cpu);
+    const Counter &c = look(which);
+    if (f) f->round = c.round, f->at = c.now;
+    return 1;
+}
+
 /* Random battles: the game counts steps up to a number it has rolled. That number is changed while it looks. */
 int can_start(CPUState *cpu) {
     if (bof3_definitive_quiet(cpu)) {
@@ -343,6 +416,8 @@ struct Register {
     Register() {
         func_override_add("bof3.comfort.battle", kVSync, vsync, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.text", kRunText, run_text, FO_CREDIT_SELF);
+        func_override_add("bof3.comfort.counter.is", kCounterIs, counter_is, FO_CREDIT_SELF);
+        func_override_add("bof3.comfort.counter.up", kCounterUp, counter_up, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.encounters", kCanStart, can_start, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.enemy.panel", kEnemyPanel, enemy_panel, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.enemy.row", kEnemyRow, enemy_panel, FO_CREDIT_SELF);
