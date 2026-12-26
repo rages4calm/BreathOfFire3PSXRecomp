@@ -17,6 +17,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <shellapi.h>
 #include <process.h>
 #else
 #include <unistd.h>
@@ -51,16 +52,18 @@ void bof3_other_disc() {
     if (bof3_started_with("--version")) return;
     try {
 #ifdef _WIN32
-        if (!__wargv) return;
+        int count = 0;
+        wchar_t **given = CommandLineToArgvW(GetCommandLineW(), &count);
+        if (!given) return;
         fs::path disc;
-        for (int i = 1; i + 1 < __argc; ++i) if (!wcscmp(__wargv[i], L"--disc")) disc = __wargv[i + 1];
+        for (int i = 1; i + 1 < count; ++i) if (!wcscmp(given[i], L"--disc")) disc = given[i + 1];
         wchar_t self[4096];
         const DWORD length = GetModuleFileNameW(nullptr, self, 4096);
         if (disc.empty() || !length || length == 4096) return;
         const fs::path other = fs::path(self).parent_path() / L"BreathOfFire3Japan.exe";
         if (!fs::exists(other) || !japanese(disc)) return;
         std::vector<std::wstring> words{other.wstring()};
-        for (int i = 1; i < __argc; ++i) words.emplace_back(__wargv[i]);
+        for (int i = 1; i < count; ++i) words.emplace_back(given[i]);
         std::vector<const wchar_t *> list;
         for (auto &word : words) {              /* the way Windows takes a line apart again */
             std::wstring quoted = L"\"";

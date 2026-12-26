@@ -26,7 +26,7 @@ said="$(cd / && "$work/game.AppImage" --appimage-extract-and-run --version)"
 
 mkdir "$work/My Games"; ( cd "$work/My Games" && unzip -q "$zip" ); folder="$work/My Games/breathoffire3-$version-linux-x64"
 [ -x "$folder/BreathOfFire3PSXRecomp" ] && [ -x "$folder/Breath of Fire III Companion" ] && ok "the zip's programs can be started" || bad "the zip's programs are not executable"
-for f in BreathOfFire3PSXRecomp libSDL3.so.0; do
+for f in BreathOfFire3PSXRecomp BreathOfFire3Japan libSDL3.so.0; do
   missing="$(ldd "$folder/$f" | grep 'not found')"; [ -z "$missing" ] && ok "$f finds its libraries" || bad "$f: $missing"
 done
 
@@ -38,6 +38,15 @@ nodisc() {   # name, program
 }
 nodisc folder "$folder/BreathOfFire3PSXRecomp"
 nodisc unpacked "$root/AppRun"
+nodisc japan "$folder/BreathOfFire3Japan"
+
+# A Japanese disc is handed over to the program made for it. This one is made up: nothing but the name of the game's program is on it.
+head -c 1000000 /dev/zero > "$work/made up.bin"; printf 'SLPS_009.90;1' | dd of="$work/made up.bin" bs=1 seek=60000 conv=notrunc 2>/dev/null
+printf 'FILE "made up.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n' > "$work/made up.cue"
+for from in "$folder/BreathOfFire3PSXRecomp" "$root/AppRun"; do
+  LIBGL_ALWAYS_SOFTWARE=1 timeout 60 "$from" --hidden-window --no-launcher --data-dir "$work/handed" --disc "$work/made up.cue" > "$work/handed.log" 2>&1
+  grep -q "game_japan.toml" "$work/handed.log" && ok "a Japanese disc starts the Japanese program ($(basename "$from"))" || { bad "a Japanese disc does not start the Japanese program ($(basename "$from"))"; head -20 "$work/handed.log" | sed 's/^/      /'; }
+done
 
 # SDL as the game has it: a window with OpenGL, sound and controllers.
 if command -v python3 >/dev/null; then

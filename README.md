@@ -54,6 +54,10 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 
 ## The Japanese disc
 
+<p align="center">
+  <img src="docs/images/japanese.jpg" alt="The Japanese game in 16:9 with sharp 3D: a villager in McNeil talks to Ryu" width="98%">
+</p>
+
 Put a Japanese disc in on the page **Disc** and press **Play**: the launcher sees which game it is and starts the right program. Pictures, sound, loading, comfort, cheats, fixes, map,
 guide, timer and the rest work as they do with the American disc. Its saves are kept apart, in `saves/japan`. Buttons are as on that disc: **circle** says yes and **cross** goes back,
 and **Yes and back buttons** on the page **Game** changes that.
