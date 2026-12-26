@@ -6,6 +6,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Companion.Launcher.Avalonia;
 using Companion.Launcher.Core;
+using Companion.Launcher.Input;
 
 /// <summary>The Companion on Linux: the same adapter as on Windows, in the library's Avalonia window.</summary>
 internal static class Program
