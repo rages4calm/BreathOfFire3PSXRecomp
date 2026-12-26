@@ -4,6 +4,7 @@
  * screens here: the hand is watched, and the direction buttons are pressed for the player until it is where the pointer
  * is. A click is the game's own confirm button, a right click its cancel button. On a map, holding the left button walks
  * towards the pointer. All of it goes in where the game reads its controller, so the game cannot tell the difference. */
+#include "bof3_where.h"
 #include "bof3_options.h"
 #include "bof3_touch.h"
 #include "cpu_state.h"
@@ -20,10 +21,10 @@
 #include <map>
 
 namespace {
-constexpr uint32_t kPadRead = 0x801746B8;              /* once every step of the game; low half: controller 1 */
-constexpr uint32_t kCursorDraw = 0x801647C4;           /* UI_CursorDraw(x, y) */
-constexpr uint32_t kMasks = 0x80145AB4;                /* g_InputMasks: what the player chose in the game's own settings */
-constexpr uint32_t kGameMode = 0x80143B90, kMenuStep = 0x80148650, kLeader = 0x80145E90;
+constexpr uint32_t kPadRead = us(0x801746B8);              /* once every step of the game; low half: controller 1 */
+constexpr uint32_t kCursorDraw = us(0x801647C4);           /* UI_CursorDraw(x, y) */
+constexpr uint32_t kMasks = us(0x80145AB4);                /* g_InputMasks: what the player chose in the game's own settings */
+constexpr uint32_t kGameMode = us(0x80143B90), kMenuStep = us(0x80148650), kLeader = us(0x80145E90);
 enum { kSpeak = 0, kRun = 1, kMenu = 2, kConfirm = 7, kCancel = 8 };    /* places in kMasks */
 enum : uint32_t { UP = 1 << 12, RIGHT = 1 << 13, DOWN = 1 << 14, LEFT = 1 << 15, CROSS = 1 << 6, CIRCLE = 1 << 5 };
 
@@ -45,7 +46,7 @@ int cursor_draw(CPUState *cpu) {
 
 uint32_t button(int place) {
     const uint32_t mask = psx_mod_read_half(kMasks + 2 * place);
-    for (const uint32_t liked : {(uint32_t)CROSS, 1u << 4, 1u << 5, 1u << 7}) if (mask & liked) return liked;
+    for (const uint32_t liked : {kFaceYes, 1u << 4, 1u << 5, 1u << 6, 1u << 7}) if (mask & liked) return liked;
     return mask & (0u - mask);
 }
 
@@ -137,8 +138,8 @@ uint32_t chase(const Pointer &p) {
 
 /* Three places have no hand: the row of pictures at the top of the main menu, the cross of commands in a battle, and
  * choosing who a command is for. For those the game's own numbers say what is chosen and where it is on the screen. */
-constexpr uint32_t kPanel = 0x80148648, kPanels = 0x80148330, kPanelSize = 0x24;
-constexpr uint32_t kBattle = 0x801462E0, kTurn = 0x801EB4D8, kEnemies = 0x801EB630, kEnemySize = 0x118, kMemberSize = 0x140;
+constexpr uint32_t kPanel = us(0x80148648), kPanels = us(0x80148330), kPanelSize = 0x24;
+constexpr uint32_t kBattle = us(0x801462E0), kTurn = us(0x801EB4D8), kEnemies = us(0x801EB630), kEnemySize = 0x118, kMemberSize = 0x140;
 enum Place { NOWHERE, PICTURES, COMMANDS, WHO_ENEMY, WHO_PARTY };
 struct { Place place = NOWHERE; int age = 99; int wait = 0, tries = 0; uint32_t panel = 0; } s_other;
 template <Place place> int seen(CPUState *) { s_other.place = place; s_other.age = 0; s_other.panel = psx_mod_read_word(kPanel); return 0; }
@@ -274,16 +275,17 @@ int pad_read(CPUState *cpu) {
     uint32_t &pad = cpu->gpr[2];
     const bool menus = mode == 3 || mode == 5 || mode == 7;
     /* The page where buttons are given their jobs has to see the real button. */
-    const bool choosing = s_hand.age <= 2 && s_hand.from >= 0x801E206C && s_hand.from < 0x801E2408;
+    const bool choosing = s_hand.age <= 2 && s_hand.from >= us(0x801E206C) && s_hand.from < us(0x801E2408);
     if (buttons && menus && !choosing) {
         const uint32_t was = pad;
-        if (buttons == 1) { if (was & CIRCLE) pad |= button(kCancel); }
+        if (buttons == 1 && !kJapan) { if (was & CIRCLE) pad |= button(kCancel); }
         else {
+            const uint32_t yes = buttons == 1 ? CROSS : CIRCLE;
             pad &= ~(CROSS | CIRCLE);
-            if (was & CIRCLE) pad |= button(kConfirm);
-            if (was & CROSS) pad |= button(kCancel);
+            if (was & yes) pad |= button(kConfirm);
+            if (was & (CROSS | CIRCLE) & ~yes) pad |= button(kCancel);
         }
-    } else if (buttons == 2 && mode == 4 && pad & CIRCLE) pad |= button(kConfirm);
+    } else if (buttons && mode == 4 && pad & (buttons == 1 ? CROSS : CIRCLE)) pad |= button(kConfirm);
     if (mouse_on) cpu->gpr[2] |= mouse();
     cpu->gpr[2] |= touch;
     return 1;
@@ -304,11 +306,11 @@ int command(const char *text, char *reply, int cap) {
 struct Register {
     Register() {
         func_override_add("bof3.mouse.pad", kPadRead, pad_read, FO_CREDIT_SELF);
-        func_override_add("bof3.mouse.pictures", 0x801E9350, seen<PICTURES>, FO_CREDIT_SELF);
-        func_override_add("bof3.mouse.commands", 0x801D1E8C, seen<COMMANDS>, FO_CREDIT_SELF);
-        for (const uint32_t at : {0x80096B7Cu, 0x80097844u, 0x80098144u, 0x80098C18u, 0x8009A0A4u})
+        func_override_add("bof3.mouse.pictures", us(0x801E9350), seen<PICTURES>, FO_CREDIT_SELF);
+        func_override_add("bof3.mouse.commands", us(0x801D1E8C), seen<COMMANDS>, FO_CREDIT_SELF);
+        for (const uint32_t at : {us(0x80096B7C), us(0x80097844), us(0x80098144), us(0x80098C18), us(0x8009A0A4)})
             func_override_add("bof3.mouse.enemy", at, seen<WHO_ENEMY>, FO_CREDIT_SELF);
-        for (const uint32_t at : {0x80096CC8u, 0x800979E4u, 0x80098DC4u, 0x8009A254u})
+        for (const uint32_t at : {us(0x80096CC8), us(0x800979E4), us(0x80098DC4), us(0x8009A254)})
             func_override_add("bof3.mouse.friend", at, seen<WHO_PARTY>, FO_CREDIT_SELF);
         func_override_add("bof3.mouse.hand", kCursorDraw, cursor_draw, FO_CREDIT_SELF);
         psx_mod_register_command("bof3.mouse", command);

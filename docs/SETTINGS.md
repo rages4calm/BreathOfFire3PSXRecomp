@@ -168,7 +168,7 @@ nearly always the original. This page is written by `tools/make_settings_doc.py`
 | Splits | **All bosses** · My own list | Every boss of the story in any order, or your own list from "speedrun", beside the game. An example is written there when the timer is first turned on. |
 | Timer on the picture | **Top right** · Top left · Bottom right · Bottom left · Hidden | Where the clock stands. The settings menu shows the run either way. |
 | Mouse | **Off** · On | Point at a line in any of the game's menus and click. A right click goes back. On a map, hold the left button to walk and right click for the menu. |
-| Yes and back buttons | **Cross, triangle** · Cross, circle or triangle · Circle, cross | Which buttons choose and go back in menus, shops and battles. Walking and talking stay as they are. |
+| Yes and back buttons | **As on the disc** · Cross yes, circle back · Circle yes, cross back | Which buttons choose and go back in menus, shops and battles. Walking and talking stay as they are. The American game uses cross and triangle, the Japanese one circle and cross. |
 | Stick dead zone | 10% · 15% · 20% · **24%** · 30% · 40% · 50% | How far the stick must be moved before it counts. Raise it if you walk without touching anything. In the Companion it is on the page Controller. |
 | Skip the start-up screen | Off · **On** | Goes straight to the game instead of the console's start-up screen. |
 | Fast-forward speed | 1.5x · 2x · 3x · **4x** · 5x | How fast the game runs while you fast-forward (Tab, or Select and L1 unless you change it below). There is no sound meanwhile. |

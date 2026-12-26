@@ -4,6 +4,7 @@
  * controller itself and knows only START, so the mouse and the buttons on a phone's screen got no answer there. Here any
  * button ends the movie, and any button is as good as START at the title. The option "Opening" leaves the movie and the
  * slow pictures before the title out. Names are from bof3-decomp. */
+#include "bof3_where.h"
 #include "bof3_loader.h"
 #include "bof3_options.h"
 #include "bof3_quick.h"
@@ -18,15 +19,15 @@ bool bof3_mouse_click(void);                           /* bof3_mouse.cpp */
 
 namespace {
 
-constexpr uint32_t kLoadExe = 0x8014E0FC;              /* SYS_LoadExe(path): only ever the movie */
-constexpr uint32_t kExec = 0x8017ECDC;                 /* Exec(header, 0, 0): runs it */
-constexpr uint32_t kHeader = 0x80143E70, kHeaderSize = 0x88;    /* g_LogoHeader: the first bytes of the file; what Exec wants is at 0x10 */
-constexpr uint32_t kMoviePad = 0x801CEECC;             /* the movie's own PadRead, once for every picture */
-constexpr uint32_t kMoviePadCode[] = {0x27BDFFE8, 0xAFBF0010, 0x0C075E5B, 0x00000000};
-constexpr uint32_t kTitle = 0x801D104C;                /* Title_UpdateStartButton: every step of the title */
-constexpr uint32_t kTitleCode[] = {0x27BDFFE8, 0xAFB00010, 0x3C108014, 0x26103C33};
-constexpr uint32_t kLabels = 0x80143C32, kLabelsShown = 0x80143C26;    /* 1 while they come up; two shades, up to 128 */
-constexpr uint32_t kTitleState = 0x80143C10, kTitleTimer = 0x80143C20, kPressed = 0x80145AA4 + 4;
+constexpr uint32_t kLoadExe = us(0x8014E0FC);              /* SYS_LoadExe(path): only ever the movie */
+constexpr uint32_t kExec = us(0x8017ECDC);                 /* Exec(header, 0, 0): runs it */
+constexpr uint32_t kHeader = us(0x80143E70), kHeaderSize = 0x88;    /* g_LogoHeader: the first bytes of the file; what Exec wants is at 0x10 */
+constexpr uint32_t kMoviePad = us(0x801CEECC);             /* the movie's own PadRead, once for every picture */
+constexpr uint32_t kMoviePadCode[] = {code(0x801CEECC, 0, 0x27BDFFE8), code(0x801CEECC, 1, 0xAFBF0010), code(0x801CEECC, 2, 0x0C075E5B), code(0x801CEECC, 3, 0x00000000)};
+constexpr uint32_t kTitle = us(0x801D104C);                /* Title_UpdateStartButton: every step of the title */
+constexpr uint32_t kTitleCode[] = {code(0x801D104C, 0, 0x27BDFFE8), code(0x801D104C, 1, 0xAFB00010), code(0x801D104C, 2, 0x3C108014), code(0x801D104C, 3, 0x26103C33)};
+constexpr uint32_t kLabels = us(0x80143C32), kLabelsShown = us(0x80143C26);    /* 1 while they come up; two shades, up to 128 */
+constexpr uint32_t kTitleState = us(0x80143C10), kTitleTimer = us(0x80143C20), kPressed = us(0x80145AA4) + 4;
 constexpr uint32_t START = 1 << 11, SELECT = 1 << 8, FACE = 0xF0;    /* the four buttons with signs */
 
 bool skip() {

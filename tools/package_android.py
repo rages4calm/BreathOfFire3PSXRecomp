@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Make the Android app from a finished library: dist/breathoffire3-<VERSION>-android-arm64.apk (+ .sha256).
 
-    python tools/build.py --disc <your .cue> --mode release --android
+    python tools/build.py --disc <American .cue> --mode release --android
+    python tools/build.py --disc <Japanese .cue> --mode release --android --japan
     python tools/package_android.py
 
 Only the files named here go in: the game, the launcher, the free OpenBIOS, licences. Never a disc, a save or anyone's settings.
@@ -27,9 +28,10 @@ import package
 
 ROOT = package.ROOT
 BUILD = package.BUILD = ROOT / "build/release-android"
+LIBRARIES = {"libmain.so": BUILD, "libjapan.so": ROOT / "build/release-japan-android"}      # GameActivity.java loads one of them
 APP = ROOT / "launcher/android"
 SDK = Path(os.environ.get("ANDROID_HOME") or Path(os.environ.get("LOCALAPPDATA", "")) / "Android/Sdk")
-DATA = ["game.toml", "bios/openbios.bin", "bios/OpenBIOS.LICENSE"]
+DATA = ["game.toml", "game_japan.toml", "bios/openbios.bin", "bios/OpenBIOS.LICENSE"]
 
 
 def licences(to):
@@ -66,10 +68,18 @@ def check(apk):
                 bad.append(f"{n}: has a login token in it")
             if b"dear imgui" in data.lower():
                 bad.append(f"{n}: has recomp-ui in it")
-    for need in ("lib/arm64-v8a/libmain.so", *(f"assets/game/{n}" for n in (*DATA, "assets/psxrecomp.png", "LICENSE", "README.md", "licenses/psxrecomp-LICENSE.txt", "licenses/SDL3-LICENSE.txt"))):
+    for need in (*(f"lib/arm64-v8a/{n}" for n in LIBRARIES), *(f"assets/game/{n}" for n in (*DATA, "assets/psxrecomp.png", "LICENSE", "README.md", "licenses/psxrecomp-LICENSE.txt", "licenses/SDL3-LICENSE.txt"))):
         if need not in inside:
             bad.append(f"{need}: missing")
-    # The game's own settings are read while its library loads, so the provider that names their folder must start before .NET's.
+    # .NET must leave both to GameActivity: it would load them, one over the other, in every process of the app.
+    early = (APP / "obj/Release/net10.0-android/android-arm64/android/environment.arm64-v8a.ll").read_text(encoding="utf-8")
+    names = {m[1]: m[2] for m in re.finditer(r"^(@\.DSOCacheEntry\.\d+_name) = .*c\"([^\"\\]+)", early, re.M)}
+    if not {*LIBRARIES} <= {*names.values()}:
+        bad.append(f"the list of libraries to load early has another form: {sorted(names.values())}")
+    for m in re.finditer(r"i1 (true|false), ; bool is_jni_library\s+ptr (@\.DSOCacheEntry\.\d+_name)", early):
+        if m[1] == "true" and names.get(m[2]) in LIBRARIES:
+            bad.append(f"{names[m[2]]}: .NET would load it at the start")
+    # The game's own settings are read while its library loads, so the provider that names their folder has to be the first.
     merged = (APP / "obj/Release/net10.0-android/android-arm64/android/AndroidManifest.xml").read_text(encoding="utf-8")
     first = {m[1]: int(re.search(r'initOrder="(\d+)"', m[0])[1]) for m in re.finditer(r'<provider [^>]*android:name="([^"]+)"[^>]*>', merged) if 'process=":game"' in m[0]}
     if not first or max(first, key=first.get) != "org.breathoffire3.companion.FolderFirst":
@@ -80,19 +90,21 @@ def check(apk):
 
 def main():
     version = (ROOT / "VERSION").read_text().strip()
-    built = (BUILD / "psx_game_version.txt").read_text().strip()
-    if version not in built:
-        sys.exit(f"the library in {BUILD} is version {built}, VERSION says {version}: build it again")
+    for build in LIBRARIES.values():
+        built = (build / "psx_game_version.txt").read_text().strip()
+        if version not in built:
+            sys.exit(f"the library in {build} is version {built}, VERSION says {version}: build it again")
     native = APP / "native/arm64-v8a"
     native.mkdir(parents=True, exist_ok=True)
     strip = next((Path(package.cache("CMAKE_ANDROID_NDK") if "CMAKE_ANDROID_NDK:" in (BUILD / "CMakeCache.txt").read_text() else sorted((SDK / "ndk").iterdir())[-1])).glob("toolchains/llvm/prebuilt/*/bin/llvm-strip*"))
-    subprocess.run([str(strip), "--strip-unneeded", "-o", str(native / "libmain.so"), str(BUILD / "libmain.so")], check=True)
+    for name, build in LIBRARIES.items():
+        subprocess.run([str(strip), "--strip-unneeded", "-o", str(native / name), str(build / "libmain.so")], check=True)
 
     stage = APP / "package"
     shutil.rmtree(stage, ignore_errors=True)
     for f in DATA:
         (stage / f).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(BUILD / f, stage / f)
+        shutil.copy2((LIBRARIES["libjapan.so"] if "japan" in f else BUILD) / f, stage / f)
     (stage / "assets").mkdir()
     Image.open(ROOT / "assets/bof3.ico").convert("RGBA").save(stage / "assets/psxrecomp.png")
     for f in ("README.md", "LICENSE"):

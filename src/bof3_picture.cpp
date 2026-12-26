@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "bof3_where.h"
 #include "bof3_scene.h"
 #include "bof3_memory.h"
 #include "bof3_options.h"
@@ -22,16 +23,16 @@ extern "C" uint8_t *memory_get_ram_ptr(void);
 
 namespace {
 
-constexpr uint32_t kCameraUpdate = 0x801527E4;    /* Camera_Update: runs every frame a map is on screen */
-constexpr uint32_t kDrawRing = 0x801530D0;        /* Area_CellDrawRing */
-constexpr uint32_t kProjectVisible = 0x8015A9A4;  /* Actor_ProjectVisible */
-constexpr uint32_t kSceneMode = 0x8014933B;       /* g_AreaSceneMode */
-constexpr uint32_t kRefreshCount = 0x80149333;    /* g_AreaCameraRefreshCount: frames to still draw the tiles in */
-constexpr uint32_t kFrameCount = 0x80143E6C;      /* g_FrameCount */
-constexpr uint32_t kDrawOTag = 0x8017B9CC;        /* DrawOTag(list): everything of a frame goes to the screen here */
+constexpr uint32_t kCameraUpdate = us(0x801527E4);    /* Camera_Update: runs every frame a map is on screen */
+constexpr uint32_t kDrawRing = us(0x801530D0);        /* Area_CellDrawRing */
+constexpr uint32_t kProjectVisible = us(0x8015A9A4);  /* Actor_ProjectVisible */
+constexpr uint32_t kSceneMode = us(0x8014933B);       /* g_AreaSceneMode */
+constexpr uint32_t kRefreshCount = us(0x80149333);    /* g_AreaCameraRefreshCount: frames to still draw the tiles in */
+constexpr uint32_t kFrameCount = us(0x80143E6C);      /* g_FrameCount */
+constexpr uint32_t kDrawOTag = us(0x8017B9CC);        /* DrawOTag(list): everything of a frame goes to the screen here */
 constexpr uint32_t kSelf = 0x1F800044;            /* g_Self: the actor being worked on */
-constexpr uint32_t kMargins = 0x80182174;         /* g_ActorCullMargins */
-constexpr uint32_t kActors = 0x8014828C, kActorCount = 0x8014832D, kMostActors = 40; /* g_AreaGridActors */
+constexpr uint32_t kMargins = us(0x80182174);         /* g_ActorCullMargins */
+constexpr uint32_t kActors = us(0x8014828C), kActorCount = us(0x8014832D), kMostActors = 40; /* g_AreaGridActors */
 
 uint32_t s_seen_at;    /* the frame a map was last on screen in */
 bool s_seen;
@@ -80,22 +81,22 @@ int camera_update(CPUState *) {
  * more than that. The game then draws the middle as it always does, and the rest is drawn here from the same map data,
  * into the same lists of each row, with packets of our own. */
 
-constexpr uint32_t kMap = 0x80104000;             /* g_AreaMapBundle */
-constexpr uint32_t kCells = 0x8012C000;           /* g_AreaCells: tile x, tile y, slot */
-constexpr uint32_t kGrid = 0x80141880;            /* g_AreaCellGrid: what stands on each tile */
-constexpr uint32_t kLists = 0x80142CC0;           /* g_AreaCellPacketLists: 6 lists of {first, last} for each row */
-constexpr uint32_t kBuffer = 0x80143D44;          /* g_GfxBufferIndex */
-constexpr uint32_t kCamera = 0x801492E8;          /* g_CameraMatrix */
-constexpr uint32_t kOriginX = 0x80149320, kOriginY = 0x80149322;
-constexpr uint32_t kGridRow = 0x80149326;
-constexpr uint32_t kBackdrop = 0x8014933A;        /* g_AreaBackdropFlags */
-constexpr uint32_t kWorldMap = 0x80143F02;        /* g_GameArea.request_flags, bit 0 */
-constexpr uint32_t kArea = 0x80143F00;            /* g_GameArea.area_id */
+constexpr uint32_t kMap = us(0x80104000);             /* g_AreaMapBundle */
+constexpr uint32_t kCells = us(0x8012C000);           /* g_AreaCells: tile x, tile y, slot */
+constexpr uint32_t kGrid = us(0x80141880);            /* g_AreaCellGrid: what stands on each tile */
+constexpr uint32_t kLists = us(0x80142CC0);           /* g_AreaCellPacketLists: 6 lists of {first, last} for each row */
+constexpr uint32_t kBuffer = us(0x80143D44);          /* g_GfxBufferIndex */
+constexpr uint32_t kCamera = us(0x801492E8);          /* g_CameraMatrix */
+constexpr uint32_t kOriginX = us(0x80149320), kOriginY = us(0x80149322);
+constexpr uint32_t kGridRow = us(0x80149326);
+constexpr uint32_t kBackdrop = us(0x8014933A);        /* g_AreaBackdropFlags */
+constexpr uint32_t kWorldMap = us(0x80143F02);        /* g_GameArea.request_flags, bit 0 */
+constexpr uint32_t kArea = us(0x80143F00);            /* g_GameArea.area_id */
 constexpr uint16_t kBridge = 60, kDesert = 189;   /* two places that draw their own sky */
-constexpr uint32_t kCameraAngle = 0x801492D8;
-constexpr uint32_t kFloor = 0x8012D880;           /* g_AreaCellPrims: there it takes them from the start, one after the other */
-constexpr uint32_t kDesertScan = 0x801F6108, kDesertBlocks = 0x801F6138; /* g_AreaDesertMapScanRows, ...BlockGrid */
-constexpr uint32_t kDrawLayer = 0x80155B40;       /* Area_CellDrawLayer */
+constexpr uint32_t kCameraAngle = us(0x801492D8);
+constexpr uint32_t kFloor = us(0x8012D880);           /* g_AreaCellPrims: there it takes them from the start, one after the other */
+constexpr uint32_t kDesertScan = us(0x801F6108), kDesertBlocks = us(0x801F6138); /* g_AreaDesertMapScanRows, ...BlockGrid */
+constexpr uint32_t kDrawLayer = us(0x80155B40);       /* Area_CellDrawLayer */
 constexpr int kColumns = 28, kRows = 56, kRowLists = 55;
 constexpr uint32_t kPacket = 40, kMostPackets = 6000;
 constexpr uint32_t kPageX = 5, kPageY = 1;        /* where the tiles are in video memory */
@@ -537,8 +538,8 @@ int draw_list(CPUState *cpu) {
 
 /* A closed window of the menus waits right beside the old picture, where a wide one would show its edge. The game draws its
  * windows one by one here: what lies wholly beyond the old picture moves out of the wide one too. */
-constexpr uint32_t kPanels = 0x80158C80, kPanelTasks = 0x80148330, kPanelNow = 0x80148648, kPanelLayer = 0x8014864C;
-constexpr uint32_t kPanelHandlers = 0x80149B0C, kPacketCursor = 0x8014598C, kPanelSize = 0x24, kPanelCount = 22;
+constexpr uint32_t kPanels = us(0x80158C80), kPanelTasks = us(0x80148330), kPanelNow = us(0x80148648), kPanelLayer = us(0x8014864C);
+constexpr uint32_t kPanelHandlers = us(0x80149B0C), kPacketCursor = us(0x8014598C), kPanelSize = 0x24, kPanelCount = 22;
 
 /* Every corner of the packets from first to end, by a visitor (address of its x, width to its right). A packet can hold
  * several commands: a letter is often a change of mode with the sprite behind it. */

@@ -29,6 +29,7 @@
     <Compile Remove="tests/**;desktop/**;android/**" />
     <EmbeddedResource Include="../options/options.json" LogicalName="options.json" />
     <EmbeddedResource Include="../game.toml" LogicalName="game.toml" />
+    <EmbeddedResource Include="../game_japan.toml" LogicalName="game_japan.toml" />
     <EmbeddedResource Include="../docs/images/logo.png" LogicalName="logo.png" />
     <EmbeddedResource Include="scene.jpg" LogicalName="scene.jpg" />
   </ItemGroup>

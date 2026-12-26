@@ -18,10 +18,10 @@ public sealed partial class GameAdapter : IRetroAchievementsGame
     }
 
     public RaGameReference? GameFor(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values) =>
-        Playing(values) is null && !Shuffled(values) && !InRoom(values) ? new("Breath of Fire III", SetId, SetHash) : null;
+        !Japanese(values) && Playing(values) is null && !Shuffled(values) && !InRoom(values) ? new("Breath of Fire III", SetId, SetHash) : null;
 
     public string? BlockedReason(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values) =>
-        Playing(values) is { } entry ? $"Achievements are only for the original English game. You are playing {entry.Name}."
+        Japanese(values) ? "Achievements are only for the American game." : Playing(values) is { } entry ? $"Achievements are only for the original English game. You are playing {entry.Name}."
             : Shuffled(values) ? "Achievements are off with the randomizer. Turn it off on its page to earn them."
             : InRoom(values) ? "Achievements are off in an Archipelago room. Turn Archipelago off on its page to earn them." : null;
 

@@ -1,6 +1,7 @@
 /* Field Guide. Everything it says is read from the game that is running: story flags, found genes, met masters, caught
  * fish. The hints are our own words for the route tools/robot walks through the whole story. Where things lie comes from
  * the game itself (bof3-decomp names the tables). */
+#include "bof3_where.h"
 #include "bof3_guide.h"
 #include "bof3_map.h"
 #include "bof3_ap.h"
@@ -17,9 +18,9 @@
 
 namespace {
 
-constexpr uint32_t kSave = 0x801448D8, kFlags = kSave + 0x5B0, kRyuLevel = kSave + 0x90 + 6;
+constexpr uint32_t kSave = us(0x801448D8), kFlags = kSave + 0x5B0, kRyuLevel = kSave + 0x90 + 6;
 constexpr uint32_t kGenes = kSave + 0xC70, kMet = kSave + 0xC74, kFish = kSave + 0x70C, kBag = kSave + 0x774;
-constexpr uint32_t kArea = 0x80143F00, kFishNames = 0x801C8D54, kItemSize = 18, kNameSize = 12;
+constexpr uint32_t kArea = us(0x80143F00), kFishNames = us(0x801C8D54), kItemSize = kNameBytes + 6, kNameSize = kNameBytes;
 constexpr int kFlowerJewel = 89, kDeis = 9, kMeryleep = 16;
 
 enum List { FIRST, GENES, MASTERS, FISH, CLOSING, PLACES = kGuidePlaces };

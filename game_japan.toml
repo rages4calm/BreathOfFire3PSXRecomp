@@ -1,0 +1,47 @@
+# Written by tools/make_japan_map.py from game.toml: the Japanese game, SLPS-00990. Do not edit.
+
+[game]
+name = "Breath of Fire III"
+id = "SLPS-00990"
+players = 1
+exe = "build/disc_japan/SLPS_009.90"
+disc = "build/disc_japan/Breath of Fire III (Japan).cue"
+load_address = "0x80093800"
+entry_pc = "0x8014AA0C"
+text_size = "0x163800"
+stack_base = "0x801FFFF0"
+
+[prepare_disc]
+out_dir = "build/disc_japan"
+bin_name = "Breath of Fire III (Japan) (Track 1).bin"
+cue_name = "Breath of Fire III (Japan).cue"
+boot_exe = "SLPS_009.90"
+known_sizes = [442768704]
+known_md5 = ["b88a3cf7ec23cc8cafec0f51ba2ce837"]
+known_sha1 = ["28175659e1cfdc5855cf306888eae367a5898adc"]
+known_sha256 = ["b676d60dd5e8a8007f14227c1c5f168401032c04e1f27e96571d4c30cf7bd901"]
+known_crc32 = ["5a25c36d"]
+
+[recompiler]
+seeds = "seeds/japan_funcs.txt"
+out_dir = "build/generated/japan"
+strict = true
+
+[runtime]
+window_title = "Breath of Fire III"
+memcard_dir = "saves"
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+pgxp_tolerance = -1.0
+pgxp_position_fallback = false
+
+[controller]
+default_mode = "digital"
+deadzone = 7849
+
+[widescreen.cull]
+bias_sites = ["0x8014C4D8", "0x80153EA8", "0x80156B84", "0x80156DAC", "0x80157050", "0x80158504"]
+range_sites = ["0x8014C4E0", "0x80153EB0", "0x80156B8C", "0x80156DB4", "0x80157058", "0x8015850C"]

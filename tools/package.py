@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """Make the player zip from a finished release build: dist/breathoffire3-<VERSION>-windows-x64.zip (+ .sha256).
 
-    python tools/build.py --disc <your .cue> --mode release
+    python tools/build.py --disc <American .cue> --mode release
+    python tools/build.py --disc <Japanese .cue> --mode release --japan
     python tools/package.py
 
-    python tools/build.py --disc <your .cue> --mode release --linux
-    python tools/package.py --linux
-
-The second pair makes the Linux zip, and with GENSQUASHFS and APPIMAGE_RUNTIME set the AppImage as well (tools/pack_linux.py).
+The same three with --linux make the Linux zip, and with GENSQUASHFS and APPIMAGE_RUNTIME set the AppImage as well (tools/pack_linux.py).
 
 Only the files named here go in: the game, the launcher, the free OpenBIOS, licences. Nothing from a disc, no saves
 and nobody's settings; `check` refuses the folder if something does not belong. Needs the .NET 8 SDK (Linux: 10) and Pillow.
@@ -31,11 +29,14 @@ import pack_linux
 ROOT = Path(__file__).resolve().parents[1]
 LINUX = "--linux" in sys.argv[1:]
 BUILD = ROOT / "build" / ("release-linux" if LINUX else "release")
+BUILD_JAPAN = ROOT / "build" / ("release-japan-linux" if LINUX else "release-japan")
 ENGINE = ROOT / "psxrecomp"
 EXE = "BreathOfFire3PSXRecomp" + ("" if LINUX else ".exe")
+EXE_JAPAN = "BreathOfFire3Japan" + ("" if LINUX else ".exe")
 LAUNCHER = "Breath of Fire III Companion" + ("" if LINUX else ".exe")
 
 GAME = [EXE, "BreathOfFire3PSXRecomp.execution.json", "libSDL3.so.0" if LINUX else "SDL3.dll", "game.toml", "bios/openbios.bin", "bios/OpenBIOS.LICENSE"]
+GAME_JAPAN = [EXE_JAPAN, "BreathOfFire3Japan.execution.json", "game_japan.toml"]
 PLAYERS = {"settings.toml", "bof3.ini", "input.ini", "keybinds.ini"}      # an update must not replace these
 DISC = {".cue", ".bin", ".chd", ".iso", ".img", ".mcd", ".mcr", ".srm", ".sav", ".pst", ".ppf", ".xdelta", ".ips",
         ".bps", ".emi", ".str", ".xa", ".c", ".pdb", ".log", ".psxrpl"}
@@ -125,7 +126,7 @@ def check(folder):
             bad.append(f"{rel}: has a login token in it")
         if b"dear imgui" in data.lower():        # the toolkit's own launcher; this project never ships it
             bad.append(f"{rel}: has recomp-ui in it")
-    for need in (*GAME, LAUNCHER, "recomplauncher.json", "archipelago/bof3.apworld", "README.md", "LICENSE", "licenses/psxrecomp-LICENSE.txt"):
+    for need in (*GAME, *GAME_JAPAN, LAUNCHER, "recomplauncher.json", "archipelago/bof3.apworld", "README.md", "LICENSE", "licenses/psxrecomp-LICENSE.txt"):
         if not (folder / need).is_file():
             bad.append(f"{need}: missing")
     if bad:
@@ -134,20 +135,21 @@ def check(folder):
 
 def main():
     version = (ROOT / "VERSION").read_text().strip()
-    built = (BUILD / "psx_game_version.txt").read_text().strip()
-    if version not in built:
-        sys.exit(f"the game in build/release is version {built}, VERSION says {version}: build it again")
+    for build in (BUILD, BUILD_JAPAN):
+        built = (build / "psx_game_version.txt").read_text().strip()
+        if version not in built:
+            sys.exit(f"the game in {build} is version {built}, VERSION says {version}: build it again")
     name = f"breathoffire3-{version}-" + ("linux-x64" if LINUX else "windows-x64")
     stage, archive = ROOT / "dist" / name, ROOT / "dist" / (name + ".zip")
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
-    for f in GAME:
+    for build, f in [*((BUILD, f) for f in GAME), *((BUILD_JAPAN, f) for f in GAME_JAPAN)]:
         (stage / f).parent.mkdir(exist_ok=True)
-        shutil.copy2(BUILD / f, stage / f)
+        shutil.copy2(build / f, stage / f)
     (stage / "assets").mkdir()                     # the picture of the game's window; the toolkit looks for this name
     Image.open(ROOT / "assets/bof3.ico").convert("RGBA").save(stage / "assets/psxrecomp.png")
     if LINUX:
-        subprocess.run(["llvm-strip", "--strip-all", str(stage / EXE)], check=True)
+        subprocess.run(["llvm-strip", "--strip-all", str(stage / EXE), str(stage / EXE_JAPAN)], check=True)
         project, extra = "launcher/desktop/Game.Companion.Desktop.csproj", ["-r", "linux-x64", "--self-contained", "-p:PublishSingleFile=true"]
         (stage / "VERSION").write_text(version + "\n", newline="\n")        # packaging/linux/AppRun compares it
     else:

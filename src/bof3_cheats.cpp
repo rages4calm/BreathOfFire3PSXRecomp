@@ -6,6 +6,7 @@
  *
  * Some fights only end when the party falls, and a few others count what happens in them. There health, stats and "Fall at
  * one hit" rest: see resting(). */
+#include "bof3_where.h"
 #include "bof3_lifetime.h"
 #include "bof3_options.h"
 #include "func_override.h"
@@ -16,20 +17,20 @@
 
 namespace {
 
-constexpr uint32_t kGameMode = 0x80143B90;             /* 3: the menu, 5: a battle */
-constexpr uint32_t kBattle = 0x801462E0;               /* g_Battle: the first byte is the part of the battle, 5 the result */
+constexpr uint32_t kGameMode = us(0x80143B90);             /* 3: the menu, 5: a battle */
+constexpr uint32_t kBattle = us(0x801462E0);               /* g_Battle: the first byte is the part of the battle, 5 the result */
 constexpr uint32_t kEncounter = kBattle + 0x0A, kPartyCount = kBattle + 0x10, kActive = kBattle + 0x94, kTarget = kBattle + 0xB4;
-constexpr uint32_t kCurrent = 0x80146250;              /* g_Game.current: the member whose turn it is to be looked at */
-constexpr uint32_t kCurrentEnemy = 0x801EB4E8;         /* g_BattleCurrentEnemy */
+constexpr uint32_t kCurrent = us(0x80146250);              /* g_Game.current: the member whose turn it is to be looked at */
+constexpr uint32_t kCurrentEnemy = us(0x801EB4E8);         /* g_BattleCurrentEnemy */
 
-constexpr uint32_t kSave = 0x801448D8, kCharacters = kSave + 0x90, kCharacterSize = 0xA4, kJoined = 7;
+constexpr uint32_t kSave = us(0x801448D8), kCharacters = kSave + 0x90, kCharacterSize = 0xA4, kJoined = 7;
 constexpr uint32_t kThings = kSave + 0x774, kThingCounts = kSave + 0x974;    /* the first of the four bags */
-constexpr uint32_t kMembers = 0x80145E90, kMemberSize = 0x140, kRecord = 0x74, kMemberWho = 0x13C;
+constexpr uint32_t kMembers = us(0x80145E90), kMemberSize = 0x140, kRecord = 0x74, kMemberWho = 0x13C;
 constexpr uint32_t kStatus = 0x0C, kHp = 0x14, kAp = 0x16, kStats = 0x1C, kBase = 0x3C;    /* in a record */
 constexpr uint32_t kMaxHp = kStats, kMaxAp = kStats + 2, kPower = 4;    /* attack, defence, agility, intelligence from here */
 constexpr uint32_t kMemberTurn = 0x118, kEnemyTurn = 0xF4;
 constexpr uint32_t kCommandType = 1, kCommandId = 2, kHpChange = 4, kChoice = 10, kDamageFlags = 12;    /* in a turn */
-constexpr uint32_t kEnemies = 0x801EB630, kEnemySize = 0x118, kEnemyId = 0x7C, kEnemyHp = 0x94, kEnemyDrops = 0x98, kEnemyMaxHp = 0xA0;
+constexpr uint32_t kEnemies = us(0x801EB630), kEnemySize = 0x118, kEnemyId = 0x7C, kEnemyHp = 0x94, kEnemyDrops = 0x98, kEnemyMaxHp = 0xA0;
 
 constexpr uint16_t PARALYZED = 1 << 2, LOW_HP = 1 << 13, KO = 1 << 14;
 constexpr uint32_t WILLPOWER_SURVIVED = 1 << 2, USES_ITEM = 5;
@@ -43,17 +44,17 @@ struct Spot {
     uint32_t at, first, second;
     bool there() const { return psx_mod_read_word(at) == first && psx_mod_read_word(at + 4) == second; }
 };
-constexpr Spot kApplyDamage{0x801DBB78, 0x27BDFFD0, 0xAFB30024};        /* Battle_ApplyDamage(attacker, target): a blow */
-constexpr Spot kApplyQueuedHit{0x8009D198, 0x3C048014, 0x90846394};     /* Battle_ApplyQueuedHit(): magic, skills and items */
-constexpr Spot kApplyHPChange{0x801E1494, 0x3C038014, 0x8C636250};      /* Battle_PartyApplyHPChange(): poison and the like */
-constexpr Spot kPartyDefeated{0x801E0E0C, 0x00002821, 0x24060018};      /* Battle_IsPartyDefeated(): fallen or paralysed */
-constexpr Spot kCureStatus{0x800A36F0, 0x27BDFFD8, 0xAFB00010};         /* Battle_CureStatus(slot, status) */
-constexpr Spot kWriteBack{0x801D7350, 0x27BDFFE0, 0xAFBF0018};          /* Battle_WriteBackParty(): the battle is over */
-constexpr Spot kRescale{0x800A9BD8, 0x27BDFFE0, 0xAFB10014};            /* Battle_RescaleStats(slot): from the base stats */
-constexpr Spot kPayAP{0x801E1A14, 0x3C048014, 0x8C846250};              /* Battle_PartyPayCommandAP(): the turn is being used */
-constexpr Spot kRollDrops{0x801E531C, 0x27BDFFD0, 0xAFBF002C};          /* Battle_RollEnemyDrops() */
-constexpr Spot kUseItem{0x801E8C9C, 0x27BDFFE8, 0x30A500FF};            /* Menu_Item_Use(who, item, record) */
-constexpr uint32_t kCanUse = 0x801AF5B0;                                /* Char_CanUseAbility(where, who, ability) */
+constexpr Spot kApplyDamage{us(0x801DBB78), code(0x801DBB78, 0, 0x27BDFFD0), code(0x801DBB78, 1, 0xAFB30024)};        /* Battle_ApplyDamage(attacker, target): a blow */
+constexpr Spot kApplyQueuedHit{us(0x8009D198), code(0x8009D198, 0, 0x3C048014), code(0x8009D198, 1, 0x90846394)};     /* Battle_ApplyQueuedHit(): magic, skills and items */
+constexpr Spot kApplyHPChange{us(0x801E1494), code(0x801E1494, 0, 0x3C038014), code(0x801E1494, 1, 0x8C636250)};      /* Battle_PartyApplyHPChange(): poison and the like */
+constexpr Spot kPartyDefeated{us(0x801E0E0C), code(0x801E0E0C, 0, 0x00002821), code(0x801E0E0C, 1, 0x24060018)};      /* Battle_IsPartyDefeated(): fallen or paralysed */
+constexpr Spot kCureStatus{us(0x800A36F0), code(0x800A36F0, 0, 0x27BDFFD8), code(0x800A36F0, 1, 0xAFB00010)};         /* Battle_CureStatus(slot, status) */
+constexpr Spot kWriteBack{us(0x801D7350), code(0x801D7350, 0, 0x27BDFFE0), code(0x801D7350, 1, 0xAFBF0018)};          /* Battle_WriteBackParty(): the battle is over */
+constexpr Spot kRescale{us(0x800A9BD8), code(0x800A9BD8, 0, 0x27BDFFE0), code(0x800A9BD8, 1, 0xAFB10014)};            /* Battle_RescaleStats(slot): from the base stats */
+constexpr Spot kPayAP{us(0x801E1A14), code(0x801E1A14, 0, 0x3C048014), code(0x801E1A14, 1, 0x8C846250)};              /* Battle_PartyPayCommandAP(): the turn is being used */
+constexpr Spot kRollDrops{us(0x801E531C), code(0x801E531C, 0, 0x27BDFFD0), code(0x801E531C, 1, 0xAFBF002C)};          /* Battle_RollEnemyDrops() */
+constexpr Spot kUseItem{us(0x801E8C9C), code(0x801E8C9C, 0, 0x27BDFFE8), code(0x801E8C9C, 1, 0x30A500FF)};            /* Menu_Item_Use(who, item, record) */
+constexpr uint32_t kCanUse = us(0x801AF5B0);                                /* Char_CanUseAbility(where, who, ability) */
 constexpr uint32_t IN_BATTLE = 2, TRUMP = 140;
 
 struct Choice {

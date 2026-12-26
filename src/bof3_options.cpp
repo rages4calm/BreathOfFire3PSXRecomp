@@ -3,6 +3,7 @@
 #include "bof3_ap.h"
 #include "bof3_rando.h"
 #include "bof3_voice.h"
+#include "bof3_where.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -286,6 +287,7 @@ const Bof3Option *bof3_option_find(const char *id) {
 }
 const char *bof3_hack_name(void) { return bof3_ap_on() ? "Archipelago" : bof3_rando_on() && !hack().kind ? "the randomizer" : hack().name.c_str(); }
 int bof3_hack_blocks(const Bof3Option *o) {
+    if (kJapan && o->american) return 1;
     if ((bof3_rando_on() || bof3_ap_on()) && !std::strcmp(o->id, "retroachievements.enabled")) return 1;
     if (bof3_ap_on() && !std::strcmp(o->id, "randomizer.enabled")) return 1;
     return o->clash == 1 ? hack().kind == 2 : o->clash == 2 ? hack().kind != 0 : o->clash == 3 && hack().kind == 1;

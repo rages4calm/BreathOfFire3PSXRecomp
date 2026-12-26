@@ -1,5 +1,6 @@
 /* Things about the game itself that a player may want put right: the Desert of Death and three slips in the game's code.
  * Names and numbers are from bof3-decomp (area189_13.c, area_encounter_check.c, menu_camp_screen.c, battle_round_end.c). */
+#include "bof3_where.h"
 #include "bof3_memory.h"
 #include "bof3_options.h"
 #include "func_override.h"
@@ -11,11 +12,11 @@
 
 namespace {
 
-constexpr uint32_t kEnterArea = 0x8019FAA0;            /* Game_EnterArea(area, x, y, facing) */
-constexpr uint32_t kText = 0x8014F800;                 /* UI_TextDraw(x, y, palette, count, text) */
-constexpr uint32_t kUpdateField = 0x80197378;
-constexpr uint32_t kGameMode = 0x80143B90, kArea = 0x80143F00, kLeader = 0x80145E90, kDesertFlags = 0x801448D8 + 0x5B0 + 14 * 8;
-constexpr uint32_t kTexts = 0x80010000;                /* the messages of the area: a table of offsets, then the text */
+constexpr uint32_t kEnterArea = us(0x8019FAA0);            /* Game_EnterArea(area, x, y, facing) */
+constexpr uint32_t kText = us(0x8014F800);                 /* UI_TextDraw(x, y, palette, count, text) */
+constexpr uint32_t kUpdateField = us(0x80197378);
+constexpr uint32_t kGameMode = us(0x80143B90), kArea = us(0x80143F00), kLeader = us(0x80145E90), kDesertFlags = us(0x801448D8) + 0x5B0 + 14 * 8;
+constexpr uint32_t kTexts = us(0x80010000);                /* the messages of the area: a table of offsets, then the text */
 
 enum { DESERT = 189, CAMP_DAY = 191, CAMP_NIGHT = 192, CAMP_NOTE = 108 };
 
@@ -66,13 +67,13 @@ void say(CPUState *cpu, int x, int y, const std::string &text) {
 /* Talking can run one of the area's lists of small steps. Some numbers have no list, and the last of the four guards at the
  * door of McNeil's manor (area 26) asks for number 16 where 0 to 15 exist: the game then reads whatever is there and never comes
  * back. He gets the words of the guard beside him; everywhere else a list that is not there is empty. Always on. */
-constexpr uint32_t kRunSteps = 0x801A3F3C;             /* Area_RunSetupRecords(list) */
-constexpr uint32_t kAreaLoads = 0x8017F974;
+constexpr uint32_t kRunSteps = us(0x801A3F3C);             /* Area_RunSetupRecords(list) */
+constexpr uint32_t kAreaLoads = us(0x8017F974);
 enum { MANOR_COURTYARD = 26, GUARDS_LAST_LIST = 15 };
 
 int run_steps(CPUState *cpu) {
     const auto real = [](uint32_t at) { return at >= 0x80010000 && at < 0x80200000; };
-    if (real(cpu->gpr[4]) || psx_mod_read_word(kRunSteps) != 0x3C028014) return 0;     /* or something else is loaded there */
+    if (real(cpu->gpr[4]) || psx_mod_read_word(kRunSteps) != code(0x801A3F3C, 0, 0x3C028014)) return 0;     /* or something else is loaded there */
     if (cpu->gpr[4] && psx_mod_read_half(kArea) == MANOR_COURTYARD) {
         const uint32_t lists = psx_mod_read_word(psx_mod_read_word(kAreaLoads + MANOR_COURTYARD * 4) + 4);
         const uint32_t list = real(lists) ? psx_mod_read_word(lists + GUARDS_LAST_LIST * 4) : 0;
@@ -83,9 +84,9 @@ int run_steps(CPUState *cpu) {
 
 /* The steps to the next battle are doubled for the Holy Mantle, but only the lowest eight bits are kept: in the quietest
  * places, which start at 120, some rolls come out as 2 to 46 steps in place of 258 to 302. The Bell Collar halves them. */
-constexpr uint32_t kRollSteps = 0x801B3CCC;            /* Area_EncounterRollThreshold(only shorten) */
-constexpr uint32_t kFindZone = 0x801B3C3C, kCountOrder = 0x801BDB7C, kCountEquipped = 0x801C38F4;
-constexpr uint32_t kSteps = 0x80145FB8, kStepTable = 0x801CD1B8, kMemberSize = 0x140, kCharacter = 0x13C;
+constexpr uint32_t kRollSteps = us(0x801B3CCC);            /* Area_EncounterRollThreshold(only shorten) */
+constexpr uint32_t kFindZone = us(0x801B3C3C), kCountOrder = us(0x801BDB7C), kCountEquipped = us(0x801C38F4);
+constexpr uint32_t kSteps = us(0x80145FB8), kStepTable = us(0x801CD1B8), kMemberSize = 0x140, kCharacter = 0x13C;
 enum { ACCESSORIES = 3, BELL_COLLAR = 20, HOLY_MANTLE = 21 };
 
 bool worn(CPUState *cpu, uint32_t item) {
@@ -113,9 +114,10 @@ int roll_steps(CPUState *cpu) {
 
 /* The two abilities that heal everyone ask who is drawn on the map. On the world map that is only Ryu, in the first
  * place, so the real leader is left out. The party's own list has them all. */
-constexpr uint32_t kHealParty[] = {0x801E7A60, 0x801E7B48};      /* Menu_Ability_RestoreHPByInt40Party, ...120Party */
-constexpr uint32_t kHealFirst[] = {0x27BDFFD0, 0x27BDFFD8}, kHealSecond[] = {0xAFB30024, 0xAFB3001C};
-constexpr uint32_t kRestore = 0x80165280, kOrder = 0x80144F5A, kSlots = 0x80181B10, kCharacters = 0x801448D8 + 0x90;
+constexpr uint32_t kHealParty[] = {us(0x801E7A60), us(0x801E7B48)};      /* Menu_Ability_RestoreHPByInt40Party, ...120Party */
+constexpr uint32_t kHealFirst[] = {code(0x801E7A60, 0, 0x27BDFFD0), code(0x801E7B48, 0, 0x27BDFFD8)},
+                   kHealSecond[] = {code(0x801E7A60, 1, 0xAFB30024), code(0x801E7B48, 1, 0xAFB3001C)};
+constexpr uint32_t kRestore = us(0x80165280), kOrder = us(0x80144F5A), kSlots = us(0x80181B10), kCharacters = us(0x801448D8) + 0x90;
 constexpr uint32_t kCharacterSize = 0xA4, kIntelligence = 0x26;
 
 int heal_party(CPUState *cpu, int which, int percent) {
@@ -139,7 +141,7 @@ int heal_40(CPUState *cpu) { return heal_party(cpu, 0, 40); }
 int heal_120(CPUState *cpu) { return heal_party(cpu, 1, 120); }
 
 /* After every round the game takes back the extra turns, but only looks at the first two members. */
-constexpr uint32_t kRound = 0x801463D0, kThirdFlags = kLeader + 2 * kMemberSize + 0x128, kExtraTurn = 0x8000;
+constexpr uint32_t kRound = us(0x801463D0), kThirdFlags = kLeader + 2 * kMemberSize + 0x128, kExtraTurn = 0x8000;
 
 void extra_turn() {
     static int last = 0;

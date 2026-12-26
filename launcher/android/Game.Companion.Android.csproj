@@ -35,6 +35,7 @@
     <EmbeddedResource Include="../../docs/images/logo.png" LogicalName="logo.png" />
     <EmbeddedResource Include="../../options/options.json" LogicalName="options.json" />
     <EmbeddedResource Include="../../game.toml" LogicalName="game.toml" />
+    <EmbeddedResource Include="../../game_japan.toml" LogicalName="game_japan.toml" />
     <EmbeddedResource Include="../scene.jpg" LogicalName="scene.jpg" />
     <Compile Include="../*.cs" Exclude="../Program.cs" Link="Shared/%(Filename)%(Extension)" />
     <PackageReference Include="Companion.Launcher.Core" Version="[0.21.2]" />
@@ -52,7 +53,7 @@
     <AndroidJavaSource Include="java/*.java" Bind="false" />
     <AndroidJavaSource Include="$(SdlJava)/org/libsdl/app/*.java" Bind="false" />
     <AndroidNativeLibrary Remove="native/**/*.so" />
-    <AndroidNativeLibrary Include="native/$(Abi)/libmain.so" Abi="$(Abi)" />
+    <AndroidNativeLibrary Include="native/$(Abi)/libmain.so;native/$(Abi)/libjapan.so" Abi="$(Abi)" />
     <AndroidAsset Include="package/**/*" Link="game/%(RecursiveDir)%(Filename)%(Extension)" LogicalName="game/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <Target Name="CleanKitPaths" AfterTargets="ResolvePackageAssets" Condition="'$(Configuration)'=='Release'">

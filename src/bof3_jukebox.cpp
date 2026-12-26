@@ -1,6 +1,7 @@
 /* The jukebox: plays any song of the game while the party walks around. The game does the work itself, with the calls its
  * own music room in the fairy village makes. A chosen song goes on in the next places too, until it is stopped here; a
  * scene that asks for a song of its own still gets it. */
+#include "bof3_where.h"
 #include "bof3_memory.h"
 #include "bof3_music.h"
 #include "bof3_options.h"
@@ -15,11 +16,11 @@
 #include <string>
 
 namespace {
-constexpr uint32_t kGameMode = 0x80143B90, kNowPlaying = 0x80145029, kTracks = 0x80181EB8;
-constexpr uint32_t kEnterArea = 0x8019FAA0, kEnterAreaEnd = kEnterArea + 0x400, kStart = 0x80161B24;
-constexpr uint32_t kRequest = 0x80161BBC, kPlay = 0x80161C20, kStop = 0x8015D404, kLoaded = 0x80162D00;
-constexpr uint32_t kSelectEntryMusic = 0x801A0380, kEntryMusic = 0x80143F1F, kUpdateField = 0x80197378;
-constexpr uint32_t kFlags = 0x80145E90 + 0x3C8;     /* of g_Game */
+constexpr uint32_t kGameMode = us(0x80143B90), kNowPlaying = us(0x80145029), kTracks = us(0x80181EB8);
+constexpr uint32_t kEnterArea = us(0x8019FAA0), kEnterAreaEnd = kEnterArea + 0x400, kStart = us(0x80161B24);
+constexpr uint32_t kRequest = us(0x80161BBC), kPlay = us(0x80161C20), kStop = us(0x8015D404), kLoaded = us(0x80162D00);
+constexpr uint32_t kSelectEntryMusic = us(0x801A0380), kEntryMusic = us(0x80143F1F), kUpdateField = us(0x80197378);
+constexpr uint32_t kFlags = us(0x80145E90) + 0x3C8;     /* of g_Game */
 constexpr int kNone = 0xFF;
 
 const struct { const char *name; int track; } kNames[] = {

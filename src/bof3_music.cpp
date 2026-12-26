@@ -4,6 +4,7 @@
  * all still work, and this file only has to look at the game's list of running songs, once a step, and play the file
  * that belongs to them at the volume the game asks for. Because everything is read from the game's own memory, save
  * states and rewinding need nothing special. A song without a file is played by the game as always. */
+#include "bof3_where.h"
 #include "bof3_music.h"
 #include "bof3_options.h"
 #include "cpu_state.h"
@@ -32,9 +33,9 @@
 #include <vector>
 
 namespace {
-constexpr uint32_t kSets = 0x80190308, kSongSize = 0xAC;   /* libsnd: up to 7 open sets of songs, 4 songs in each */
+constexpr uint32_t kSets = us(0x80190308), kSongSize = 0xAC;   /* libsnd: up to 7 open sets of songs, 4 songs in each */
 constexpr int kSetCount = 7, kInSet = 4;
-constexpr uint32_t kSepPlay = 0x8016B9CC, kKeyOn = 0x8017102C;
+constexpr uint32_t kSepPlay = us(0x8016B9CC), kKeyOn = us(0x8017102C);
 enum : uint32_t { PLAYING = 1, PAUSED = 2, ENDED = 0x200 };
 
 struct Song { uint32_t check, size; int loops; };

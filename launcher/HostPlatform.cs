@@ -13,7 +13,7 @@ public static class HostPlatform
         OperatingSystem.IsAndroid();
 #endif
     /// <summary>What the Android app starts instead of a program: its own game activity.</summary>
-    public const string PackageRoute = "game";
+    public const string PackageRoute = "game", PackageRouteJapan = "game-japan";
     /// <summary>Set by the Android app: whether the game's own process is alive.</summary>
     public static Func<bool>? PackageGameRunning { get; set; }
     /// <summary>Set by the Android app: gives the text to the system's share menu, where the player picks who gets it. The

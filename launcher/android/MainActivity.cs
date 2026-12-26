@@ -187,10 +187,11 @@ internal sealed class GameLauncher(Activity owner) : IGameLaunchService
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (pending is not null) throw new InvalidOperationException("The game is already running.");
-        if (plan.Executable != HostPlatform.PackageRoute) throw new InvalidOperationException("This launch plan is not for the packaged game.");
+        if (plan.Executable is not (HostPlatform.PackageRoute or HostPlatform.PackageRouteJapan)) throw new InvalidOperationException("This launch plan is not for the packaged game.");
         var intent = new Intent();
         intent.SetClassName(owner, "org.breathoffire3.companion.GameActivity");
         intent.PutExtra("companion.arguments", plan.Arguments.ToArray());
+        intent.PutExtra("companion.japan", plan.Executable == HostPlatform.PackageRouteJapan);
         intent.PutExtra("companion.sessionDirectory", plan.WorkingDirectory);
         var run = pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         last = intent;

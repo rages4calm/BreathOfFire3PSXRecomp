@@ -10,7 +10,10 @@ using System.Text;
 public static class GameProcess
 {
     private const string Name = "BreathOfFire3PSXRecomp";
+    private const string JapanName = "BreathOfFire3Japan";
     public static readonly string ExeName = OperatingSystem.IsWindows() ? Name + ".exe" : Name;
+    /// <summary>The program for the Japanese disc. Both use the same folder and settings, so either one counts as running.</summary>
+    public static readonly string JapanExeName = OperatingSystem.IsWindows() ? JapanName + ".exe" : JapanName;
     /// <summary>The file that tells a game folder: the program itself; on a phone, where that is inside the app, a data file.</summary>
     public static readonly string Marker = HostPlatform.Mobile ? "game.toml" : ExeName;
 
@@ -27,10 +30,14 @@ public static class GameProcess
         if (string.IsNullOrEmpty(gameFolder)) return false;
         if (Pretend is { } pretend) return pretend(gameFolder);
         if (HostPlatform.Mobile) return HostPlatform.PackageGameRunning?.Invoke() == true;
-        var expected = Path.GetFullPath(Path.Combine(gameFolder, ExeName));
+        return Runs(Name, Path.GetFullPath(Path.Combine(gameFolder, ExeName))) || Runs(JapanName, Path.GetFullPath(Path.Combine(gameFolder, JapanExeName)));
+    }
+
+    private static bool Runs(string program, string expected)
+    {
         if (OperatingSystem.IsLinux()) return RunsOnLinux(expected);
         if (!OperatingSystem.IsWindows()) return false;
-        foreach (var process in Process.GetProcessesByName(Name))
+        foreach (var process in Process.GetProcessesByName(program))
             using (process)
             {
                 var handle = OpenProcess(0x1000, false, process.Id);   // PROCESS_QUERY_LIMITED_INFORMATION

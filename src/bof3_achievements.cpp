@@ -8,6 +8,7 @@
  * over HTTPS, and is never written or logged. Without that file the game never contacts the site.
  *
  * Tests only, never in a release: BOF3_RA_HOST names a stand-in server. */
+#include "bof3_where.h"
 #include "bof3_achievements.h"
 #include "bof3_options.h"
 extern "C" {
@@ -27,7 +28,7 @@ extern "C" {
 namespace {
 /* The one disc this port runs, as RetroAchievements knows it: game 11269. The sum of the program on the disc and its name. */
 constexpr const char *kDisc = "2f598d7acd95c461ffe66b7faeceb7c7";
-constexpr uint32_t kBlanks = 0x801856C4;
+constexpr uint32_t kBlanks = us(0x801856C4);
 constexpr uint32_t kNotAnUnlock = 101000001;             /* the site's own notes to a client start here */
 
 rc_client_t *s_client = nullptr;

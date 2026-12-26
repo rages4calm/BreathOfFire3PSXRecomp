@@ -7,6 +7,7 @@
  * (the opening, the title, a movie) every button is shown, with the PlayStation's own signs.
  *
  * Compiled everywhere, so the tests can press the same buttons on a computer (command bof3.touch). */
+#include "bof3_where.h"
 #include "bof3_options.h"
 #include "bof3_touch.h"
 #include "host_overlay.h"
@@ -24,8 +25,8 @@ extern "C" int psx_rewind_enabled(void);
 extern "C" void replay_host_set_fast_forward(int enabled);
 
 namespace {
-constexpr uint32_t kGameMode = 0x80143B90, kAreaFlags = 0x80143F02, kMasks = 0x80145AB4, kWorldMap = 1;
-constexpr uint32_t kChapter = 0x80146870, kTitleChapter = 16;     /* the demo and the title after it: scenes like any other, but only START gets out */
+constexpr uint32_t kGameMode = us(0x80143B90), kAreaFlags = us(0x80143F02), kMasks = us(0x80145AB4), kWorldMap = 1;
+constexpr uint32_t kChapter = us(0x80146870), kTitleChapter = 16;     /* the demo and the title after it: scenes like any other, but only START gets out */
 enum { SPEAK = 0, RUN = 1, MENU = 2, VIEW = 3, CHANGE = 4, ACTION = 6, CONFIRM = 7, CANCEL = 8 };     /* places in kMasks */
 enum : uint32_t { A = 1, B = 2, X = 4, Y = 8, L = 16, R = 32, START = 64, SELECT = 128, UP = 256, RIGHT = 512, DOWN = 1024, LEFT = 2048 };
 enum State { UNKNOWN = 0, FIELD = 1, DIALOGUE = 2, IN_MENU = 3, BATTLE = 4, PANEL = 5, STATES = 6, WORLD = 7 };
@@ -42,7 +43,7 @@ uint32_t button(int job, uint32_t usual) {
     if (mask & usual || !mask) return usual;
     return mask & (0u - mask);
 }
-enum : uint32_t { L1 = 1 << 2, R1 = 1 << 3, TRIANGLE = 1 << 4, CIRCLE = 1 << 5, CROSS = 1 << 6, SQUARE = 1 << 7,
+enum : uint32_t { L1 = 1 << 2, R1 = 1 << 3,
                   PS_SELECT = 1 << 8, PS_START = 1 << 11, PS_UP = 1 << 12, PS_RIGHT = 1 << 13, PS_DOWN = 1 << 14, PS_LEFT = 1 << 15 };
 }  // namespace
 
@@ -63,10 +64,10 @@ uint32_t bof3_touch_pad(void) {
     const auto job = [&](uint32_t pressed, int walk, int menu, uint32_t usual) {
         if (t & pressed) out |= walking ? button(walk, usual) : menu >= 0 ? button(menu, usual) : usual;
     };
-    job(A, SPEAK, CONFIRM, CROSS);
-    if (t & B) out |= walking ? button(RUN, CIRCLE) : button(CANCEL, TRIANGLE);
-    job(X, MENU, -1, SQUARE);
-    if (t & Y) out |= walking ? button(ACTION, TRIANGLE) : CIRCLE;
+    job(A, SPEAK, CONFIRM, kFaceYes);
+    if (t & B) out |= walking ? button(RUN, kFaceRun) : button(CANCEL, kFaceBack);
+    job(X, MENU, -1, kFaceMenu);
+    if (t & Y) out |= walking ? button(ACTION, kFaceBack) : kFaceRun;
     job(L, CHANGE, -1, L1);
     job(R, VIEW, -1, R1);
     if (t & START) out |= PS_START;
@@ -116,6 +117,12 @@ struct Register {
 extern "C" const char *gl_renderer_failure(void);
 const char *bof3_menu_missing(void);
 #define JAVA(ret, name) extern "C" JNIEXPORT ret JNICALL Java_org_breathoffire3_companion_GameActivity_##name
+/* What Android does by itself for a library that shows its JNI_OnLoad; ours is hidden (CMakeLists.txt). */
+extern "C" jint JNI_OnLoad(JavaVM *vm, void *reserved);
+JAVA(void, nativeLoaded)(JNIEnv *env, jclass) {
+    JavaVM *vm = nullptr;
+    if (!env->GetJavaVM(&vm)) JNI_OnLoad(vm, nullptr);
+}
 JAVA(void, nativeButtons)(JNIEnv *, jclass, jint buttons) { press((uint32_t)buttons); }
 JAVA(jint, nativeState)(JNIEnv *, jclass) { return state_word(); }
 /* Why the settings menu cannot open, one line; empty when it can, "starting" when it only has to wait. */

@@ -1,5 +1,6 @@
 /* Masters: what Master_Enroll, Master_Quit and Master_LessonGrant do in the game's own master screen, without the walk.
  * A master is on the list once the party has met them in the game. Names and numbers are from bof3-decomp. */
+#include "bof3_where.h"
 #include "bof3_masters.h"
 #include "bof3_ap.h"
 
@@ -20,17 +21,17 @@ void bof3_definitive_field(CPUState *cpu);             /* bof3_definitive.cpp */
 
 namespace {
 
-constexpr uint32_t kSave = 0x801448D8, kCharacters = kSave + 0x90, kSize = 0xA4;
+constexpr uint32_t kSave = us(0x801448D8), kCharacters = kSave + 0x90, kSize = 0xA4;
 constexpr uint32_t kId = 5, kLevel = 6, kJoined = 7, kMaster = 0x1B, kSince = 0x84, kGrowth = 0x85;   /* in a character */
-constexpr uint32_t kTakesPupils = 0x8014554F;       /* g_MastersApprenticed: one bit for each master */
-constexpr uint32_t kLearned = 0x80144F80;           /* g_LearnedAbilities: what masters have taught already */
-constexpr uint32_t kFormations = 0x80144F59;        /* g_PartyMenuFlags */
+constexpr uint32_t kTakesPupils = us(0x8014554F);       /* g_MastersApprenticed: one bit for each master */
+constexpr uint32_t kLearned = us(0x80144F80);           /* g_LearnedAbilities: what masters have taught already */
+constexpr uint32_t kFormations = us(0x80144F59);        /* g_PartyMenuFlags */
 constexpr uint32_t kLyre = kSave + 0x5B0 + 160 + 0x6C / 8;            /* event flag 0x6C: Lang gave the Cupid's Lyre */
-constexpr uint32_t kAbilities = 0x801CA70C, kAbilitySize = 0x14, kAbilityName = 12;
-constexpr uint32_t kGameMode = 0x80143B90;          /* 2: walking around, 3: the menu */
-constexpr uint32_t kUpdateField = 0x80197378;       /* Game_UpdateField: every step while walking around */
-constexpr uint32_t kAbilityAdd = 0x801651DC;        /* Char_AbilityAdd(ability, who, 0, 0) */
-constexpr uint32_t kItemAdd = 0x801650B4;           /* Item_Add(kind, item, count, 0) */
+constexpr uint32_t kAbilities = us(0x801CA70C), kAbilitySize = kNameBytes + 8, kAbilityName = kNameBytes;
+constexpr uint32_t kGameMode = us(0x80143B90);          /* 2: walking around, 3: the menu */
+constexpr uint32_t kUpdateField = us(0x80197378);       /* Game_UpdateField: every step while walking around */
+constexpr uint32_t kAbilityAdd = us(0x801651DC);        /* Char_AbilityAdd(ability, who, 0, 0) */
+constexpr uint32_t kItemAdd = us(0x801650B4);           /* Item_Add(kind, item, count, 0) */
 constexpr int kNobody = 0xFF;
 
 struct Lesson { uint8_t after, ability; };          /* so many levels with this master */
@@ -145,7 +146,7 @@ int update_field(CPUState *cpu) {
 }
 
 /* The master's own screen has the lessons in a table, which is in memory while the screen is. */
-constexpr uint32_t kLessonStart = 0x801D3960, kLessonTable = 0x801D4088, kLessonsEach = 6;      /* Master_LessonStart, s_MenuMasterSkills */
+constexpr uint32_t kLessonStart = us(0x801D3960), kLessonTable = us(0x801D4088), kLessonsEach = 6;      /* Master_LessonStart, s_MenuMasterSkills */
 int lesson_start(CPUState *) {
     if (!bof3_rando_on()) return 0;
     for (uint32_t m = 0; m < (uint32_t)kCount; ++m)

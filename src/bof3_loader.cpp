@@ -7,6 +7,7 @@
  *
  * Between two steps of the game everything stands as if the drive were about to start at the next sector. A save state
  * made there, or the option switched off in the middle of a file, simply goes on with the drive. */
+#include "bof3_where.h"
 #include "bof3_loader.h"
 #include "bof3_options.h"
 #include "cpu_state.h"
@@ -26,33 +27,33 @@ int iso_read_sector(void *disc, uint32_t lba, uint8_t *buffer, int size);
 
 namespace {
 
-constexpr uint32_t kLoad = 0x80161FDC;                 /* EMI_ArchiveLoad(file) */
-constexpr uint32_t kUpdate = 0x80163010;               /* EMI_Update: once every step */
-constexpr uint32_t kOnReady = 0x80162230;              /* CD_OnReady: takes one sector */
-constexpr uint32_t kUnpackOn = 0x8016327C, kUnpackFirst = 0x80163238, kSendSound = 0x80163418;
-constexpr uint32_t kCode = 0x80161FDC, kCodeEnd = 0x80163634, kCodeSum = 0xC6B6E998;
-constexpr uint32_t kCdSync = 0x80175640, kCdReady = 0x80175660, kCdReadyCallback = 0x80175698, kCdGetSector = 0x80175A78;
-constexpr uint32_t kDrawSync = 0x8017B3CC;
-constexpr uint32_t kColours = 0x80145988, kSendColours = 0x8014E22C;  /* g_GfxPalettePending, GFX_PaletteUpload */
-constexpr uint32_t kPutAside = 0x80145A00, kSendPutAside = 0x8014E6D0;  /* g_GfxTransferCount, GFX_UpdateTransferQueue */
-constexpr uint32_t kSpuWrite = 0x80168BF0, kSpuSent = 0x80174598;     /* _spu_write(from, bytes), SsVabTransCompleted */
-constexpr uint32_t kSpuTo = 0x80183AC8, kSpuUnit = 0x80183AD8, kSpuDone = 0x80183AE4;
-constexpr uint32_t kBanks = 0x8014677C, kBankSize = 0x14, kTunes = 0x80148FC0;  /* g_EmiBanks; by bank: the song that plays from it, or -1 */
-constexpr uint32_t kAskedFor = 0x8018DB50;             /* _svm_okon1, _svm_okon2: sounds that begin with the next picture */
-constexpr uint32_t kVoices = 0x8018E140;               /* g_SndVoiceStatus: 24 words, not 0 while one sounds; the last 8 are for effects */
+constexpr uint32_t kLoad = us(0x80161FDC);                 /* EMI_ArchiveLoad(file) */
+constexpr uint32_t kUpdate = us(0x80163010);               /* EMI_Update: once every step */
+constexpr uint32_t kOnReady = us(0x80162230);              /* CD_OnReady: takes one sector */
+constexpr uint32_t kUnpackOn = us(0x8016327C), kUnpackFirst = us(0x80163238), kSendSound = us(0x80163418);
+constexpr uint32_t kCode = us(0x80161FDC), kCodeEnd = us(0x80163634), kCodeSum = kJapan ? 0x3E14A2A6 : 0xC6B6E998;
+constexpr uint32_t kCdSync = us(0x80175640), kCdReady = us(0x80175660), kCdReadyCallback = us(0x80175698), kCdGetSector = us(0x80175A78);
+constexpr uint32_t kDrawSync = us(0x8017B3CC);
+constexpr uint32_t kColours = us(0x80145988), kSendColours = us(0x8014E22C);  /* g_GfxPalettePending, GFX_PaletteUpload */
+constexpr uint32_t kPutAside = us(0x80145A00), kSendPutAside = us(0x8014E6D0);  /* g_GfxTransferCount, GFX_UpdateTransferQueue */
+constexpr uint32_t kSpuWrite = us(0x80168BF0), kSpuSent = us(0x80174598);     /* _spu_write(from, bytes), SsVabTransCompleted */
+constexpr uint32_t kSpuTo = us(0x80183AC8), kSpuUnit = us(0x80183AD8), kSpuDone = us(0x80183AE4);
+constexpr uint32_t kBanks = us(0x8014677C), kBankSize = 0x14, kTunes = us(0x80148FC0);  /* g_EmiBanks; by bank: the song that plays from it, or -1 */
+constexpr uint32_t kAskedFor = us(0x8018DB50);             /* _svm_okon1, _svm_okon2: sounds that begin with the next picture */
+constexpr uint32_t kVoices = us(0x8018E140);               /* g_SndVoiceStatus: 24 words, not 0 while one sounds; the last 8 are for effects */
 
-constexpr uint32_t kGameMode = 0x80143B90, kSpell = 0x801EEC00;        /* where the code of a spell goes */
-constexpr uint32_t kEffects = 0x801EC330, kEffectSize = 0x78;          /* g_BattleEffects: 48; bit 0 in use, at 6: 1 = the spell's own */
-constexpr uint32_t kOutcome = 0x80146328;              /* g_Battle.outcome.result: not 0 when the battle is over */
-constexpr uint32_t kRoundEnd = 0x801D656C;             /* Battle_WaitVoiceSlots */
-constexpr uint32_t kRoundEndCode[] = {0x27BDFFE0, 0xAFB10014, 0x24110010, 0x3C038019};
+constexpr uint32_t kGameMode = us(0x80143B90), kSpell = us(0x801EEC00);        /* where the code of a spell goes */
+constexpr uint32_t kEffects = us(0x801EC330), kEffectSize = 0x78;          /* g_BattleEffects: 48; bit 0 in use, at 6: 1 = the spell's own */
+constexpr uint32_t kOutcome = us(0x80146328);              /* g_Battle.outcome.result: not 0 when the battle is over */
+constexpr uint32_t kRoundEnd = us(0x801D656C);             /* Battle_WaitVoiceSlots */
+constexpr uint32_t kRoundEndCode[] = {code(0x801D656C, 0, 0x27BDFFE0), code(0x801D656C, 1, 0xAFB10014), code(0x801D656C, 2, 0x24110010), code(0x801D656C, 3, 0x3C038019)};
 
-constexpr uint32_t kStream = 0x80146450;               /* g_EmiStream */
+constexpr uint32_t kStream = us(0x80146450);               /* g_EmiStream */
 constexpr uint32_t kRing = kStream + 0x14, kFile = kStream + 0x18, kFailed = kStream + 0x30, kSlot = kStream + 0x38;
 constexpr uint32_t kDrive = kStream + 0x3A, kPause = kStream + 0x3B, kIdle = kStream + 0x40, kState = kStream + 0x44;
 constexpr uint32_t kResult = kStream + 0x48, kStates = kStream + 0x50, kArgs = kStream + 0x68, kFrom = kStream + 0x228;
-constexpr uint32_t kTarget = kStream + 0x328, kSector = 0x80146808, kMode = 0x80146840, kFlags = 0x80146854;
-constexpr uint32_t kVoice = 0x8014682D;                /* g_SndXA.emi_service_state: not 0 while a voice or a melody of the disc plays; kMode is 2 as long */
+constexpr uint32_t kTarget = kStream + 0x328, kSector = us(0x80146808), kMode = us(0x80146840), kFlags = us(0x80146854);
+constexpr uint32_t kVoice = us(0x8014682D);                /* g_SndXA.emi_service_state: not 0 while a voice or a melody of the disc plays; kMode is 2 as long */
 enum { START = 1, PAUSE = 6, DONE = 8 };               /* g_EmiStream.cd_state */
 constexpr uint32_t kBudget = 2000000;                  /* cycles a call may take without taking time; one takes 100,000 at most */
 

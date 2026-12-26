@@ -73,18 +73,12 @@ def merge_copies(images):
     return sorted(kept, key=lambda i: (i["file"], i["at"]))
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--decomp", type=Path, required=True)
-    p.add_argument("--disc", type=Path, required=True)
-    p.add_argument("--out", type=Path, default=ROOT / "aot" / "overlays.json")
-    p.add_argument("--only", help="regular expression on the disc path, for a small test map")
-    a = p.parse_args()
-
-    manifest = tomllib.loads((a.decomp / "config/disc.toml").read_text(encoding="utf-8"))
+def collect(decomp, disc, only=None):
+    """Every piece of code the decompilation knows, and the disc's own checksum."""
+    manifest = tomllib.loads((decomp / "config/disc.toml").read_text(encoding="utf-8"))
     files = {f["path"]: f for f in manifest["iso"]["files"]}
     archives = {Path(name).stem.lower(): name for name in files if name.endswith(".EMI")}
-    track = a.disc.parent / re.search(r'FILE "([^"]+)"', a.disc.read_text())[1]
+    track = disc.parent / re.search(r'FILE "([^"]+)"', disc.read_text())[1]
 
     images, cache = [], {}
     with track.open("rb") as image:
@@ -99,10 +93,10 @@ def main():
                 cache[name] = data
             return cache[name]
 
-        for path in sorted((a.decomp / "config/emi").rglob("splat.yaml")):
-            image_id = path.parent.relative_to(a.decomp / "config").as_posix()
+        for path in sorted((decomp / "config/emi").rglob("splat.yaml")):
+            image_id = path.parent.relative_to(decomp / "config").as_posix()
             name = archives[path.parts[-3]]
-            if a.only and not re.search(a.only, name):
+            if only and not re.search(only, name):
                 continue
             config = yaml.safe_load(path.read_text(encoding="utf-8"))
             at, size, load = emi_slots(read(name))[int(path.parts[-2])]
@@ -113,26 +107,21 @@ def main():
             if not run:
                 continue
             start, end = run
-            symbols = tomllib.loads((a.decomp / "config/symbols" / (image_id.replace("/", "+") + ".toml"))
+            symbols = tomllib.loads((decomp / "config/symbols" / (image_id.replace("/", "+") + ".toml"))
                                     .read_text(encoding="utf-8"))[image_id]
             entries = {s["addr"] for s in symbols.values()
                        if s.get("type") == "func" and load + start <= s["addr"] < load + end}
             images.append({"file": name, "at": at + start, "load": load + start,
-                           "body": body[start:end], "entries": set(entries)})
+                           "body": body[start:end], "entries": set(entries), "slot": int(path.parts[-2])})
+    return images, manifest["disc"]["tracks"][0]["sha1"]
 
-    extents = []
-    for image in merge_copies(images):
-        row = {"file": image["file"], "address": hex(image["at"]), "size": hex(len(image["body"])),
-               "load_addr": hex(image["load"]), "sha256": sha(image["body"])}
-        if image["entries"]:
-            row["entries"] = [hex(e) for e in sorted(image["entries"])]
-        extents.append(row)
 
+def write_map(out, game_id, disc_sha1, static_output, extents):
     profile = {
         "schema": "psxrecomp AOT methods v1",
-        "game_id": "SLUS-00422",
-        "disc_hashes": {"sha1": manifest["disc"]["tracks"][0]["sha1"]},
-        "static_output": "build/generated/game/overlays_static.c",
+        "game_id": game_id,
+        "disc_hashes": {"sha1": disc_sha1},
+        "static_output": static_output,
         "cross_image_call_roots": True,
         "strict_bounds": True,
         "images": [
@@ -142,10 +131,30 @@ def main():
         ],
         "expected_records": len(extents) + 1,
     }
-    a.out.parent.mkdir(parents=True, exist_ok=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(profile, indent=1)
     text = re.sub(r'\[\s+("0x[^\]]*?)\s+\]', lambda m: "[" + re.sub(r"\s+", " ", m[1]) + "]", text)
-    a.out.write_text(text + "\n", encoding="utf-8", newline="\n")
+    out.write_text(text + "\n", encoding="utf-8", newline="\n")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--decomp", type=Path, required=True)
+    p.add_argument("--disc", type=Path, required=True)
+    p.add_argument("--out", type=Path, default=ROOT / "aot" / "overlays.json")
+    p.add_argument("--only", help="regular expression on the disc path, for a small test map")
+    a = p.parse_args()
+
+    images, disc_sha1 = collect(a.decomp, a.disc, a.only)
+    extents = []
+    for image in merge_copies(images):
+        row = {"file": image["file"], "address": hex(image["at"]), "size": hex(len(image["body"])),
+               "load_addr": hex(image["load"]), "sha256": sha(image["body"])}
+        if image["entries"]:
+            row["entries"] = [hex(e) for e in sorted(image["entries"])]
+        extents.append(row)
+
+    write_map(a.out, "SLUS-00422", disc_sha1, "build/generated/game/overlays_static.c", extents)
     print(f"{len(images)} code images, {len(extents)} different, {sum(int(e['size'], 16) for e in extents)} bytes, "
           f"{sum(len(e.get('entries', [])) for e in extents)} function starts -> {a.out}")
 

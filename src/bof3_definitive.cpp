@@ -4,6 +4,7 @@
  * Nearly all of it is numbers in tables the game loads from the disc. A table is only touched while it is really there:
  * everything in it has to be the disc's own value or ours. Switching off puts back what the player's disc says, so a
  * saved state made with a switch on is no trouble either. Names are from bof3-decomp. */
+#include "bof3_where.h"
 #include "bof3_ap.h"
 #include "bof3_memory.h"
 #include "bof3_options.h"
@@ -40,7 +41,7 @@ bool s_on[OPTIONS];
 
 #include "bof3_definitive.inc"
 
-constexpr uint32_t kGameMode = 0x80143B90, kArea = 0x80143F00, kFrameCount = 0x80143E6C;
+constexpr uint32_t kGameMode = us(0x80143B90), kArea = us(0x80143F00), kFrameCount = us(0x80143E6C);
 
 /* --- tables ------------------------------------------------------------------------------------------------------ */
 
@@ -99,11 +100,11 @@ struct Maker {
 };
 
 /* The game's own tables: always in memory from the title on. */
-constexpr uint32_t kLevelTable = 0x801CB8DC, kAbilities = 0x801CA70C, kWeapons = 0x801C90DC, kShops = 0x801CA28C;
+constexpr uint32_t kLevelTable = us(0x801CB8DC), kAbilities = us(0x801CA70C), kWeapons = us(0x801C90DC), kShops = us(0x801CA28C);
 constexpr uint32_t kLevelTableSize = 7 * 99 * 8, kAbilitiesSize = 228 * 20, kWeaponsSize = 82 * 24, kShopsSize = 40 * 23;
 constexpr uint32_t kParchShelf = 0x348;                /* two of the things on sale in Parch */
 /* And two of a battle's: the effect every ability has, and how hard the abilities of an enemy are to learn. */
-constexpr uint32_t kEffects = 0x800B44F8, kEffectsSize = 0xE0, kOdds = 0x800B50DC, kOddsSize = 16;
+constexpr uint32_t kEffects = us(0x800B44F8), kEffectsSize = 0xE0, kOdds = us(0x800B50DC), kOddsSize = 16;
 enum { SMOKE = 80, WARP = 111, DOUBLE_BLOW = 119, SCRAMASAX = 6, FLARE_SWORD = 9, ROYAL_SWORD = 24 };
 
 std::vector<Table> s_tables;
@@ -220,7 +221,7 @@ void put(const Table &t) {
 
 /* --- the enemies of a map ---------------------------------------------------------------------------------------- */
 
-constexpr uint32_t kGroupsAt = 0x800E4000, kEnemies = kGroupsAt + 0x48, kEnemySize = 0x88;
+constexpr uint32_t kGroupsAt = us(0x800E4000), kEnemies = kGroupsAt + 0x48, kEnemySize = 0x88;
 
 void change_enemies(Maker &m, const EnemyRow *rows, size_t count, int area, int option) {
     for (size_t r = 0; r < count; ++r)
@@ -286,8 +287,8 @@ bool enemies_present() {
 
 /* --- what is not a number ---------------------------------------------------------------------------------------- */
 
-constexpr uint32_t kTurnStart = 0x801D2FC0, kActive = 0x80146374, kActionType = 0x80146375, kAction = 0x80146380;
-constexpr uint32_t kMembers = 0x80145E90, kMemberSize = 0x140, kWeapon = 0x82, kCost = 0x80166A10;
+constexpr uint32_t kTurnStart = us(0x801D2FC0), kActive = us(0x80146374), kActionType = us(0x80146375), kAction = us(0x80146380);
+constexpr uint32_t kMembers = us(0x80145E90), kMemberSize = 0x140, kWeapon = 0x82, kCost = us(0x80166A10);
 enum { MODE_MENU = 3, MODE_BATTLE = 5, ATTACK = 1, ABILITY = 4 };
 
 bool twice(uint32_t member) {
@@ -299,7 +300,7 @@ bool twice(uint32_t member) {
 /* An attack with one of the three swords becomes the game's own Double Blow, for nothing. */
 int turn_start(CPUState *) {
     if (s_on[SWORDS] && psx_mod_read_byte(kGameMode) == MODE_BATTLE && psx_mod_read_byte(kActionType) == ATTACK &&
-        psx_mod_read_word(kTurnStart + 4) == 0x904262EA && twice(psx_mod_read_byte(kActive))) {
+        psx_mod_read_word(kTurnStart + 4) == code(0x801D2FC0, 1, 0x904262EA) && twice(psx_mod_read_byte(kActive))) {
         psx_mod_write_byte(kActionType, ABILITY);
         psx_mod_write_half(psx_mod_read_word(kAction) + 2, DOUBLE_BLOW);
     }
@@ -315,13 +316,13 @@ int ability_cost(CPUState *cpu) {                      /* (member or character, 
 }
 
 /* Smoke is on the disc under the name "Noting", with a price but nothing behind it. */
-constexpr uint32_t kNoEffect = 0x801E7C70, kCanStart = 0x801B3EB0, kEncounterSteps = 0x80143F22, kPlaySound = 0x8015DF18;
+constexpr uint32_t kNoEffect = us(0x801E7C70), kCanStart = us(0x801B3EB0), kEncounterSteps = us(0x80143F22), kPlaySound = us(0x8015DF18);
 constexpr int kSmokeSteps = 128;
 enum { BUNYANS_WOODS = 3, BUNYANS_HOUSE = 12, MOMOS_TOWER_BASE = 40, MOMOS_TOWER_YARD = 42 };
 const Bof3Kept s_smoke{Bof3Kept::SMOKE};              /* steps left without a battle */
 
 int no_effect(CPUState *cpu) {
-    if (!s_on[SKILLS] || psx_mod_read_word(kNoEffect) != 0x03E00008 || psx_mod_read_word(kNoEffect + 4) != 0x24020004) return 0;
+    if (!s_on[SKILLS] || psx_mod_read_word(kNoEffect) != code(0x801E7C70, 0, 0x03E00008) || psx_mod_read_word(kNoEffect + 4) != code(0x801E7C70, 1, 0x24020004)) return 0;
     s_smoke = kSmokeSteps;
     cpu->gpr[2] = 1;
     return 1;
@@ -344,7 +345,7 @@ bool bof3_definitive_quiet(CPUState *cpu) {            /* no battle at this step
 namespace {
 
 /* D'Lonzo asks for ten kinds of weapon in place of fifteen, and Meryleep no longer for the thing from the fairies. */
-constexpr uint32_t kCount = 0x8016628C, kCountHeld = 0x80166438, kMeryleepAsks = 0x801F2E04, kDLonzoAsks = 0x801F38E4;
+constexpr uint32_t kCount = us(0x8016628C), kCountHeld = us(0x80166438), kMeryleepAsks = us(0x801F2E04), kDLonzoAsks = us(0x801F38E4);
 enum { SCRAMASAX_WOODS = 91, CAFE = 68 };
 
 int item_count(CPUState *cpu) {
@@ -363,7 +364,7 @@ int item_count_held(CPUState *cpu) {
 
 /* Weaken and its like: the hit is rolled against the psionic resistance, and most bosses have the highest. A miss on an
  * enemy gets a second try at even odds. The hack's own text promises this; its version 1.5 doesn't have it. */
-constexpr uint32_t kRollHit = 0x800A3A10, kStatChanges = 0x800A403C, kStatChangesEnd = 0x800A41F0, kRand = 0x8017E3D4;
+constexpr uint32_t kRollHit = us(0x800A3A10), kStatChanges = us(0x800A403C), kStatChangesEnd = us(0x800A41F0), kRand = us(0x8017E3D4);
 
 int roll_hit(CPUState *cpu) {                          /* returns whether it missed */
     const uint32_t from = cpu->gpr[31], active = cpu->gpr[4] & 0xFF, target = cpu->gpr[5] & 0xFF;
@@ -382,14 +383,14 @@ constexpr Town kTowns[] = {                            /* where one comes in fro
     {74, 7, 0x340000, 0x148000, "Urkan Tapa"},  {58, 1, 0x1D8000, 0x340000, "Junk Town"},     {155, 3, 0x030000, 0x308000, "Kombinat"},
     {143, 7, 0x3B0000, 0x208000, "Dragnier"},   {147, 7, 0x3B0000, 0x228000, "Caer Xhan"}};
 constexpr int kTownCount = (int)std::size(kTowns), kPage = 4;
-constexpr uint32_t kBeenTo = 0x80145984, kRiseOfRei = 0x80000000;
-constexpr uint32_t kCharacters = 0x80144968, kCharacterSize = 0xA4, kLevelOf = 6, kJoinedOf = 7, kSkillsOf = 0x5C, kApOf = 0x16, kExpOf = 8;
-constexpr uint32_t kUse = 0x801E7D20, kAddAbility = 0x801651DC, kAreaFlags = 0x80143F02, kRequest = 0x80143BB0;
-constexpr uint32_t kMessageRequest = 0x801490A8, kMessageScript = 0x801490AC, kMessageCursor = 0x801490B0, kMessageStep = 0x801490A1;
-constexpr uint32_t kMessagePhase = 0x801490B8, kMessageChoice = 0x801490C7, kChoicePanel = 0x80148357;
-constexpr uint32_t kMessageOpen = 0x80150304, kAnswer = 0x8015136C, kHoldParty = 0x8015C088, kFreeParty = 0x8015C058;
-constexpr uint32_t kPressed = 0x80145AA8, TRIANGLE = 0x10;
-constexpr uint32_t kGoTo = 0x8019FA28, kUpdateField = 0x80197378, kEntryKind = 0x80143F1E, kFade = 0x1F800001;
+constexpr uint32_t kBeenTo = us(0x80145984), kRiseOfRei = 0x80000000;
+constexpr uint32_t kCharacters = us(0x80144968), kCharacterSize = 0xA4, kLevelOf = 6, kJoinedOf = 7, kSkillsOf = 0x5C, kApOf = 0x16, kExpOf = 8;
+constexpr uint32_t kUse = us(0x801E7D20), kAddAbility = us(0x801651DC), kAreaFlags = us(0x80143F02), kRequest = us(0x80143BB0);
+constexpr uint32_t kMessageRequest = us(0x801490A8), kMessageScript = us(0x801490AC), kMessageCursor = us(0x801490B0), kMessageStep = us(0x801490A1);
+constexpr uint32_t kMessagePhase = us(0x801490B8), kMessageChoice = us(0x801490C7), kChoicePanel = us(0x80148357);
+constexpr uint32_t kMessageOpen = us(0x80150304), kAnswer = us(0x8015136C), kHoldParty = us(0x8015C088), kFreeParty = us(0x8015C058);
+constexpr uint32_t kPressed = us(0x80145AA8), TRIANGLE = 0x10;
+constexpr uint32_t kGoTo = us(0x8019FA28), kUpdateField = us(0x80197378), kEntryKind = us(0x80143F1E), kFade = 0x1F800001;
 enum { RYU, NINA, GARR, TEEPO, REI, WERETIGER = 64, NOT_USED = 4, USED = 1 };
 
 struct Fresh { uint8_t who, level, ability; };
@@ -550,7 +551,7 @@ void keep_levels() {
 }
 
 /* The fairies count half minutes; with this they count tenths of those. */
-constexpr uint32_t kFairyClocks[] = {0x80145557, 0x8014555B};
+constexpr uint32_t kFairyClocks[] = {us(0x80145557), us(0x8014555B)};
 
 }  // namespace
 

@@ -28,19 +28,19 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
 
     /// <param name="dataRoot">Where the launcher keeps its own files. Default: COMPANION_DATA_ROOT, else the shared Companion folder.</param>
     /// <param name="gameFolder">The game folder to use instead of the saved one (the --game argument).</param>
-    public GameAdapter(string? dataRoot = null, string? gameFolder = null) : this(Prepare(dataRoot, gameFolder), GameOptions.Load(), GameOptions.Resource("game.toml")) { }
+    public GameAdapter(string? dataRoot = null, string? gameFolder = null) : this(Prepare(dataRoot, gameFolder), GameOptions.Load(), new[] { GameOptions.Resource("game.toml"), GameOptions.Resource("game_japan.toml") }) { }
 
-    internal GameAdapter((string Root, string Folder) startup, GameOptions options, string gameToml)
-        : this(startup, options, gameToml, new Hacks(Path.Combine(startup.Root, GameId, "hacks"))) { }
+    internal GameAdapter((string Root, string Folder) startup, GameOptions options, params string[] gameTomls)
+        : this(startup, options, gameTomls, new Hacks(Path.Combine(startup.Root, GameId, "hacks"))) { }
 
-    private GameAdapter((string Root, string Folder) startup, GameOptions options, string gameToml, Hacks hacks)
+    private GameAdapter((string Root, string Folder) startup, GameOptions options, string[] gameTomls, Hacks hacks)
         : base(BuildDefinition(startup.Root, startup.Folder, options, hacks), new[] { Original }, startup.Root)
     {
         StartupFolder = startup.Folder;
         if (OperatingSystem.IsLinux()) BringAppImageSaves(Environment.GetEnvironmentVariable("APPIMAGE"), startup.Folder);
         this.options = options;
         this.hacks = hacks;
-        disc = new(gameToml, new FileHashCache(Path.Combine(DataRoot, GameId, "disc-hashes.json")));
+        disc = new(gameTomls, new FileHashCache(Path.Combine(DataRoot, GameId, "disc-hashes.json")), HostPlatform.Mobile ? null : Path.Combine(DataRoot, GameId, "disc"));
     }
 
     internal static (string, string) Prepare(string? dataRoot, string? gameFolder)
@@ -78,7 +78,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         var rows = new List<OptionDefinition>
         {
             OptionDefinition.FilePath(DiscId, DiscPage, "Your disc", "", PathPicker.File("PlayStation discs", "cue", "bin", "chd"),
-                HostPlatform.Mobile ? "Breath of Fire III (USA). The app makes a copy of about 440 MB for itself." : "Breath of Fire III (USA). It is only read, never changed."),
+                HostPlatform.Mobile ? "Breath of Fire III (USA) or (Japan). The app makes a copy of about 440 MB for itself." : "Breath of Fire III (USA) or (Japan). It is only read, never changed."),
             OptionDefinition.FolderPath(FolderId, DiscPage, "Game folder", folder, "The folder holding the game. Normally already set."),
         };
         rows.AddRange(HackRows(hacks));
@@ -93,7 +93,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
             [HackPage] = "Play the game with someone's hack or in another language. You bring the file; the launcher makes it ready from your own disc.",
             [NativeConfig.KeysPage] = "The keys that stand in for the PlayStation buttons. A controller has its own page.",
         };
-        return new(GameId, "Breath of Fire\u00A0III", "PlayStation recomp port · USA", rows, Branding: Look.Theme(root) with { Sounds = HostPlatform.Mobile ? null : MenuSounds.Ensure(root, SavedDisc(root)) }) { SectionIntros = intros };
+        return new(GameId, "Breath of Fire\u00A0III", "PlayStation recomp port", rows, Branding: Look.Theme(root) with { Sounds = HostPlatform.Mobile ? null : MenuSounds.Ensure(root, SavedDisc(root)) }) { SectionIntros = intros };
     }
 
     /// <summary>Every id and value here must be in options.json; the tests check it.</summary>
@@ -240,6 +240,11 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         foreach (var entry in options.All)
             if (options.Reason(entry, values) is { } reason) answer.Disable(entry.Id, reason);
         foreach (var (id, note) in notes) answer.Note(id, note);
+        if (Japanese(values))
+        {
+            foreach (var entry in options.All.Where(entry => !entry.Japan)) answer.Disable(entry.Id, "Only in the American game: it needs the English texts or the numbers of that disc.");
+            answer.Disable(PlayId, "Hacks and translations are made for the American disc.");
+        }
         if (Cheating(values)) answer.Note("retroachievements.enabled", "Nothing unlocks while Party health, AP, Max stats or Enemies on the page Cheats is changed.");
         if (Shuffled(values)) answer.Disable("retroachievements.enabled", "Achievements are off with the randomizer.");
         if (InRoom(values)) { answer.Disable("retroachievements.enabled", "Achievements are off in an Archipelago room."); answer.Disable("randomizer.enabled", "The room decides what lies where: turn Archipelago off first."); }
@@ -290,11 +295,19 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         if (!GameProcess.IsRunning(folder) && SelectionEdit(folder, Playing(values)?.Id) is { } selection) Commit(new[] { selection }, () => { });
         CheckWritable(folder);
         // The folder is named, so that nothing in the environment (RECOMP_DATA_DIR, RecompLauncher's own) sends the game to other settings and saves than these.
-        var arguments = new List<string> { "--no-launcher", "--disc", disc.Look(Text(values, DiscId)).Mount!, "--data-dir", folder };
-        if (!HostPlatform.Mobile) return new(Path.Combine(folder, GameProcess.ExeName), folder, arguments, new Dictionary<string, string> { ["BOF3_LOG"] = "1" });
+        var verdict = disc.Look(Text(values, DiscId));
+        var arguments = new List<string> { "--no-launcher", "--disc", verdict.Mount!, "--data-dir", folder };
+        var program = verdict.Japan ? GameProcess.JapanExeName : GameProcess.ExeName;
+        if (!HostPlatform.Mobile && !File.Exists(Path.Combine(folder, program))) throw new InvalidOperationException($"{program} is missing from the game folder. Unpack the download again, over the folder you have: your saves and settings stay.");
+        if (!HostPlatform.Mobile) return new(Path.Combine(folder, program), folder, arguments, new Dictionary<string, string> { ["BOF3_LOG"] = "1" });
         arguments.AddRange(new[] { "--log-file", Path.Combine(folder, "logs", "game.log") });
-        return new(HostPlatform.PackageRoute, folder, arguments);
+        return new(verdict.Japan ? HostPlatform.PackageRouteJapan : HostPlatform.PackageRoute, folder, arguments);
     }
+
+    private bool Japanese(IReadOnlyDictionary<string, JsonElement> values) => disc.Look(Text(values, DiscId)).Japan;
+
+    /// <summary>The memory card of the game this disc belongs to: the Japanese game has a save folder of its own.</summary>
+    private string CardPath(string folder, int card) => NativeConfig.CardPath(folder, card, disc.Look(SavedDisc(DataRoot)).Japan);
 
     internal const string WriteTest = ".write-test";
     /// <summary>The game ends at once in a folder it cannot save in, and could not even write down why.</summary>
@@ -427,7 +440,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         var folder = CurrentFolder(profile);
         if (!Usable(folder)) return Array.Empty<string>();
         var saves = Path.Combine(folder, "saves");
-        return new[] { 1, 2 }.Select(card => NativeConfig.CardPath(folder, card)).Where(card => !card.StartsWith(saves + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)).Prepend(saves).ToArray();
+        return new[] { 1, 2 }.Select(card => CardPath(folder, card)).Where(card => !card.StartsWith(saves + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)).Prepend(saves).ToArray();
     }
     public string BackupDirectory(ProfileDescriptor profile) => Path.Combine(DataRoot, GameId, "save-backups");
     /// <summary>The game writes its reports beside itself.</summary>

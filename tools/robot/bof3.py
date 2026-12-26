@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections import deque
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import socket
@@ -17,19 +18,22 @@ import subprocess
 import time
 
 import minigames
+from where import JAPAN, us
 
 NAMES = json.loads(Path(__file__).with_name("names.json").read_text())
 BUTTONS = {n: 1 << i for i, n in enumerate(
     "SELECT L3 R3 START UP RIGHT DOWN LEFT L2 R2 L1 R1 TRIANGLE CIRCLE CROSS SQUARE".split())}
+# The robot names buttons by what they do in the American game; the Japanese one has the same jobs on other buttons.
+MOVED = {"CROSS": "CIRCLE", "CIRCLE": "SQUARE", "SQUARE": "TRIANGLE", "TRIANGLE": "CROSS"} if JAPAN else {}
 
-GAME_MODE, SUBSTATE, REQUEST = 0x80143B90, 0x80143B92, 0x80143BB0
-AREA, SPAWNED, SAVE, GAME = 0x80143F00, 0x80143FC8, 0x801448D8, 0x80145E90
-SCENARIO, MESSAGE, BATTLE, MAP = 0x80146870, 0x801490A0, 0x801462E0, 0x8014931C
-ENCOUNTER_STEPS = 0x80143F22
+GAME_MODE, SUBSTATE, REQUEST = us(0x80143B90), us(0x80143B92), us(0x80143BB0)
+AREA, SPAWNED, SAVE, GAME = us(0x80143F00), us(0x80143FC8), us(0x801448D8), us(0x80145E90)
+SCENARIO, MESSAGE, BATTLE, MAP = us(0x80146870), us(0x801490A0), us(0x801462E0), us(0x8014931C)
+ENCOUNTER_STEPS = us(0x80143F22)
 LEADER_ID = 0x79
 # the game keeps its button settings in this order
 PAD_ORDER = "L2 R2 L1 R1 TRIANGLE CIRCLE CROSS SQUARE SELECT L3 R3 START UP RIGHT DOWN LEFT".split()
-ACTORS, ACTOR, AREA_LOADS, ENEMIES = 0x80146888, 0x98, 0x8017F974, 0x801EB630
+ACTORS, ACTOR, AREA_LOADS, ENEMIES = us(0x80146888), 0x98, us(0x8017F974), us(0x801EB630)
 MODES = ("new game", "area load", "field", "menu", "message", "battle", "camera", "shop", "fishing",
          "ability menu", "shisu", "scene camera")
 MEMBER, CHARACTER = 0x140, 0xA4
@@ -128,7 +132,7 @@ class Game:
         self.log = open(self.work / "game.log", "w")
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         self.process = subprocess.Popen(
-            [str(exe), "--hidden-window", "--no-launcher", "--game", "game.toml", "--disc", str(disc),
+            [str(exe), "--hidden-window", "--no-launcher", "--game", "game_japan.toml" if JAPAN else "game.toml", "--disc", str(disc),
              "--memcard-dir", str(self.work / "cards"), "--debug-port", str(port)],
             cwd=exe.parent, env=env, stdout=self.log, stderr=subprocess.STDOUT, creationflags=flags)
         self._tie()
@@ -206,7 +210,7 @@ class Game:
     def step(self, frames=1, *buttons):
         mask = 0xFFFF
         for b in buttons:
-            mask &= ~BUTTONS[b]
+            mask &= ~BUTTONS[MOVED.get(b, b)]
         if frames <= 2000:
             self.frame = self.cmd("step", frames=frames, buttons=f"0x{mask:04X}", wait=True)["frame"]
             return
@@ -226,9 +230,16 @@ class Game:
 
     # --- memory -----------------------------------------------------------------------------
     def read(self, address, size):
+        self._known(address)
         return bytes.fromhex(self.cmd("read_ram", addr=f"0x{address:08X}", len=size)["hex"])
 
+    @staticmethod
+    def _known(address):
+        if address < 0x100000:
+            raise Stuck("an address the Japanese game's list does not have: see where.py")
+
     def write(self, address, data):
+        self._known(address)
         for i in range(0, len(data), 1024):
             self.cmd("write_bulk", addr=f"0x{address + i:08X}", hex=data[i:i + 1024].hex())
 
@@ -241,7 +252,7 @@ class Game:
 
     # --- what is going on -------------------------------------------------------------------
     def state(self):
-        lo = 0x80143B00
+        lo = us(0x80143B00)
         ram = self.read(lo, 0x5600)      # one read covers everything below
 
         def at(address, fmt):
@@ -300,7 +311,7 @@ class Game:
         """Doors and map edges of this area: where they are and where they lead."""
         area = self.u16(AREA)
         record = self.u32(AREA_LOADS + 4 * area)
-        if not 0x801F2C00 <= record < 0x80200000:
+        if not us(0x801F2C00) <= record < 0x80200000:
             return []
         raw = self.read(record, 0x44)
         rows, last = struct.unpack_from("<I", raw, 0x20)[0], raw[0x30]
@@ -333,7 +344,7 @@ class Game:
         return self.read(SAVE + 0x5B0, 0xC8)
 
     def grid(self):
-        width, height = self.read(0x80104000, 2)
+        width, height = self.read(us(0x80104000), 2)
         codes = self.u32(MAP)
         raw = self.read(codes, width * height)
         return width, height, raw
@@ -428,7 +439,7 @@ class Game:
             return False
         self.step(400)
         card = self.work / "cards" / "card1.mcd"
-        empty = not card.exists() or b"BASLUS-00422" not in card.read_bytes()[:8192]
+        empty = not card.exists() or (b"BISLPS-00990" if JAPAN else b"BASLUS-00422") not in card.read_bytes()[:8192]
         self.tap("CROSS", 4, 500)            # memory card 1
         if empty:
             self.tap("CROSS", 4, 90)         # "No save file found"
@@ -557,27 +568,27 @@ class Game:
     def ground(self):
         """The walking rules of this area as the game has them: ground codes, corner heights and the
         rectangles that put the party on the upper or the lower floor (bridges, walkways)."""
-        head = self.read(0x80104000, 0x30)
+        head = self.read(us(0x80104000), 0x30)
         w, h = head[0], head[1]
         heights = struct.unpack_from("<H", head, 0x2A)[0] * 4
         floors = {}
         # Two lists hold them; the second counts its kinds from 3.
         for rules, kind in ((struct.unpack_from("<H", head, at)[0] * 4, k) for at, k in ((0x20, LAYER_RECTS), (0x22, LAYER_RECTS - 3))):
             for _ in range(400 if rules else 0):
-                word = self.u32(0x80104000 + rules)
+                word = self.u32(us(0x80104000) + rules)
                 count = word >> 16 & 0xFF
                 if not word or not count:
                     break
                 if word >> 24 & 0x3F == kind:
-                    for (rect,) in struct.iter_unpack("<I", self.read(0x80104004 + rules, 4 * (count - 1))):
+                    for (rect,) in struct.iter_unpack("<I", self.read(us(0x80104004) + rules, 4 * (count - 1))):
                         x, y, rw, rh = rect >> 24, rect >> 16 & 0xFF, rect >> 9 & 0x7F, rect >> 2 & 0x7F
                         floors.update({(cx, cy): rect & 1 for cx in range(x, x + rw) for cy in range(y, y + rh)})
                 rules += 4 * count
         g = Ground()
         g.w, g.h, g.floors, g.world = w, h, floors, self.u8(AREA + 2) & 1
         g.codes = self.read(self.u32(MAP), w * h)
-        g.corners = struct.unpack(f"<{4 * w * h}b", self.read(0x80104030, 4 * w * h))
-        g.lift = struct.unpack(f"<{w * h}b", self.read(0x80104000 + heights, w * h))
+        g.corners = struct.unpack(f"<{4 * w * h}b", self.read(us(0x80104030), 4 * w * h))
+        g.lift = struct.unpack(f"<{w * h}b", self.read(us(0x80104000) + heights, w * h))
         g.shut, g.wide = self.shut(), self.leader() == 2
         g.live = self.u16(AREA) == 140
         g.belts = minigames.belts(self)
@@ -883,7 +894,7 @@ class Game:
 
     def switch(self):
         """Put the next one of the party in front: some things only work for one of them, like locks for Rei."""
-        was, button = self.leader(), self.u16(0x80145AB4 + 8)
+        was, button = self.leader(), self.u16(us(0x80145AB4) + 8)
         for _ in range(4):
             self.tap(PAD_ORDER[button.bit_length() - 1], 4, 60)
             self.settle()
@@ -900,7 +911,7 @@ class Game:
         for n in range(tries):
             if self.leader() == who:
                 return True
-            if who not in self.read(0x80144F5A, 3):
+            if who not in self.read(us(0x80144F5A), 3):
                 return False
             if n % 4 == 0 and near:
                 self.go(near[n * 5 % len(near)])
@@ -959,7 +970,7 @@ class Game:
         area = NAMES["areas"].get(area, area)
         self.write(AREA + 0x10, struct.pack("<HHII", area, 0, int(x * 65536), int(y * 65536)))
         self.w8(AREA + 0x1C, facing)
-        maps = struct.unpack("<11H", self.read(0x801C8384, 22))
+        maps = struct.unpack("<11H", self.read(us(0x801C8384), 22))
         self.w8(AREA + 0x1D, 11 if area in maps else 1)
         self.w8(REQUEST, 5)
         ok = self.until(lambda: self.u16(AREA) == area and self.u16(GAME_MODE) != 1 and self.u8(REQUEST) != 5, 1800)
@@ -972,14 +983,14 @@ class Game:
         from the area's own files, so go to the right area first."""
         n = NAMES["battles"].get(which, which)
         x, y = self.u32(GAME + 0x34), self.u32(GAME + 0x38)
-        self.write(0x80143F24, struct.pack("<2I", x, y))
+        self.write(us(0x80143F24), struct.pack("<2I", x, y))
         for i, (dx, dy) in enumerate(((0, 0), (1, 0), (0, 1))):
-            self.write(0x80143F2C + 8 * i, struct.pack("<2I", x + (dx << 16), y + (dy << 16)))
-        self.w8(0x801462EC, self.u8(0x801CD78C + 4 * n + 1))
-        self.w8(0x801462EA, n)
+            self.write(us(0x80143F2C) + 8 * i, struct.pack("<2I", x + (dx << 16), y + (dy << 16)))
+        self.w8(us(0x801462EC), self.u8(us(0x801CD78C) + 4 * n + 1))
+        self.w8(us(0x801462EA), n)
         self.write(GAME + 1, bytes([5, 0, 0, 0]))
         self.w16(GAME + 0x3CA, self.u16(GAME + 0x3CA) | 0x1000)
-        self.w8(0x80146325, self.u8(0x801CD78C + 4 * n))
+        self.w8(us(0x80146325), self.u8(us(0x801CD78C) + 4 * n))
         return self.until(lambda: self.u16(GAME_MODE) == 5, 1200)
 
     def random_battle(self, tries=400):
@@ -989,7 +1000,7 @@ class Game:
                 return True
             if not self.u16(GAME + 0x128) and i > 5:
                 return False
-            self.w16(0x80143F22, 0x7000)             # steps walked since the last one
+            self.w16(us(0x80143F22), 0x7000)             # steps walked since the last one
             self.step(20, "CIRCLE", ("LEFT", "RIGHT")[i // 3 % 2])
         return False
 
@@ -1003,14 +1014,14 @@ class Game:
                 raise Stuck(f"character {n} is not in this save: {sorted(chars)}")
             at = SAVE + 0x90 + chars[n]["slot"] * CHARACTER + 7
             self.w8(at, self.u8(at) | 1)
-        trios = self.read(0x80181B34, 57)
+        trios = self.read(us(0x80181B34), 57)
         if not any(set(ids) <= set(trios[i:i + 3]) for i in range(0, 57, 3)):
             raise Stuck(f"the disc has no pictures for {who} together")
         row = bytes(ids + [0xFF] * (3 - len(ids)))
         self.write(SAVE + 0x682, row + row)
         # opening and closing the main menu makes the game load the new pictures
         self.tap("SQUARE", 4, 150)
-        self.w8(0x80148661, 1)
+        self.w8(us(0x80148661), 1)
         self.tap("TRIANGLE", 4, 60)
         self.until(lambda: self.u16(GAME_MODE) == 2, 900)
 

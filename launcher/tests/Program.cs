@@ -21,14 +21,17 @@ GameProcess.Pretend = _ => running;
 var profile = GameAdapter.Original;
 var track = MadeUpDisc.Track("SLUS_004.22");
 var toml = MadeUpDisc.GameToml(track);
+var trackJapan = MadeUpDisc.Track("SLPS_009.90")[..^2352];
+var tomlJapan = MadeUpDisc.GameToml(trackJapan, "SLPS-00990");
 string NewGame(string name)
 {
     var folder = Path.Combine(root, name);
     Directory.CreateDirectory(folder);
     File.WriteAllText(Path.Combine(folder, GameProcess.ExeName), "not a program");
+    File.WriteAllText(Path.Combine(folder, GameProcess.JapanExeName), "not a program");
     return folder;
 }
-GameAdapter Adapter(string folder, string data = "data", GameOptions? options = null, string? game = null) => new((Path.Combine(root, data), folder), options ?? GameOptions.Load(), game ?? toml);
+GameAdapter Adapter(string folder, string data = "data", GameOptions? options = null, string? game = null) => new((Path.Combine(root, data), folder), options ?? GameOptions.Load(), game ?? toml, tomlJapan);
 JsonElement On(string value) => OptionValue.From(value);
 
 try
@@ -214,7 +217,29 @@ try
         Check(With(Path.Combine(root, "disc-not", "disc.cue")).Summary.Contains("two.bin"), "a missing track is named");
         var alone = Path.Combine(root, "alone.bin");
         File.WriteAllBytes(alone, track);
-        Check(With(alone).Summary.Contains(".cue file"), "a .bin without its cue sheet");
+        With(alone);
+        await adapter.RunCheckAsync(profile, values, null, default);
+        Check(With(alone).Ready && adapter.BuildLaunchPlan(profile, values, false).Arguments[2] is var made && Path.GetExtension(made) == ".cue" && File.ReadAllText(made).Contains($"\"{alone}\""), "a .bin without its cue sheet gets one");
+        Directory.CreateDirectory(Path.Combine(root, "renamed"));
+        var renamed = Path.Combine(root, "renamed", "Game (Track 1).bin");
+        File.WriteAllBytes(renamed, track);
+        File.WriteAllText(Path.Combine(root, "renamed", "Game.cue"), "FILE \"Game (Track 1) [SLUS-00422].bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n");
+        With(Path.Combine(root, "renamed", "Game.cue"));
+        await adapter.RunCheckAsync(profile, values, null, default);
+        Check(With(Path.Combine(root, "renamed", "Game.cue")).Ready && File.ReadAllText(adapter.BuildLaunchPlan(profile, values, false).Arguments[2]).Contains($"\"{renamed}\""), "a .cue that names other files is put right");
+
+        // The Japanese disc: its own program, its own saves, and without what only the American game has.
+        var japan = MadeUpDisc.Write(Path.Combine(root, "disc-japanese"), trackJapan);
+        With(japan);
+        await adapter.RunCheckAsync(profile, values, null, default);
+        Check(With(japan) is { Ready: true } right && right.Summary.Contains("(Japan)"), "the Japanese disc is right: " + With(japan).Summary);
+        Check(adapter.BuildLaunchPlan(profile, values, false) is var plays && plays.Executable == Path.Combine(folder, GameProcess.JapanExeName) && plays.Arguments[2] == japan, "it starts the Japanese program");
+        var without = adapter.CheckOptions(profile, values);
+        Check(new[] { "voice.read", "comfort.descriptions", "definitive.levels", "randomizer.enabled", "archipelago.enabled", GameAdapter.PlayId }.All(id => without.Options.ContainsKey(id)) && !without.Options.ContainsKey("picture.shape"), "what needs the American disc is greyed out");
+        Check(NativeConfig.CardPath(folder, 1, japan: true) == Path.Combine(folder, "saves", "japan", "card1.mcd") && NativeConfig.CardPath(folder, 1) == Path.Combine(folder, "saves", "card1.mcd"), "each game has its own memory cards");
+        File.Delete(Path.Combine(folder, GameProcess.JapanExeName));
+        Check(Fails(() => adapter.BuildLaunchPlan(profile, values, false), "a missing program").Contains(GameProcess.JapanExeName), "a missing Japanese program is named");
+        File.WriteAllText(Path.Combine(folder, GameProcess.JapanExeName), "not a program");
         Check(!With(Path.Combine(root, "nothing.cue")).Ready, "a file that is gone");
         var chd = Path.Combine(root, "disc.chd");
         File.WriteAllBytes(chd, MadeUpDisc.Chd(MadeUpDisc.Bytes / 2352));
@@ -222,8 +247,8 @@ try
         File.WriteAllBytes(chd, MadeUpDisc.Chd(99));
         Check(!With(chd).Ready, "a CHD of another size");
         Check(MenuSounds.Ensure(root, Path.Combine(root, "disc-right", "disc.cue")) is null && MenuSounds.Ensure(root, null) is null, "no menu sounds without the real disc");
-        // The real game.toml can be read.
-        _ = new DiscCheck(GameOptions.Resource("game.toml"), new FileHashCache(Path.Combine(root, "x.json")));
+        // The real files can be read.
+        _ = new DiscCheck(new[] { GameOptions.Resource("game.toml"), GameOptions.Resource("game_japan.toml") }, new FileHashCache(Path.Combine(root, "x.json")));
 
         // Your own discs, read in place.
         foreach (var name in new[] { "BOF3_DISC", "BOF3_DISC_11" })

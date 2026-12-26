@@ -5,6 +5,7 @@
  * a file the program has in memory. So the game's own two ways to a card (save_card.c in bof3-decomp) are answered at
  * once, with what they would have said. A card nobody formatted, a damaged one, or a file that is not one block long like
  * this game's own still goes through the BIOS as it always did. */
+#include "bof3_where.h"
 #include "bof3_loader.h"
 #include "bof3_memory.h"
 #include "cpu_state.h"
@@ -15,15 +16,15 @@
 
 namespace {
 
-constexpr uint32_t kAccess = 0x801EEC30;               /* SAVE_AccessFile(blocks, name, mode, size, offset) */
-constexpr uint32_t kScan = 0x801EFCA8;                 /* SAVE_ScanDirectory(prefix, its length): how many */
-constexpr uint32_t kAccessCode[] = {0x27BDFFC8, 0xAFB50024, 0x00A0A821, 0xAFB3001C};
-constexpr uint32_t kScanCode[] = {0x27BDFF30, 0xAFB200C0, 0x00809021, 0xAFB300C4};
-constexpr uint32_t kInit = 0x8017DFA0;                 /* _bu_init: the BIOS reads the lists of both cards, 2.5 seconds */
+constexpr uint32_t kAccess = us(0x801EEC30);               /* SAVE_AccessFile(blocks, name, mode, size, offset) */
+constexpr uint32_t kScan = us(0x801EFCA8);                 /* SAVE_ScanDirectory(prefix, its length): how many */
+constexpr uint32_t kAccessCode[] = {code(0x801EEC30, 0, 0x27BDFFC8), code(0x801EEC30, 1, 0xAFB50024), code(0x801EEC30, 2, 0x00A0A821), code(0x801EEC30, 3, 0xAFB3001C)};
+constexpr uint32_t kScanCode[] = {code(0x801EFCA8, 0, 0x27BDFF30), code(0x801EFCA8, 1, 0xAFB200C0), code(0x801EFCA8, 2, 0x00809021), code(0x801EFCA8, 3, 0xAFB300C4)};
+constexpr uint32_t kInit = us(0x8017DFA0);                 /* _bu_init: the BIOS reads the lists of both cards, 2.5 seconds */
 
-constexpr uint32_t kStatus = 0x8018E228, kPort = 0x8018E260;
-constexpr uint32_t kList = 0x8018E990, kListed = 0x18; /* 15 of them: a name of 20 bytes and the size */
-constexpr uint32_t kFile = 0x800C1800;                 /* where the game keeps the file it reads or writes */
+constexpr uint32_t kStatus = us(0x8018E228), kPort = us(0x8018E260);
+constexpr uint32_t kList = us(0x8018E990), kListed = 0x18; /* 15 of them: a name of 20 bytes and the size */
+constexpr uint32_t kFile = us(0x800C1800);                 /* where the game keeps the file it reads or writes */
 enum { OK = 0, NO_CARD = 1, FAILED = 3, NOT_WRITTEN = 12 };    /* g_SaveCardStatus; 12 reads "Error: please try again" */
 enum { LIST = 0, READ = 1, WRITE = 2, CREATE = 0x200 };
 

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import minigames
 from bof3 import SAVE, WAYS, Stuck
+from where import us
 
 WAYS_FILE = Path(__file__).with_name("ways.json")
 
@@ -64,12 +65,12 @@ class Explorer:
             elif "vital" in step:                # keys, letters and the like have a bag of their own
                 done = step["vital"] in self.g.read(SAVE + 0xB74, 32)
             elif "party" in step:
-                done = step["party"] in self.g.read(0x80144F5A, 3)
+                done = step["party"] in self.g.read(us(0x80144F5A), 3)
             elif "memory" in step:
                 address, mask, *value = step["memory"]
                 done = self.g.u8(int(address, 16)) & mask == (value or [mask])[0]
             else:
-                done = self.now is step and self.g.u16(0x80143F00) == step["to"] and ("do" not in step or step.get("did"))
+                done = self.now is step and self.g.u16(us(0x80143F00)) == step["to"] and ("do" not in step or step.get("did"))
             if not done:
                 return False
             self.passed.add(i)
@@ -139,7 +140,7 @@ class Explorer:
         return left
 
     def options(self):
-        g, area = self.g, self.g.u16(0x80143F00)
+        g, area = self.g, self.g.u16(us(0x80143F00))
         reach = g.reach()
         x, y = g.spot()
         step = self.goal()
@@ -216,7 +217,7 @@ class Explorer:
 
     def sail(self):
         """One leg of the voyage: to the step's own spot, or to the shore that leads on."""
-        g, step, area = self.g, self.goal(), self.g.u16(0x80143F00)
+        g, step, area = self.g, self.goal(), self.g.u16(us(0x80143F00))
         goals, way = step.get("areas", ()), step.get("way", [])
         if step.get("do") == "ram" and area in goals:
             done = minigames.ram(g)
@@ -244,7 +245,7 @@ class Explorer:
         g.peace = self.random.random() > 0.1     # now and then a random fight, not at every step
         if minigames.afloat(g):
             return self.sail()
-        if g.u16(0x80143F00) == 189:             # the open desert: nobody is ever "free" there
+        if g.u16(us(0x80143F00)) == 189:             # the open desert: nobody is ever "free" there
             done = minigames.desert(g)
             return self.news("the desert"), (189, "do", "desert", str(done))
         if not g.state()["free"]:
@@ -256,7 +257,7 @@ class Explorer:
         if g.cheat and self.idle % 10 == 1:
             g.heal()
         x, y = g.spot()
-        area = g.u16(0x80143F00)
+        area = g.u16(us(0x80143F00))
         self.tried[area, "cell", int(x) // 8, int(y) // 8] = 1
         choices = self.options()
         step = self.goal()
@@ -269,10 +270,10 @@ class Explorer:
             self.tried[area, "edge"] = self.tried.get((area, "edge"), 0) + 1     # a meeting on the world map: any edge leads back to it
             for _ in range(15):
                 g.step(60, "CIRCLE", *WAYS[(-1, 0)])
-                if g.u16(0x80143F00) != area or not g.state()["free"]:
+                if g.u16(us(0x80143F00)) != area or not g.state()["free"]:
                     break
             g.settle()
-            if g.u16(0x80143F00) != area:
+            if g.u16(us(0x80143F00)) != area:
                 del self.tried[area, "edge"]
             return self.news("edge"), (area, "edge")
         near = next((c for c in step.get("from", ()) if tuple(c) in g.reach()), None)
@@ -287,7 +288,7 @@ class Explorer:
             if g.lead(step["leader"]):
                 return False, (area, "leader", g.leader())
             self.cannot.add(id(step))
-        if (not choices or choices[0][0] > 900) and self.lead < 3 and g.state()["party"] > 1 and not g.u8(0x80143F02) & 1:
+        if (not choices or choices[0][0] > 900) and self.lead < 3 and g.state()["party"] > 1 and not g.u8(us(0x80143F02)) & 1:
             self.lead += 1                   # some things only work for one of the party
             if g.switch():
                 return False, (area, "leader", g.leader())
@@ -307,7 +308,7 @@ class Explorer:
                 g.talk(slot)
         elif key[1] == "exit":
             if g.leave(what):
-                self.links[str(key)] = g.u16(0x80143F00)
+                self.links[str(key)] = g.u16(us(0x80143F00))
                 to = what["to"], what["x"] // 8, what["y"] // 8
                 self.visits[to] = self.visits.get(to, 0) + 1
         elif key[1] == "at":
@@ -319,7 +320,7 @@ class Explorer:
                 if g.state()["free"]:        # "press": the leader's own action, for switches and bells
                     g.tap("TRIANGLE" if "press" in step else "CROSS", 4, 20)
                 for way in () if way else WAYS:     # some places only notice a step across the middle of the cell
-                    if not g.state()["free"] or g.u16(0x80143F00) != area or not g.go(what[0]):
+                    if not g.state()["free"] or g.u16(us(0x80143F00)) != area or not g.go(what[0]):
                         break
                     g.step(12, *WAYS[way])
                     g.step(6)
@@ -343,7 +344,7 @@ class Explorer:
                     break
                 if not g.state()["free"]:
                     g.play_on(30000)
-                if g.u16(0x80143F00) != area:
+                if g.u16(us(0x80143F00)) != area:
                     break
         else:
             g.go(what)

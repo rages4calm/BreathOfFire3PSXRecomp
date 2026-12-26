@@ -147,8 +147,8 @@ static class MadeUpDisc
     }
 
     /// <summary>A game.toml that wants this track.</summary>
-    public static string GameToml(byte[] track) =>
-        $"[game]\nid = \"SLUS-00422\"\n[prepare_disc]\nknown_sizes = [{track.Length}]\nknown_sha1 = [\"{Convert.ToHexString(SHA1.HashData(track)).ToLowerInvariant()}\"]\nknown_sha256 = [\"{Convert.ToHexString(SHA256.HashData(track)).ToLowerInvariant()}\"]\n";
+    public static string GameToml(byte[] track, string serial = "SLUS-00422") =>
+        $"[game]\nid = \"{serial}\"\n[prepare_disc]\nknown_sizes = [{track.Length}]\nknown_sha1 = [\"{Convert.ToHexString(SHA1.HashData(track)).ToLowerInvariant()}\"]\nknown_sha256 = [\"{Convert.ToHexString(SHA256.HashData(track)).ToLowerInvariant()}\"]\n";
 
     /// <summary>A CHD's header and track list, with no data.</summary>
     public static byte[] Chd(int sectors)

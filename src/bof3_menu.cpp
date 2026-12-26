@@ -23,6 +23,7 @@
 #include "bof3_playtest.h"
 #include "bof3_ap.h"
 #include "bof3_rando.h"
+#include "bof3_where.h"
 #include "bof3_touch.h"
 #include "bof3_voice.h"
 #include "host_keymap.h"
@@ -443,7 +444,7 @@ void paint(int fb_w, int fb_h) {
     if (!slots && !m.rows.empty()) {                 /* room for the longest text of the page, and for a note under it */
         const Row &r = m.rows[m.row];
         std::string say = r.help;
-        if (r.option && bof3_hack_blocks(r.option)) say = std::string("Not with ") + bof3_hack_name() + (bof3_rando_on() && r.option->clash == 2 ? "." : r.option->clash == 1 ? ", which brings its own changes." : ": only for the original English game.");
+        if (r.option && bof3_hack_blocks(r.option)) say = kJapan && r.option->american ? "Only in the American game: it needs the English texts or the numbers of that disc." : std::string("Not with ") + bof3_hack_name() + (bof3_rando_on() && r.option->clash == 2 ? "." : r.option->clash == 1 ? ", which brings its own changes." : ": only for the original English game.");
         else if (r.option && !r.live) say = std::string("Needs \"") + bof3_option_find(r.option->when)->label + "\". " + say;
         help = wrap(say, help_across);
         size_t most = help.size();

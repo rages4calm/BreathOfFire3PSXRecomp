@@ -1,5 +1,6 @@
 /* The pieces of a map (bof3_scene.h). The records and tables are the game's own, named by bof3-decomp: Area_CellDrawRing
  * draws the ground and its walls, Area_CellDrawLayer what stands on the cells. */
+#include "bof3_where.h"
 #include "bof3_scene.h"
 #include "gpu.h"
 #include "mod_plugins.h"
@@ -12,10 +13,10 @@ extern "C" uint8_t *memory_get_ram_ptr(void);
 
 namespace {
 
-constexpr uint32_t kMap = 0x80104000, kThings = kMap + 0x24, kSides = 0x8017F8E0;
-constexpr uint32_t kFlags = 0x80144E88, kSceneMode = 0x8014933B, kScript = 0x8014933C, kCellType = 0x80143F03, kWorldMap = 0x80143F02;
-constexpr uint32_t kCounts = 0x8017F79C, kCornerX = 0x8017F7A8, kCornerY = 0x8017F814, kHeights = 0x8017F880, kTopV = 0x8017F894,
-                   kBottomV = 0x8017F8A8, kLeftU = 0x8017F8BC, kRightU = 0x8017F8C8, kColours = 0x8017F8D4;     /* g_SpriteCell... */
+constexpr uint32_t kMap = us(0x80104000), kThings = kMap + 0x24, kSides = us(0x8017F8E0);
+constexpr uint32_t kFlags = us(0x80144E88), kSceneMode = us(0x8014933B), kScript = us(0x8014933C), kCellType = us(0x80143F03), kWorldMap = us(0x80143F02);
+constexpr uint32_t kCounts = us(0x8017F79C), kCornerX = us(0x8017F7A8), kCornerY = us(0x8017F814), kHeights = us(0x8017F880), kTopV = us(0x8017F894),
+                   kBottomV = us(0x8017F8A8), kLeftU = us(0x8017F8BC), kRightU = us(0x8017F8C8), kColours = us(0x8017F8D4);     /* g_SpriteCell... */
 constexpr int kScale = 12, kWhole = 128;               /* half a cell is this many dots wide */
 constexpr double kDown = 0.5, kUp = 1.2247;            /* seen from 30 degrees above */
 

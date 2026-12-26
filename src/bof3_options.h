@@ -18,6 +18,7 @@ typedef struct Bof3Option {
     const char *list;               /* "voices": the voices of this computer are choices too */
     int desktop;                    /* 1: of no use on a phone, so not shown there */
     int stick;                      /* 1: the stick's dead zone, 0 to 32767: chosen in percent, and other values are the player's own */
+    int american;                   /* 1: not in the Japanese game: it stays at its default there */
 } Bof3Option;
 
 int bof3_option_count(void);

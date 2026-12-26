@@ -9,6 +9,7 @@
  *   arrives before the game itself has come to the point where it hands it over waits until then.
  * WHAT THE SAVE KNOWS. The last 112 bytes of the save block are never used by the game. How many items were taken and which
  *   story items wait stand there, so they are right after any load; an older save gets back what came after it. */
+#include "bof3_where.h"
 #include "bof3_ap.h"
 #include "bof3_ap_net.h"
 #include "bof3_options.h"
@@ -41,18 +42,18 @@ constexpr int64_t BASE = 0x0B3F0000;                    /* tools/apworld/bof3/__
 enum Kind { CHEST = 1, HIDDEN = 2, GENE = 3, KEY = 4 };
 enum { MONEY = 0x400, GENES = 0x500, KEYS = 0x600 };
 
-constexpr uint32_t kSave = 0x801448D8, kGameMode = 0x80143B90, kArea = 0x80143F00, kClock = kSave + 0x0C, kRequest = 0x80143BB0, kGame0 = 0x80145E90;
+constexpr uint32_t kSave = us(0x801448D8), kGameMode = us(0x80143B90), kArea = us(0x80143F00), kClock = kSave + 0x0C, kRequest = us(0x80143BB0), kGame0 = us(0x80145E90);
 constexpr uint32_t kHiddenFlags = kSave + 0x6EC, kChestFlags = kSave + 0x72C, kZenny = kSave + 0x678, kVital = kSave + 0xB74, kFoundGenes = kSave + 0xC70;
-constexpr uint32_t kName = 0x801490D8;                  /* g_TextVariables[0]: the name in "You found ..." */
-constexpr uint32_t kChest = 0x801B2FC8, kSearch = 0x801B3768;           /* Actor_LeaderExamineChest, Area_SearchGive */
-constexpr uint32_t kItemAdd = 0x801650B4, kVitalAdd = 0x80166180, kMessage = 0x80150284;
-constexpr uint32_t kGivePassport = 0x801F2F0C;          /* Area_GivePassport, while map 39 is in memory */
-constexpr uint32_t kUpdateParty = 0x801DECE0, kResult = 0x80146328, kGameOver = 0x801EEC40;
-constexpr uint32_t kFrame6 = 0x801F7298, kTrigger9 = 0x801FC91C, kPassportCheck = 0x801F2CE4, kChapter = 0x80146870, kSceneFlags = 0x8014686C, kRequestArea = 0x8019FA28;
-constexpr uint32_t kUpdateField = 0x80197378, kGeneFound = 0x801A83DC;
+constexpr uint32_t kName = us(0x801490D8);                  /* g_TextVariables[0]: the name in "You found ..." */
+constexpr uint32_t kChest = us(0x801B2FC8), kSearch = us(0x801B3768);           /* Actor_LeaderExamineChest, Area_SearchGive */
+constexpr uint32_t kItemAdd = us(0x801650B4), kVitalAdd = us(0x80166180), kMessage = us(0x80150284);
+constexpr uint32_t kGivePassport = us(0x801F2F0C);          /* Area_GivePassport, while map 39 is in memory */
+constexpr uint32_t kUpdateParty = us(0x801DECE0), kResult = us(0x80146328), kGameOver = us(0x801EEC40);
+constexpr uint32_t kFrame6 = us(0x801F7298), kTrigger9 = us(0x801FC91C), kPassportCheck = us(0x801F2CE4), kChapter = us(0x80146870), kSceneFlags = us(0x8014686C), kRequestArea = us(0x8019FA28);
+constexpr uint32_t kUpdateField = us(0x80197378), kGeneFound = us(0x801A83DC);
 constexpr uint8_t BUSY = 2;                             /* a message is up */
 constexpr int kLastFight = 55;                          /* Myria */
-constexpr uint32_t kFight = 0x801462EA, kLastWon = kSave + 0x5B0 + 15 * 8 + 2;      /* story flag 15.19 in bit 3 */
+constexpr uint32_t kFight = us(0x801462EA), kLastWon = kSave + 0x5B0 + 15 * 8 + 2;      /* story flag 15.19 in bit 3 */
 
 /* In the order of the story. `when` follows "It waits until". */
 struct Key { uint8_t id, item; const char *name, *when; };
@@ -204,7 +205,7 @@ int vital_add(CPUState *cpu) {
         if (k != kNew && kKeys[k].item == (cpu->gpr[4] & 0xFF) && story_gives(k)) { cpu->gpr[2] = 1; return 1; }
     return 0;
 }
-int give_passport(CPUState *) { return psx_mod_read_half(kArea) == 39 && r32(kGivePassport + 8) == 0x3C038014 && story_gives(kNew); }
+int give_passport(CPUState *) { return psx_mod_read_half(kArea) == 39 && r32(kGivePassport + 8) == code(0x801F2F0C, 2, 0x3C038014) && story_gives(kNew); }
 
 /* The checkpoint (map 46) asks for a Passport, but the story's own scenes there lead the party past it without looking: in the
  * game one always has it by then. Without one, the code that starts them sees them as played; the guard and everybody else
@@ -233,7 +234,7 @@ int checkpoint(CPUState *cpu, int chapter, int from, int done) {
 /* Then only guards who wave people through stand there, so the party goes back out to the world map by itself. */
 int passport_check(CPUState *cpu) {
     const int x = (int)cpu->gpr[4] >> 16, y = (int)cpu->gpr[5];
-    if (!s_on || !save_ready() || psx_mod_read_half(kArea) != 46 || r32(kPassportCheck + 4) != 0x3C020021 || y > 0x218000 || x < 14 || x > 16 || passport()) return 0;
+    if (!s_on || !save_ready() || psx_mod_read_half(kArea) != 46 || r32(kPassportCheck + 4) != code(0x801F2CE4, 1, 0x3C020021) || y > 0x218000 || x < 14 || x > 16 || passport()) return 0;
     const uint32_t flags = r32(kSceneFlags);
     const auto set = [&](int n) { return r8(flags + n / 8) >> n % 8 & 1; };
     const int chapter = r8(kChapter);

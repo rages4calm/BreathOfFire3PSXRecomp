@@ -17,9 +17,10 @@ import time
 from collections import deque
 
 from bof3 import AREA, AREA_LOADS, Game, Stuck
+from where import us
 
-VITAL = 0x801448D8 + 0xB74                   # the story items in the bag
-LENGTHS = 0x801C8444                         # how long each record of a setup stream is, by its kind
+VITAL = us(0x801448D8) + 0xB74                   # the story items in the bag
+LENGTHS = us(0x801C8444)                         # how long each record of a setup stream is, by its kind
 CONTROL = {0xF0: 3, 0xF1: 3, 0xF4: 2, 0xF5: 1, 0xF6: 2, 0xF7: 1, 0xF8: 1, 0xF9: 2, 0xFA: 1, 0xFD: 1, 0xFE: 1}
 
 

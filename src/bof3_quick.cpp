@@ -2,6 +2,7 @@
  * turn of a page in a conversation, the labels at the title, and the dark before a game begins or goes on. A button ends a
  * message in a battle and the night at an inn or a camp. Scenes of the story keep their own time: people, music and pictures belong together there.
  * Names are from bof3-decomp. */
+#include "bof3_where.h"
 #include "bof3_quick.h"
 #include "bof3_options.h"
 #include "cpu_state.h"
@@ -10,39 +11,39 @@
 
 namespace {
 
-constexpr uint32_t kGameMode = 0x80143B90;             /* 1: a map is being loaded and set up */
-constexpr uint32_t kEffect = 0x80143C40;               /* g_SysThreads[2].state: a fade is running */
-constexpr uint32_t kScript = 0x80146258;               /* bit 8: a scene is */
-constexpr uint32_t kModes = 0x801971E8, kModesEnd = 0x801979D4; /* Game_UpdateAreaLoad to Game_MenuReturn: doors and the menu */
-constexpr uint32_t kPressed = 0x80145AA4 + 4;
+constexpr uint32_t kGameMode = us(0x80143B90);             /* 1: a map is being loaded and set up */
+constexpr uint32_t kEffect = us(0x80143C40);               /* g_SysThreads[2].state: a fade is running */
+constexpr uint32_t kScript = us(0x80146258);               /* bit 8: a scene is */
+constexpr uint32_t kModes = us(0x801971E8), kModesEnd = us(0x801979D4); /* Game_UpdateAreaLoad to Game_MenuReturn: doors and the menu */
+constexpr uint32_t kPressed = us(0x80145AA4) + 4;
 
-constexpr uint32_t kPageEnd = 0x8015102C;              /* UI_MessagePhaseEnd: takes a page away in 13 steps, then waits 8 */
-constexpr uint32_t kMessage = 0x801490A0;              /* g_UIMessageState: state, step, ..., count at 6 */
+constexpr uint32_t kPageEnd = us(0x8015102C);              /* UI_MessagePhaseEnd: takes a page away in 13 steps, then waits 8 */
+constexpr uint32_t kMessage = us(0x801490A0);              /* g_UIMessageState: state, step, ..., count at 6 */
 
-constexpr uint32_t kHold = 0x801EA8F4;                 /* Battle_HoldMessagePanel */
-constexpr uint32_t kHoldCode[] = {0x27BDFFE8, 0xAFBF0010, 0x0C07AAAE, 0x00000000};
-constexpr uint32_t kMessages = 0x801EB5B0, kReading = 0x801EBF04;   /* sixteen of 8 bytes: flags, steps left */
-constexpr uint32_t kBanner = 0x801DE754;               /* Battle_RunBannerEvent */
-constexpr uint32_t kBannerCode[] = {0x27BDFFE8, 0x3C05801F, 0x8CA5B4DC, 0x3C048014};
-constexpr uint32_t kEvent = 0x801EB4DC;                /* g_BattleCurrentEvent: steps left at 8 */
+constexpr uint32_t kHold = us(0x801EA8F4);                 /* Battle_HoldMessagePanel */
+constexpr uint32_t kHoldCode[] = {code(0x801EA8F4, 0, 0x27BDFFE8), code(0x801EA8F4, 1, 0xAFBF0010), code(0x801EA8F4, 2, 0x0C07AAAE), code(0x801EA8F4, 3, 0x00000000)};
+constexpr uint32_t kMessages = us(0x801EB5B0), kReading = us(0x801EBF04);   /* sixteen of 8 bytes: flags, steps left */
+constexpr uint32_t kBanner = us(0x801DE754);               /* Battle_RunBannerEvent */
+constexpr uint32_t kBannerCode[] = {code(0x801DE754, 0, 0x27BDFFE8), code(0x801DE754, 1, 0x3C05801F), code(0x801DE754, 2, 0x8CA5B4DC), code(0x801DE754, 3, 0x3C048014)};
+constexpr uint32_t kEvent = us(0x801EB4DC);                /* g_BattleCurrentEvent: steps left at 8 */
 
-constexpr uint32_t kInn = 0x801D43F0, kCamp = 0x801D65EC;      /* Menu_InnRestWaitJingle, Shop_CampRestWaitJingle */
-constexpr uint32_t kNightCode[] = {0x27BDFFE8, 0xAFBF0010, 0x0C075BA5, 0x00000000};
-constexpr uint32_t kSceneInn = 0x801A802C;             /* Scene_RunInn: the same night, asked for in a conversation */
-constexpr uint32_t kSceneInnCode[] = {0x3C038014, 0x806348EC, 0x27BDFFE8, 0x2C620018};
-constexpr uint32_t kSceneStep = 0x801448EC;            /* g_SaveData.scene_event.step: 2 and 22 wait for the melody */
-constexpr uint32_t kAtLeast = 0x80148654;              /* steps left */
+constexpr uint32_t kInn = us(0x801D43F0), kCamp = us(0x801D65EC);      /* Menu_InnRestWaitJingle, Shop_CampRestWaitJingle */
+constexpr uint32_t kNightCode[] = {code(0x801D43F0, 0, 0x27BDFFE8), code(0x801D43F0, 1, 0xAFBF0010), code(0x801D43F0, 2, 0x0C075BA5), code(0x801D43F0, 3, 0x00000000)};
+constexpr uint32_t kSceneInn = us(0x801A802C);             /* Scene_RunInn: the same night, asked for in a conversation */
+constexpr uint32_t kSceneInnCode[] = {code(0x801A802C, 0, 0x3C038014), code(0x801A802C, 1, 0x806348EC), code(0x801A802C, 2, 0x27BDFFE8), code(0x801A802C, 3, 0x2C620018)};
+constexpr uint32_t kSceneStep = us(0x801448EC);            /* g_SaveData.scene_event.step: 2 and 22 wait for the melody */
+constexpr uint32_t kAtLeast = us(0x80148654);              /* steps left */
 /* g_SndXA.end_sector: the melody ends when the disc has got this far. (The game has a stop_requested as well, which it never
  * uses: once set, its voice player never comes to rest again.) */
-constexpr uint32_t kVoiceEnd = 0x80146810;
+constexpr uint32_t kVoiceEnd = us(0x80146810);
 
 /* The start menu: Menu_LoadGameReportStatus says "loaded" for two seconds; SAVE_RunLoadRestore and Menu_StartNewGame wait
  * one second for a fade of half a second. */
-constexpr uint32_t kLoaded = 0x801E5C68, kGoOn = 0x801E5FD4, kNewGame = 0x801E2584;
-constexpr uint32_t kLoadedCode[] = {0x3C048014, 0x90844953, 0x27BDFFE0, 0xAFB00018};
-constexpr uint32_t kGoOnCode[] = {0x3C03801F, 0x9063D7F0, 0x27BDFFE0, 0xAFBF0018};
-constexpr uint32_t kNewGameCode[] = {0x27BDFFE0, 0x3C028015, 0x2442865F, 0xAFBF001C};
-constexpr uint32_t kCardStatus = 0x8018E228, kGoOnLeft = 0x801ED7F0, kNewGameLeft = 0x8014865F;
+constexpr uint32_t kLoaded = us(0x801E5C68), kGoOn = us(0x801E5FD4), kNewGame = us(0x801E2584);
+constexpr uint32_t kLoadedCode[] = {code(0x801E5C68, 0, 0x3C048014), code(0x801E5C68, 1, 0x90844953), code(0x801E5C68, 2, 0x27BDFFE0), code(0x801E5C68, 3, 0xAFB00018)};
+constexpr uint32_t kGoOnCode[] = {code(0x801E5FD4, 0, 0x3C03801F), code(0x801E5FD4, 1, 0x9063D7F0), code(0x801E5FD4, 2, 0x27BDFFE0), code(0x801E5FD4, 3, 0xAFBF0018)};
+constexpr uint32_t kNewGameCode[] = {code(0x801E2584, 0, 0x27BDFFE0), code(0x801E2584, 1, 0x3C028015), code(0x801E2584, 2, 0x2442865F), code(0x801E2584, 3, 0xAFBF001C)};
+constexpr uint32_t kCardStatus = us(0x8018E228), kGoOnLeft = us(0x801ED7F0), kNewGameLeft = us(0x8014865F);
 
 bool s_door = false;                                   /* the fade that runs belongs to a door or the menu */
 int s_calm = 0;

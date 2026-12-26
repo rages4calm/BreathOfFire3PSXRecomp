@@ -1,5 +1,6 @@
 /* Comfort: faster text and battles, more or fewer random battles, enemy HP, more experience and money. All of it is off as
  * shipped, and then every function here lets the game's own code run untouched. Names are from bof3-decomp. */
+#include "bof3_where.h"
 #include "bof3_achievements.h"
 #include "bof3_lifetime.h"
 #include "bof3_map.h"
@@ -22,41 +23,41 @@ void bof3_cheats_step(CPUState *cpu);                  /* bof3_cheats.cpp */
 
 namespace {
 
-constexpr uint32_t kGameMode = 0x80143B90;             /* 5: a battle */
-constexpr uint32_t kVSync = 0x80174700;                /* VSync(2) in SYS_Main paces the game: 30 steps a second */
-constexpr uint32_t kMain = 0x8014AAC8, kMainEnd = 0x8014ACA0;
-constexpr uint32_t kRunText = 0x8015083C;              /* UI_MessageRunScript: writes one letter */
-constexpr uint32_t kMessage = 0x801490A0;              /* g_UIMessageState: state, ..., flags at 4, count at 6 */
-constexpr uint32_t kCanStart = 0x801B3EB0;             /* Area_EncounterCanStart: asked after every step */
-constexpr uint32_t kThreshold = 0x80145FB8;            /* g_EncounterStepThreshold: steps until the next battle */
-constexpr uint32_t kBattle = 0x801462E0;               /* g_Battle: the first byte is the part of the battle */
-constexpr uint32_t kExpSplit = 0x801EECD0;             /* Battle_VictoryExpSplit: once, before anything is paid out */
+constexpr uint32_t kGameMode = us(0x80143B90);             /* 5: a battle */
+constexpr uint32_t kVSync = us(0x80174700);                /* VSync(2) in SYS_Main paces the game: 30 steps a second */
+constexpr uint32_t kMain = us(0x8014AAC8), kMainEnd = us(0x8014ACA0);
+constexpr uint32_t kRunText = us(0x8015083C);              /* UI_MessageRunScript: writes one letter */
+constexpr uint32_t kMessage = us(0x801490A0);              /* g_UIMessageState: state, ..., flags at 4, count at 6 */
+constexpr uint32_t kCanStart = us(0x801B3EB0);             /* Area_EncounterCanStart: asked after every step */
+constexpr uint32_t kThreshold = us(0x80145FB8);            /* g_EncounterStepThreshold: steps until the next battle */
+constexpr uint32_t kBattle = us(0x801462E0);               /* g_Battle: the first byte is the part of the battle */
+constexpr uint32_t kExpSplit = us(0x801EECD0);             /* Battle_VictoryExpSplit: once, before anything is paid out */
 constexpr uint32_t kRewardExp = kBattle + 0x4C, kRewardZenny = kBattle + 0x50;
 
-constexpr uint32_t kEnemyPanel = 0x801D8690;           /* Battle_DrawEnemyPanel(x, y, slot), beside an enemy */
-constexpr uint32_t kEnemyRow = 0x801D8AE4;             /* Battle_DrawEnemyNamePanel(x, y, slot), at the bottom */
-constexpr uint32_t kSmallNumber = 0x801D94D4;          /* Battle_DrawSmallNumber(x, y, colours, number; 65535 is "?") */
-constexpr uint32_t kEnemies = 0x801EB630, kEnemySize = 0x118, kKnown = 0x7F, kHp = 0x94;
+constexpr uint32_t kEnemyPanel = us(0x801D8690);           /* Battle_DrawEnemyPanel(x, y, slot), beside an enemy */
+constexpr uint32_t kEnemyRow = us(0x801D8AE4);             /* Battle_DrawEnemyNamePanel(x, y, slot), at the bottom */
+constexpr uint32_t kSmallNumber = us(0x801D94D4);          /* Battle_DrawSmallNumber(x, y, colours, number; 65535 is "?") */
+constexpr uint32_t kEnemies = us(0x801EB630), kEnemySize = 0x118, kKnown = 0x7F, kHp = 0x94;
 
-constexpr uint32_t kPreviewOne = 0x80164D2C;           /* Char_PreviewEquip(who, slot, item, flags, values): shops */
-constexpr uint32_t kPreviewAll = 0x80164EF8;           /* Char_PreviewEquipStats(who, six items, flags, values): menus */
-constexpr uint32_t kGlyphs = 0x80150098;               /* UI_TextDrawGlyphString(x, y, colours, text) */
-constexpr uint32_t kCharacters = 0x801448D8 + 0x90, kCharacterSize = 0xA4, kStats = 0x1C;
+constexpr uint32_t kPreviewOne = us(0x80164D2C);           /* Char_PreviewEquip(who, slot, item, flags, values): shops */
+constexpr uint32_t kPreviewAll = us(0x80164EF8);           /* Char_PreviewEquipStats(who, six items, flags, values): menus */
+constexpr uint32_t kGlyphs = us(0x80150098);               /* UI_TextDrawGlyphString(x, y, colours, text) */
+constexpr uint32_t kCharacters = us(0x801448D8) + 0x90, kCharacterSize = 0xA4, kStats = 0x1C;
 
-constexpr uint32_t kAreaFlags = 0x80143F02;            /* g_GameRequestFlags: bit 0 on the world map */
-constexpr uint32_t kPartyCommand = 0x801D98BC;         /* Menu_ChoosePartyCommand: "Change" only answers on the world map */
-constexpr uint32_t kCommandRow = 0x801DDC74;           /* Menu_DrawCommandRow: and is grey elsewhere */
+constexpr uint32_t kAreaFlags = us(0x80143F02);            /* g_GameRequestFlags: bit 0 on the world map */
+constexpr uint32_t kPartyCommand = us(0x801D98BC);         /* Menu_ChoosePartyCommand: "Change" only answers on the world map */
+constexpr uint32_t kCommandRow = us(0x801DDC74);           /* Menu_DrawCommandRow: and is grey elsewhere */
 
-constexpr uint32_t kMenuReturn = 0x801976EC, kMenuReturnEnd = 0x801979D4;  /* Game_MenuReturn: closes the menu */
-constexpr uint32_t kSetMode = 0x8014ECAC;              /* UI_ModeSet(3): fade in */
-constexpr uint32_t kPartyChanged = 0x80148661, kRequest = 0x80143BB0;
-constexpr uint32_t kBuildParty = 0x801C1400, kLoadPalettes = 0x801C1630, kSelectScript = 0x8014D6B8;
-constexpr uint32_t kMembers = 0x80145E90, kMemberSize = 0x140, kPartySize = 0x80146254, kSelf = 0x1F800044;
+constexpr uint32_t kMenuReturn = us(0x801976EC), kMenuReturnEnd = us(0x801979D4);  /* Game_MenuReturn: closes the menu */
+constexpr uint32_t kSetMode = us(0x8014ECAC);              /* UI_ModeSet(3): fade in */
+constexpr uint32_t kPartyChanged = us(0x80148661), kRequest = us(0x80143BB0);
+constexpr uint32_t kBuildParty = us(0x801C1400), kLoadPalettes = us(0x801C1630), kSelectScript = us(0x8014D6B8);
+constexpr uint32_t kMembers = us(0x80145E90), kMemberSize = 0x140, kPartySize = us(0x80146254), kSelf = 0x1F800044;
 
-constexpr uint32_t kWalkSpeed = 0x801B0C88;            /* Party_UpdateWalkSpeed: before every step of the leader */
-constexpr uint32_t kSave = 0x801448D8, kAutoRun = kSave + 0x7E, kBag = kSave + 0x774, kBagCounts = kSave + 0x974;
-constexpr uint32_t kGiveExp = 0x801DD59C, kGetsExp = 0x801DD704;    /* Battle_GivePartyExp and what it asks */
-constexpr uint32_t kLevelUp = 0x801ADDD4;              /* Char_ApplyLevelUps(who) */
+constexpr uint32_t kWalkSpeed = us(0x801B0C88);            /* Party_UpdateWalkSpeed: before every step of the leader */
+constexpr uint32_t kSave = us(0x801448D8), kAutoRun = kSave + 0x7E, kBag = kSave + 0x774, kBagCounts = kSave + 0x974;
+constexpr uint32_t kGiveExp = us(0x801DD59C), kGetsExp = us(0x801DD704);    /* Battle_GivePartyExp and what it asks */
+constexpr uint32_t kLevelUp = us(0x801ADDD4);              /* Char_ApplyLevelUps(who) */
 constexpr uint32_t kMemberWho = 0x13C, kMemberSpeed = 0x11C;    /* whose record; 3 walks, 4 runs, 5 is twice that */
 
 /* The place of an option's value in its list, asked again only when something changed. */
@@ -80,7 +81,8 @@ Choice s_battle_speed{"comfort.battle_speed"}, s_text{"comfort.text_speed"}, s_e
  * Done as the menu, a shop or a battle opens, before anything points at a place in the bag. */
 void sort_bag() {
     struct Table { uint32_t at, size, kind, power; };
-    static const Table kTables[] = {{0, 0, 0, 0}, {0x801C90DC, 24, 0, 0x12}, {0x801C98A4, 22, 0x0E, 0x10}, {0x801C9E7C, 20, 0x0E, 0}};
+    static const Table kTables[] = {{0, 0, 0, 0}, {us(0x801C90DC), kNameBytes + 12, 0, kNameBytes + 6},
+        {us(0x801C98A4), kNameBytes + 10, kNameBytes + 2, kNameBytes + 4}, {us(0x801C9E7C), kNameBytes + 8, kNameBytes + 2, 0}};
     for (uint32_t bag = 0; bag < 4; ++bag) {
         const Table &table = kTables[bag];
         struct Thing { uint8_t id, count; int kind, power; } things[128];

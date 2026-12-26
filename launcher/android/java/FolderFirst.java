@@ -7,9 +7,8 @@ import android.net.Uri;
 import java.io.File;
 
 /**
- * Tells the engine where the player's files are (src/bof3_options.cpp) before it is loaded. .NET loads the engine's library as soon as
- * the game's process starts, long before GameActivity runs, and the game's own settings are read while it loads. Android starts the
- * providers of a process in the order of initOrder, so this one, with the highest number, comes before .NET's.
+ * Tells the engine where the player's files are (src/bof3_options.cpp) before GameActivity loads it: the game's own settings are read
+ * while it loads. Android starts the providers of a process in the order of initOrder; this one, with the highest number, is the first.
  *
  * Controllers are read the way Android offers them. The engine switches on SDL's own USB driver, which SDL leaves off on Android: it asks
  * for a permission, takes the controller away from Android, and asks for Bluetooth on Android 12 and newer. What is set here wins.

@@ -15,6 +15,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "bof3_where.h"
 #include "bof3_seams.h"
 #include "gpu_render.h"
 #include "mod_plugins.h"
@@ -22,8 +23,8 @@
 
 namespace {
 
-constexpr uint32_t kBuffer = 0x80143D44;               /* g_GfxBufferIndex */
-constexpr uint32_t kPrims = 0x8012D880, kPrimsEnd = kPrims + 1024 * 80;      /* g_AreaCellPrims[1024][2]: the tiles of a map */
+constexpr uint32_t kBuffer = us(0x80143D44);               /* g_GfxBufferIndex */
+constexpr uint32_t kPrims = us(0x8012D880), kPrimsEnd = kPrims + 1024 * 80;      /* g_AreaCellPrims[1024][2]: the tiles of a map */
 constexpr float kThin = 1.5f;                          /* how far a filler's middle corner lies off the line, at most */
 
 struct Corner { uint32_t xy; uint32_t uv; };           /* uv: where the packet has it */

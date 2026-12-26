@@ -1,10 +1,11 @@
 """The games inside the game that cannot be passed by pressing CROSS. Each looks at the game's own counters and
 presses at the right moment. `play(game)` returns True when one was on."""
 import struct
+from where import us
 
-FLAGS = 0x801448D8 + 0x5B0
-ITEM_IDS, ITEM_COUNTS, ACTORS = 0x801C893C, 0x801C8950, 0x80143FC8
-VARS = 0x80146864       # the small numbers a scene keeps for itself
+FLAGS = us(0x801448D8) + 0x5B0
+ITEM_IDS, ITEM_COUNTS, ACTORS = us(0x801C893C), us(0x801C8950), us(0x80143FC8)
+VARS = us(0x80146864)       # the small numbers a scene keeps for itself
 
 
 def chop(g):
@@ -58,7 +59,7 @@ LEVERS = {49: {(9, 61): (0, -1), (28, 58): (0, -1), (4, 37): (-1, 0), (59, 52): 
 
 def belts(g, bits=None):
     """The belts of this map that run now: cell -> the step it carries to. `bits`: with other flags than now."""
-    area = g.u16(0x80143F00)
+    area = g.u16(us(0x80143F00))
     now = lambda flag: g.u8(FLAGS + 160 + flag // 8) >> flag % 8 & 1
     bits = {f: now(f) for f in (2, 3)} if bits is None else bits
     slide = {(x, y): (1, 0) for x in range(34, 39) for y in (19, 20, 21)} if area == 49 else {}  # a slope, down only
@@ -75,8 +76,8 @@ def lever(g, targets):
     """On belts: the lever to pull next so that one of these cells can be walked to, or None."""
     turns = {(x, y): flag for x, y, flag in ((9, 61, 2), (28, 58, 2), (4, 37, 2), (59, 52, 2), (46, 23, 2),
                                             (27, 35, 3), (31, 41, 3), (33, 11, 3), (73, 54, 3))}
-    levers, ground, x_y = LEVERS[g.u16(0x80143F00)], g.ground(), g.spot()
-    if g.u16(0x80143F00) == 52:              # no telling how the crates will lie: pull until the way is open
+    levers, ground, x_y = LEVERS[g.u16(us(0x80143F00))], g.ground(), g.spot()
+    if g.u16(us(0x80143F00)) == 52:              # no telling how the crates will lie: pull until the way is open
         near = g.reach()
         if any((x + dx, y + dy) in near for x, y in targets for dx, dy in ((0, 0), (0, 1), (0, -1), (1, 0), (-1, 0))):
             return None
@@ -111,7 +112,7 @@ def lever(g, targets):
 
 
 def guarded(g):
-    return g.u16(0x80143F00) == 26 and g.u8(0x80146870) == 2
+    return g.u16(us(0x80143F00)) == 26 and g.u8(us(0x80146870)) == 2
 
 
 def blind(g, on):
@@ -126,7 +127,7 @@ def blind(g, on):
 def turn(g, way):
     """Face a way without taking a step."""
     from bof3 import WAYS
-    if g.u8(0x80145E98) != {(0, -1): 1, (1, 0): 3, (0, 1): 5, (-1, 0): 7}[way]:
+    if g.u8(us(0x80145E98)) != {(0, -1): 1, (1, 0): 3, (0, 1): 5, (-1, 0): 7}[way]:
         g.step(3, *WAYS[way])
     g.step(4)
 
@@ -175,7 +176,7 @@ def lift(g):
     if not g.go((8, 3)):
         return
     for _ in range(20):
-        if g.u8(0x8014686B) >= 8:
+        if g.u8(us(0x8014686B)) >= 8:
             break
         g.step(3, *WAYS[(0, -1)])
         g.step(4)
@@ -247,7 +248,7 @@ def ring(g):
 def garr(g):
     """On the world map the camp menu lets one change who walks along: Garr in for the third one."""
     for _ in range(3):
-        if g.u8(0x80144F5C) == 2:
+        if g.u8(us(0x80144F5C)) == 2:
             return
         for name, wait in (("SQUARE", 90), ("RIGHT", 20), ("RIGHT", 20), ("RIGHT", 20), ("CROSS", 60), ("RIGHT", 20),
                            ("CROSS", 60), ("DOWN", 30), ("DOWN", 30), ("CROSS", 30), ("RIGHT", 30), ("UP", 30), ("CROSS", 60)):
@@ -262,7 +263,7 @@ def garr(g):
 def peco(g):
     """On the world map: Peco in front, Momo behind. Peco kicks the rocks of the plant, Momo works its machines."""
     g.party(6, 5, 7)
-    return g.u8(0x80144F5A) == 6
+    return g.u8(us(0x80144F5A)) == 6
 
 
 def line_up(g, stand):
@@ -384,7 +385,7 @@ def rock(g):
 
 def fairies_out(g):
     """The way out of the fairy village is a flower ring too, on the grass right of the path."""
-    if g.u16(0x80143F00) != 175:
+    if g.u16(us(0x80143F00)) != 175:
         return
     if (66, 22) not in g.reach():
         g.leave(g.exits()[1])
@@ -399,7 +400,7 @@ GAMES = {(8, 1, 6): ((18, 19), chop), (77, 6, 13): (range(2, 256), needle)}
 
 def dress(g):
     """Beyd wants a weapon and armour before the training goes on: a Claymore and Scale Mail."""
-    at = 0x801448D8 + 0x90 + 7 * 0xA4 + 0x0E
+    at = us(0x801448D8) + 0x90 + 7 * 0xA4 + 0x0E
     g.w8(at, 8)
     g.w8(at + 3, 10)
     for _ in range(12):
@@ -412,7 +413,7 @@ def rocks(g):
     """Where the rocks that Peco and Teepo can kick lie: slot -> cell."""
     out = {}
     for i in range(32):
-        a = g.read(0x80143FC8 + i * 0x74, 0x40)
+        a = g.read(us(0x80143FC8) + i * 0x74, 0x40)
         if a[0] and a[5] == 0x17:
             out[i] = tuple(v >> 16 for v in struct.unpack_from("<ii", a, 0x34))
     return out
@@ -421,8 +422,8 @@ def rocks(g):
 def clear(g, rock, way):
     """Whether no follower stands where the rock will roll: it breaks on them."""
     x, y = rocks(g)[rock]
-    for i in range(1, g.u8(0x80146254)):
-        fx, fy = (v / 65536 for v in struct.unpack("<ii", g.read(0x80145E90 + i * 0x140 + 0x34, 8)))
+    for i in range(1, g.u8(us(0x80146254))):
+        fx, fy = (v / 65536 for v in struct.unpack("<ii", g.read(us(0x80145E90) + i * 0x140 + 0x34, 8)))
         along, beside = (fx - x) * way[0] + (fy - y) * way[1], abs((fx - x) * way[1]) + abs((fy - y) * way[0])
         if -0.5 < along < 9 and beside < 2:
             return False
@@ -487,7 +488,7 @@ def levers(g, cell):
         c = lever(g, [cell])
         if c is None:
             break
-        way = LEVERS[g.u16(0x80143F00)][c]
+        way = LEVERS[g.u16(us(0x80143F00))][c]
         use(g, (c[0] - way[0], c[1] - way[1]), way)
         g.step(60)
     return cell in g.reach()
@@ -514,12 +515,12 @@ def furnace(g):
         return False
     g.step(60)
     for x in (11, 12):
-        if g.u16(0x80143F00) == 49 and use(g, (x, 86), (0, -1), "TRIANGLE"):
+        if g.u16(us(0x80143F00)) == 49 and use(g, (x, 86), (0, -1), "TRIANGLE"):
             g.play_on(9000)
-    return g.u16(0x80143F00) == 117
+    return g.u16(us(0x80143F00)) == 117
 
 
-ROPE = 0x801F58C0       # the rope pull: phase, ..., pose +3, ..., own distance +10, the rival's +12
+ROPE = us(0x801F58C0)       # the rope pull: phase, ..., pose +3, ..., own distance +10, the rival's +12
 
 
 def rope(g):
@@ -555,7 +556,7 @@ def beyd(g):
     return g.party(7, 5, 2) or True
 
 
-EVENT = 0x801448EB         # the running scene event: mode, step, selection
+EVENT = us(0x801448EB)         # the running scene event: mode, step, selection
 CRANE = [bytes((0x12, step)) for step in range(20, 32)]
 HOOK = 30                  # the crane's hook among what stands in the room; the crates are 0 to 3
 FROM = (15.5, 6.5), (19.5, 10.5), (18.5, 14.5), (10.5, 16.5)     # where the crates stand at first
@@ -777,7 +778,7 @@ def sail(g, goals, limit=6000):
                 g.step(4)
                 continue
             return True
-        start = x, y, g.u8(0x80145E98)
+        start = x, y, g.u8(us(0x80145E98))
         came, queue, at = {start: None}, deque([start]), None
         while queue:
             at = queue.popleft()
@@ -806,8 +807,8 @@ def sail(g, goals, limit=6000):
     return False
 
 
-POND = 0x80143FC8          # the lure, the gauges and the banners of a fishing spot, 0x74 bytes each
-FISH = 0x80146888          # what swims there, 0x98 bytes each
+POND = us(0x80143FC8)          # the lure, the gauges and the banners of a fishing spot, 0x74 bytes each
+FISH = us(0x80146888)          # what swims there, 0x98 bytes each
 
 
 def fishing(g, item, limit=60000):
@@ -816,11 +817,11 @@ def fishing(g, item, limit=60000):
     from bof3 import SAVE
     end, wait = g.frame + limit, 0
     has = lambda: item in g.read(SAVE + 0x774, 0x80)
-    while g.frame < end and g.state()["mode"] == "fishing" and g.u8(0x80145E92) != 9:
-        scene, sub = g.u8(0x80145E92), g.u8(0x80145E93)
+    while g.frame < end and g.state()["mode"] == "fishing" and g.u8(us(0x80145E92)) != 9:
+        scene, sub = g.u8(us(0x80145E92)), g.u8(us(0x80145E93))
         if scene == 1:                                   # on the shore
             if sub in (4, 5):                            # "stop fishing?": the second answer
-                g.tap("DOWN" if g.u8(0x80145E96) else "CROSS", 2, 6)
+                g.tap("DOWN" if g.u8(us(0x80145E96)) else "CROSS", 2, 6)
             else:
                 g.tap("TRIANGLE" if has() else "CROSS", 2, 12)
         elif scene == 2:                                 # a long throw
@@ -831,11 +832,11 @@ def fishing(g, item, limit=60000):
             wait += 1
             g.step(10, *(["CROSS"] if wait % 3 == 0 else []))
         elif scene == 4 and sub == 2:
-            hooked = FISH + 0x98 * g.u8(0x801E3208)
+            hooked = FISH + 0x98 * g.u8(us(0x801E3208))
             at = (g.u8(hooked + 0x0A) + 128) % 256 - 128
             middle = (g.u16(POND + 5 * 0x74 + 0x30) + 32768) % 65536 - 32768
             pulls = 0 < g.u32(hooked + 0x10) < 0x80000000
-            edge = 12 + 4 * g.u8(g.u32(0x801E320C) + 3)  # half of the window
+            edge = 12 + 4 * g.u8(g.u32(us(0x801E320C)) + 3)  # half of the window
             if middle - at < 3 and middle < 47 - edge:
                 g.step(1, "RIGHT")                       # bring the window over the fish, a little past it
             elif middle < at and pulls:
@@ -902,7 +903,7 @@ def horseradish(g):
 
 def well(g):
     """The well: TRIANGLE lets the bucket down, eight turns fill it, CROSS brings it up in the same rhythm."""
-    lower, lift, presses, down = 0x801F4DFC, 0x801F4E00, 0x801F4E04, 0x801F4E08
+    lower, lift, presses, down = us(0x801F4DFC), us(0x801F4E00), us(0x801F4E04), us(0x801F4E08)
     if not g.until(lambda: g.u8(lift), 600):
         g.tap("CROSS", 2, 10)
         return
@@ -922,7 +923,7 @@ def well(g):
 GAMES[68, 11, 5] = range(7, 14), well
 
 
-SHISU = 0x801DA028       # held x4, used x4, kneaded, button, row
+SHISU = us(0x801DA028)       # held x4, used x4, kneaded, button, row
 
 
 def cook(g):
@@ -930,7 +931,7 @@ def cook(g):
     for _ in range(300):
         if g.state()["mode"] != "shisu":
             return
-        step, sub = g.read(0x80148650, 2)
+        step, sub = g.read(us(0x80148650), 2)
         held = g.read(SHISU, 12)
         fish, seeds = held[4], held[5]
         if step != 2 or sub not in (0, 1):
@@ -1013,7 +1014,7 @@ def main_switch(g):
         g.step(60)
         return done
 
-    if 6 not in g.read(0x801448D8 + 0xB74, 32):
+    if 6 not in g.read(us(0x801448D8) + 0xB74, 32):
         if not (press(g, *console, 1) and ride(g) and ride(g) and door(1, 85) and press(g, (3, 155), (0, -1))
                 and door(18, 155)):
             return False
@@ -1028,7 +1029,7 @@ def main_switch(g):
         and press(g, (36, 140), (0, -1)) and door(33, 141) and back()
 
 
-BOOST = 0x801FD288         # the counter of the black ship's engine, in the low byte
+BOOST = us(0x801FD288)         # the counter of the black ship's engine, in the low byte
 
 
 def boost(g):
@@ -1067,7 +1068,7 @@ def hatch(g):
 
 def mirrors(g):
     """The laser room of the colony: turn each mirror until the beam meets the target, then fire."""
-    turned = lambda n: (g.u16(0x80147A58 + n * 0x98 + 0x6C) >> 9) & 3
+    turned = lambda n: (g.u16(us(0x80147A58) + n * 0x98 + 0x6C) >> 9) & 3
     spots = (63, 99), (58, 94), (58, 104)
     now = [turned(n) for n in range(3)]
     wanted = min(((3, 0, 0), (0, 3, 3)), key=lambda w: sum((a - b) % 4 for a, b in zip(w, now)))
@@ -1106,7 +1107,7 @@ def plates(g):
              (((9, 177), (9, 175), (11, 175), (11, 176)), (0, 1)),
              (((9, 192), (9, 187), (9, 183), (10, 183)), (1, 0)),
              (((17, 183),), (-1, 0)))        # and back
-    if g.u8(0x801F5C18 + 3) == 0x2F:         # the first plate stands at the other end: back with it
+    if g.u8(us(0x801F5C18) + 3) == 0x2F:         # the first plate stands at the other end: back with it
         rides = ((((26, 177), (25, 177)), (-1, 0)),) + rides
     for path, way in rides:
         for at in path:
@@ -1143,7 +1144,7 @@ def dish(g):
         if s["scene"][3] == 5 and s["scene"][4] < 2:
             g.step(4)
         elif s["scene"][3] == 5 and s["scene"][4] == 2:
-            off = ((g.u32(0x80147B5C) & 0xFFF) - 0x4C0 + 0x800) % 0x1000 - 0x800
+            off = ((g.u32(us(0x80147B5C)) & 0xFFF) - 0x4C0 + 0x800) % 0x1000 - 0x800
             if abs(off) <= 0x20:
                 g.step(10)
                 g.tap("CROSS", 3, 30)
@@ -1181,7 +1182,7 @@ def off_portal(g):
 def swap(g, who):
     """The camp menu on the world map: this character in for the third one, wherever the list shows them."""
     for ups in (2, 1, 0, 2, 1, 0):
-        if who in g.read(0x80144F5A, 3):
+        if who in g.read(us(0x80144F5A), 3):
             return True
         for name, wait in (("SQUARE", 90), ("RIGHT", 20), ("RIGHT", 20), ("RIGHT", 20), ("CROSS", 60), ("RIGHT", 20),
                            ("CROSS", 60), ("DOWN", 30), ("DOWN", 30), ("CROSS", 30), ("RIGHT", 30),
@@ -1336,17 +1337,17 @@ def into_desert(g):
     g.answers = [0]
     g.go((3, 28))
     for _ in range(20):
-        if g.u16(0x80143F00) != 193 or not g.state()["free"]:
+        if g.u16(us(0x80143F00)) != 193 or not g.state()["free"]:
             break
         g.step(16, "CIRCLE", "LEFT", "UP")
     g.play_on(3000)
-    return g.u16(0x80143F00) == 189
+    return g.u16(us(0x80143F00)) == 189
 
 
 def desert(g):
     """The Desert of Death by the directions of the camp's guide: north until the Evening Star stands due west, east
     until it is gone from the sky, then north to the end. Where the star stands is worked out as the game draws it."""
-    lead = 0x80145E90
+    lead = us(0x80145E90)
     signed = lambda v: v - 0x10000 if v & 0x8000 else v
     legs = [(2, lambda x, y: signed(y) <= 0x1480),       # directly to the west: no shift to either side
             (6, lambda x, y: (x - 0xF00) // 25 + 8 + (0x1400 - y) ** 2 // 98304 >= 0x5A),      # below the horizon
@@ -1356,11 +1357,11 @@ def desert(g):
     if y <= 0x1480:                                      # on the way already
         leg = 2 if legs[1][1](x, y) else 1
     while g.frame < begun + 200000:
-        area = g.u16(0x80143F00)
+        area = g.u16(us(0x80143F00))
         if area == 125:                                  # monsters: fight, then off the field again
             if g.state()["free"]:
                 g.step(60, "CIRCLE", "LEFT", "UP")
-            elif g.u16(0x80143B90) == 1:
+            elif g.u16(us(0x80143B90)) == 1:
                 g.step(20)                               # loading
             elif g.state()["mode"] == "battle":
                 g.fight()
@@ -1369,7 +1370,7 @@ def desert(g):
             continue
         if area != 189:
             break
-        if g.u16(0x80143B90) != 2 or g.u8(0x80143BB0):   # a message: night falls, the water is gone
+        if g.u16(us(0x80143B90)) != 2 or g.u8(us(0x80143BB0)):   # a message: night falls, the water is gone
             g.tap("CROSS", 3, 20)
             continue
         now = g.u16(lead + 0x36), g.u16(lead + 0x3A)
@@ -1389,7 +1390,7 @@ def desert(g):
         g.step(40 if near or leg == 2 and now[1] < 0x1130 else 240, "UP")
         if g.cheat:
             g.heal()
-            g.w8(0x80144F57, 0xF0)                       # the water: without it the party's top health shrinks
+            g.w8(us(0x80144F57), 0xF0)                       # the water: without it the party's top health shrinks
     return g.play_on(30000)
 
 
@@ -1412,14 +1413,14 @@ def doors(g, *cells):
         else:
             door = None
         if not door:
-            print(f"no way through the door {cell} from {g.spot()} in area {g.u16(0x80143F00)}")
+            print(f"no way through the door {cell} from {g.spot()} in area {g.u16(us(0x80143F00))}")
             return False
     return True
 
 
 def computer(g):
     """The old city: over the roofs to the computer that unlocks the station."""
-    if g.u16(0x80143F00) == 148:
+    if g.u16(us(0x80143F00)) == 148:
         if g.spot()[0] > 100 and g.spot()[1] > 45:
             doors(g, (106, 64))
         doors(g, (41, 49))
@@ -1494,7 +1495,7 @@ def shell_lifts(g):
 
 def sleep_gas(g):
     """The space station: look through the glass, then switch the gas off at the console."""
-    if g.u16(0x80143F00) != 197 and not doors(g, (2, 4)):
+    if g.u16(us(0x80143F00)) != 197 and not doors(g, (2, 4)):
         return False
     if not g.go((5, 122)):                       # the talk at the glass stops the party once
         g.play_on(4000)
@@ -1503,7 +1504,7 @@ def sleep_gas(g):
 
 def shells(g):
     """The space station: take the card key in the chimera's hall and ride its lift to the chest with the shells."""
-    if g.u16(0x80143F00) != 197 and not doors(g, (1, 143)):
+    if g.u16(us(0x80143F00)) != 197 and not doors(g, (1, 143)):
         return False
     press(g, (9, 114), (-1, 0), 0)               # the card key on the floor
     if not g.go((4, 116)):
@@ -1536,10 +1537,10 @@ def rei_and_momo(g):
     if (98, 28) not in g.reach() and not doors(g, (10, 29), (69, 3), (147, 36)):
         return False
     for _ in range(3):
-        party = set(g.read(0x80144F5A, 3))
+        party = set(g.read(us(0x80144F5A), 3))
         if 4 in party:
             break
-        seat = 1 if g.u8(0x80144F5B) != 5 else 2
+        seat = 1 if g.u8(us(0x80144F5B)) != 5 else 2
         rei = (not party & {1, 8}) + (2 not in party)     # his row among those who rest: Nina, Garr, Rei, Momo, Peco
         move = ["DOWN"] * (rei - seat) or ["UP"] * (seat - rei)      # that list starts in the row of the seat
         g.go((98, 28))
@@ -1555,24 +1556,24 @@ def rei_and_momo(g):
             if g.state()["free"]:
                 break
             g.tap("TRIANGLE", 3, 90)
-    if not {4, 5} <= set(g.read(0x80144F5A, 3)):
+    if not {4, 5} <= set(g.read(us(0x80144F5A), 3)):
         return False
-    if g.u8(0x80144CAA) != 75:                   # the menu: Equip, Opti, the third one
+    if g.u8(us(0x80144CAA)) != 75:                   # the menu: Equip, Opti, the third one
         for name, wait in (("SQUARE", 120), ("RIGHT", 30), ("RIGHT", 30), ("CROSS", 60), ("RIGHT", 30), ("CROSS", 60),
-                           *[("DOWN", 30)] * list(g.read(0x80144F5A, 3)).index(5), ("CROSS", 60)):
+                           *[("DOWN", 30)] * list(g.read(us(0x80144F5A), 3)).index(5), ("CROSS", 60)):
             g.tap(name, 3, wait)
         for _ in range(6):
             if g.state()["free"]:
                 break
             g.tap("TRIANGLE", 3, 60)
-    return g.u8(0x80144CAA) == 75
+    return g.u8(us(0x80144CAA)) == 75
 
 
 def vines(g):
     """The space station's garden: Momo shoots the vines away with the HE shells."""
     if (109, 41) in g.reach():
         doors(g, (109, 42), (135, 37), (75, 11))
-    if g.u16(0x80143F00) == 168:
+    if g.u16(us(0x80143F00)) == 168:
         doors(g, (6, 37))
     if (22, 8) in g.reach():
         doors(g, (1, 11), (24, 37))
@@ -1617,7 +1618,7 @@ def out_of_eden(g):
         g.step(12, "LEFT", "UP")                 # the lift goes by itself
         g.step(200)
         g.play_on(1500)
-    if g.u16(0x80143F00) == 172:
+    if g.u16(us(0x80143F00)) == 172:
         doors(g, (33, 5), (12, 73), (58, 15), (62, 95), (8, 44), (31, 41), (24, 8))
     if (12, 29) in g.reach():                    # the right one of the terminals upstairs: the laser lock
         doors(g, (10, 29), (69, 3), (152, 14))
@@ -1630,8 +1631,8 @@ def out_of_eden(g):
 
 def locks(g):
     """The rooms before Myria's sanctum: the short way through, to the ladder down."""
-    if (48, 61) in g.reach() and g.u16(0x80143F00) == 157:
+    if (48, 61) in g.reach() and g.u16(us(0x80143F00)) == 157:
         doors(g, (48, 60))
-    if g.u16(0x80143F00) == 158:
+    if g.u16(us(0x80143F00)) == 158:
         doors(g, (2, 16))
     return doors(g, (34, 50), (12, 17), (36, 34), (4, 14), (25, 26), (69, 9))

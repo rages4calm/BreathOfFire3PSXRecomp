@@ -1,6 +1,7 @@
 /* The randomizer in the game. Which thing lies where is settled before main() from the seed; the game is only told when it is
  * about to use a chest, a hiding place or a gene. Shops, drops and spells are tables, written by bof3_definitive.cpp together
  * with the changes of that page. Every seed has a save folder of its own. Names and numbers are from bof3-decomp. */
+#include "bof3_where.h"
 #include "bof3_rando.h"
 #include "bof3_ap.h"
 #include "bof3_guide.h"
@@ -27,11 +28,11 @@
 #include <sstream>
 
 namespace {
-constexpr uint32_t kMaps = 0x8017F974, kRuns = 0x2C, kLastRun = 0x31, kArea = 0x80143F00, kGameMode = 0x80143B90, kRequest = 0x80143BB0;
-constexpr uint32_t kChest = 0x801B2FC8;                 /* Actor_LeaderExamineChest */
-constexpr uint32_t kGeneFound = 0x801A83DC;             /* Scene_RunGeneFound */
-constexpr uint32_t kEventStep = 0x801448EC, kEventSelection = 0x801448ED, kGenes = 0x801448D8 + 0xC70;
-constexpr uint32_t kIsGeneFound = 0x8015B83C;           /* Game_IsGeneFound */
+constexpr uint32_t kMaps = us(0x8017F974), kRuns = 0x2C, kLastRun = 0x31, kArea = us(0x80143F00), kGameMode = us(0x80143B90), kRequest = us(0x80143BB0);
+constexpr uint32_t kChest = us(0x801B2FC8);                 /* Actor_LeaderExamineChest */
+constexpr uint32_t kGeneFound = us(0x801A83DC);             /* Scene_RunGeneFound */
+constexpr uint32_t kEventStep = us(0x801448EC), kEventSelection = us(0x801448ED), kGenes = us(0x801448D8) + 0xC70;
+constexpr uint32_t kIsGeneFound = us(0x8015B83C);           /* Game_IsGeneFound */
 constexpr uint8_t MESSAGE = 2;
 
 struct Session {
@@ -60,10 +61,11 @@ std::string &our_folder() { static std::string folder; return folder; }
 
 /* [memcard] dir of settings.toml: the toolkit keeps cards and save states there. Everything else in the file stays as it is.
  * False when that did not work. */
-bool save_folder(const std::string &sub) {
+bool save_folder(const std::string &asked) {
+    const std::string sub = kJapan ? "japan" : asked;
     const auto path = in_folder("settings.toml");
     std::string all;
-    if (const auto found = psx::read_player_file(path, all); found != psx::PlayerFile::Read) return found == psx::PlayerFile::Missing && sub.empty();
+    if (const auto found = psx::read_player_file(path, all); found != psx::PlayerFile::Read) return found == psx::PlayerFile::Missing && asked.empty();
     std::vector<std::string> lines;
     std::istringstream in(all);
     for (std::string line; std::getline(in, line);) { if (!line.empty() && line.back() == '\r') line.pop_back(); lines.push_back(line); }
@@ -87,6 +89,10 @@ bool save_folder(const std::string &sub) {
     our_folder().clear();
     for (const std::string own : {"/rando/", "/ap/"})
         if (const auto mark = dir.rfind(own); mark != std::string::npos && dir.find('/', mark + own.size()) == std::string::npos) dir.erase(mark);
+    /* Save states are named after the place where the program starts, which is the same in both games: the Japanese one has a folder of its own. */
+    if (const auto mark = dir.rfind("/japan"); mark != std::string::npos && mark + 6 == dir.size()) dir.erase(mark);
+    if (kJapan)
+        if (const auto mark = dir.rfind("/hacks/"); mark != std::string::npos && dir.find('/', mark + 7) == std::string::npos) dir.erase(mark);
     if (!sub.empty()) dir = (dir.empty() ? "saves" : dir) + "/" + sub;
     if (dir == before || (before.empty() && dir == "saves")) { our_folder() = sub; return true; }
     if (dir == "saves" && sub.empty()) { if (row >= 0) lines.erase(lines.begin() + row); }
@@ -209,7 +215,7 @@ void check_save_folder() {
     const auto last = root.rfind('/'), above = last && last != std::string::npos ? root.rfind('/', last - 1) : last;
     std::string taken = above == std::string::npos ? "" : root.substr(above + 1);
     const bool seed = taken.rfind("rando/", 0) == 0 && taken.size() == 6 + 8, room = taken.rfind("ap/", 0) == 0 && taken.find('-') != std::string::npos;
-    if (!seed && !room) taken.clear();
+    if (!seed && !room) taken = last != std::string::npos && root.substr(last + 1) == "japan" ? "japan" : "";
     if (taken == our_folder()) return;
     const char *title = "Breath of Fire III", *text =
         "The game was closed to keep your saves safe.\n\n"
@@ -235,10 +241,10 @@ struct Register {
 /* Whichever language is in the player's game. */
 std::string bof3_rando_name(const Bof3Thing &thing) {
     if (thing.type == 0xFF) return std::to_string(thing.item * 40) + " zenny";
-    static const uint32_t tables[][2] = {{0x801C8964, 18}, {0x801C90DC, 24}, {0x801C98A4, 22}, {0x801C9E7C, 20}};
+    static const uint32_t tables[][2] = {{us(0x801C8964), kNameBytes + 6}, {us(0x801C90DC), kNameBytes + 12}, {us(0x801C98A4), kNameBytes + 10}, {us(0x801C9E7C), kNameBytes + 8}};
     if (thing.type > 3) return "?";
     std::string out;
-    for (uint32_t i = 0; i < 12; ++i) {
+    for (uint32_t i = 0; i < kNameBytes; ++i) {
         const uint8_t c = psx_mod_read_byte(tables[thing.type][0] + thing.item * tables[thing.type][1] + i);
         if (!c) break;
         out += c == 0x8E ? '\'' : c == 0x3E ? '.' : c == 0x3D ? '-' : c >= 0x20 && c < 0x7F ? (char)c : ' ';

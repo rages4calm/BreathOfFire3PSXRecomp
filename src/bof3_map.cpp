@@ -4,6 +4,7 @@
  *
  * Every playthrough has a folder of its own in saves/maps, named by a number in bytes of the save that the game never
  * uses; every place is one small file in it. Addresses and names are from bof3-decomp. */
+#include "bof3_where.h"
 #include "bof3_map.h"
 #include "bof3_scene.h"
 #include "bof3_guide.h"
@@ -25,11 +26,11 @@
 
 namespace {
 
-constexpr uint32_t kGameMode = 0x80143B90, kRequest = 0x80143BB0, kArea = 0x80143F00, kWorldMap = 0x80143F02;
-constexpr uint32_t kCodes = 0x8014931C, kMap = 0x80104000;                  /* g_AreaMapBundle: width and height come first */
-constexpr uint32_t kLeader = 0x80145E90, kX = kLeader + 0x36, kY = kLeader + 0x3A;
-constexpr uint32_t kMaps = 0x8017F974, kExits = 0x20, kRuns = 0x2C, kLastExit = 0x30, kLastRun = 0x31;
-constexpr uint32_t kSave = 0x801448D8, kSpotFlags = kSave + 0x6EC, kChestFlags = kSave + 0x72C, kRyuLevel = kSave + 0x90 + 6;
+constexpr uint32_t kGameMode = us(0x80143B90), kRequest = us(0x80143BB0), kArea = us(0x80143F00), kWorldMap = us(0x80143F02);
+constexpr uint32_t kCodes = us(0x8014931C), kMap = us(0x80104000);                  /* g_AreaMapBundle: width and height come first */
+constexpr uint32_t kLeader = us(0x80145E90), kX = kLeader + 0x36, kY = kLeader + 0x3A;
+constexpr uint32_t kMaps = us(0x8017F974), kExits = 0x20, kRuns = 0x2C, kLastExit = 0x30, kLastRun = 0x31;
+constexpr uint32_t kSave = us(0x801448D8), kSpotFlags = kSave + 0x6EC, kChestFlags = kSave + 0x72C, kRyuLevel = kSave + 0x90 + 6;
 constexpr int FIELD = 2, kAreas = 200, kAlways = 0xFF, kNowhere = 0xFFFF;
 
 struct Door { uint8_t x, y; uint16_t to; uint8_t to_x, to_y; };

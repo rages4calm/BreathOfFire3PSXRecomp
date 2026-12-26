@@ -3,6 +3,7 @@
  * The numbers of a save live in bytes of the save that the game never uses, so they follow the save wherever it goes:
  * other slots, save states and rewinding keep them right by themselves. The numbers of everything ever played are in
  * stats.json beside the game. Addresses and names are from bof3-decomp. */
+#include "bof3_where.h"
 #include "bof3_lifetime.h"
 #include "bof3_ap.h"
 #include "bof3_map.h"
@@ -23,12 +24,12 @@
 
 namespace {
 
-constexpr uint32_t kGameMode = 0x80143B90, kArea = 0x80143F00, kBlanks = 0x801856C4;
-constexpr uint32_t kSave = 0x801448D8, kFree = kSave + 0x38, kStory = kSave + 0x5B0, kClock = kSave + 0x6E8;
-constexpr uint32_t kNumber = 0x801462EA, kOutcome = 0x80146324, kResult = kOutcome + 4, kReward = kOutcome + 8;
-constexpr uint32_t kMembers = 0x80145E90, kMemberSize = 0x140, kPartySize = 0x80146254, kHp = 0x94, kMaxHp = 0x9C;
-constexpr uint32_t kEnemies = 0x801EB630, kEnemySize = 0x118, kEnemyNumber = 0x7C, kEnemyName = 0x74;
-constexpr uint32_t kCatchRecord = 0x801DB554, kCatchMode = 0x80143FC8 + 4 * 0x74 + 1;
+constexpr uint32_t kGameMode = us(0x80143B90), kArea = us(0x80143F00), kBlanks = us(0x801856C4);
+constexpr uint32_t kSave = us(0x801448D8), kFree = kSave + 0x38, kStory = kSave + 0x5B0, kClock = kSave + 0x6E8;
+constexpr uint32_t kNumber = us(0x801462EA), kOutcome = us(0x80146324), kResult = kOutcome + 4, kReward = kOutcome + 8;
+constexpr uint32_t kMembers = us(0x80145E90), kMemberSize = 0x140, kPartySize = us(0x80146254), kHp = 0x94, kMaxHp = 0x9C;
+constexpr uint32_t kEnemies = us(0x801EB630), kEnemySize = 0x118, kEnemyNumber = 0x7C, kEnemyName = 0x74;
+constexpr uint32_t kCatchRecord = us(0x801DB554), kCatchMode = us(0x80143FC8) + 4 * 0x74 + 1;
 constexpr uint32_t kMark = 0x31544C42;                  /* "BLT1" */
 enum { TITLE = 0, LOAD = 1, FIELD = 2, BATTLE = 5, FISHING = 8 };
 

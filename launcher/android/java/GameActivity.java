@@ -17,6 +17,7 @@ import org.libsdl.app.SDLActivity;
  * the Companion down with it. The Companion passes the command line in "companion.arguments".
  */
 public final class GameActivity extends SDLActivity {
+    private static native void nativeLoaded();
     static native void nativeButtons(int buttons);
     static native int nativeState();
     static native void nativeFast(boolean on);
@@ -30,7 +31,10 @@ public final class GameActivity extends SDLActivity {
 
     private TouchOverlay overlay;
 
-    @Override protected String[] getLibraries() { return new String[] {"main"}; }
+    /** The American game is libmain.so, the Japanese one libjapan.so; this process only ever loads one of them. */
+    @Override protected String[] getLibraries() { return new String[] {getIntent().getBooleanExtra("companion.japan", false) ? "japan" : "main"}; }
+
+    @Override public void loadLibraries() { super.loadLibraries(); nativeLoaded(); }
 
     @Override protected String[] getArguments() {
         final String[] args = getIntent().getStringArrayExtra("companion.arguments");
@@ -41,7 +45,7 @@ public final class GameActivity extends SDLActivity {
     @Override public void setOrientationBis(int w, int h, boolean resizable, String hint) { }
 
     @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved);                                              // the engine is loaded already: FolderFirst.java
+        super.onCreate(saved);                                              // loads the engine
         if (mBrokenLibraries) return;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 28)

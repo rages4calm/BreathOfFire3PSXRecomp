@@ -5,6 +5,7 @@
  * two functions that take the next piece of one stretch of memory: those pieces are named by what is being drawn (an
  * object, or a record of the map), by the place in the code that asks, and by how many it asked for before. Names of
  * functions are from bof3-decomp. */
+#include "bof3_where.h"
 #include "bof3_smooth.h"
 #include "func_override.h"
 #include "mod_plugins.h"
@@ -15,17 +16,17 @@
 
 namespace {
 
-constexpr uint32_t kAddPrim = 0x8014E5A0;              /* GFX_AddPrim(layer, size) */
-constexpr uint32_t kCellAddPrim = 0x80155A08;          /* Area_CellAddPrim(x, y, depth, size) */
-constexpr uint32_t kCursor = 0x8014598C;               /* g_GfxPrimCursor */
+constexpr uint32_t kAddPrim = us(0x8014E5A0);              /* GFX_AddPrim(layer, size) */
+constexpr uint32_t kCellAddPrim = us(0x80155A08);          /* Area_CellAddPrim(x, y, depth, size) */
+constexpr uint32_t kCursor = us(0x8014598C);               /* g_GfxPrimCursor */
 constexpr uint32_t kSelf = 0x1F800044;                 /* g_Self */
-constexpr uint32_t kCells = 0x8012C000;                /* g_AreaCells[56][28]: tile x, tile y, number of its packets */
-constexpr uint32_t kPrims = 0x8012D880;                /* g_AreaCellPrims[1024][2], a POLY_FT4 for each of the two pictures */
-constexpr uint32_t kGameMode = 0x80143B90, kArea = 0x80143F00, kBuffer = 0x80143D44;
+constexpr uint32_t kCells = us(0x8012C000);                /* g_AreaCells[56][28]: tile x, tile y, number of its packets */
+constexpr uint32_t kPrims = us(0x8012D880);                /* g_AreaCellPrims[1024][2], a POLY_FT4 for each of the two pictures */
+constexpr uint32_t kGameMode = us(0x80143B90), kArea = us(0x80143F00), kBuffer = us(0x80143D44);
 constexpr int kCellCount = 56 * 28, kPrimCount = 1024, kPrimSize = 40;
 /* g_AreaCellDrawHandlers: what draws the trees, signs and machines of a map; each gets its record. */
-constexpr uint32_t kThings[] = {0x80156000, 0x8015642C, 0x8015684C, 0x801569B8, 0x80156C18, 0x80156E00,
-                                0x8015707C, 0x80157358, 0x80157644, 0x801576A0, 0x801579A8, 0x80157CE4, 0x8015864C};
+constexpr uint32_t kThings[] = {us(0x80156000), us(0x8015642C), us(0x8015684C), us(0x801569B8), us(0x80156C18), us(0x80156E00),
+                                us(0x8015707C), us(0x80157358), us(0x80157644), us(0x801576A0), us(0x801579A8), us(0x80157CE4), us(0x8015864C)};
 enum : uint64_t { TILE = 1ull << 60, WALL_EAST = 2ull << 60, WALL_SOUTH = 3ull << 60, PIECE = 4ull << 60, OWN = 5ull << 60, PART = 6ull << 60 };
 
 uint32_t s_record;                                     /* the thing of the map being drawn and its tile, 0 for an object */
@@ -50,7 +51,7 @@ uint32_t which(uint64_t key) {
 
 /* A character is a few squares, and other ones at each picture of its walk. So it moves as a whole, by as much as its
  * place on the screen has changed. */
-constexpr uint32_t kDrawSprite = 0x8014C4D4, kDrawSpriteEnd = 0x8014D260;       /* Area_DrawObjectSprite, Area_DrawSpriteCell */
+constexpr uint32_t kDrawSprite = us(0x8014C4D4), kDrawSpriteEnd = us(0x8014D260);       /* Area_DrawObjectSprite, Area_DrawSpriteCell */
 struct Place { uint32_t who, picture; int16_t x, y, dx, dy; bool known; };
 Place s_places[1024];
 
@@ -75,8 +76,8 @@ const Place *moved(uint32_t who) {
 /* Letters, icons and windows stay where the newer picture has them: letter number five is not the same letter in both.
  * These are the places of the game's code for them, and in menus and shops it is so for all there is. */
 bool writing(uint32_t from) {
-    static const uint32_t text[][2] = {{0x8014ECAC, 0x801527E4}, {0x80158C80, 0x8015A758}, {0x801644D8, 0x801648A0},
-        {0x801660B0, 0x8016628C}, {0x80198C38, 0x8019A0E4}, {0x801A7CF0, 0x801A7E54}, {0x801AE214, 0x801AFE18}};
+    static const uint32_t text[][2] = {{us(0x8014ECAC), us(0x801527E4)}, {us(0x80158C80), us(0x8015A758)}, {us(0x801644D8), us(0x801648A0)},
+        {us(0x801660B0), us(0x8016628C)}, {us(0x80198C38), us(0x8019A0E4)}, {us(0x801A7CF0), us(0x801A7E54)}, {us(0x801AE214), us(0x801AFE18)}};
     for (const auto &t : text)
         if (from >= t[0] && from < t[1]) return true;
     return false;
@@ -99,7 +100,7 @@ int add_prim(CPUState *cpu) {
         return 1;
     }
     /* two places leave out the pieces beyond the picture: there the piece's own record tells which it is */
-    if (from == 0x801561D4 || from == 0x801563D8) {
+    if (from == us(0x801561D4) || from == us(0x801563D8)) {
         psx_mod_draw_owner_range(first, end, PART | (uint64_t)(cpu->gpr[17] >> 2 & 0x7FFFF) << 24 | what, 0);
         return 1;
     }

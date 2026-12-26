@@ -41,7 +41,7 @@ public sealed partial class GameAdapter
     {
         var folder = CurrentFolder(Original);
         if (!Usable(folder)) return "";
-        var path = NativeConfig.CardPath(folder, card);
+        var path = CardPath(folder, card);
         if (!File.Exists(path)) return "There is no card yet: the game makes one when it starts.";
         try { return List(PlayStationMemoryCard.ReadFile(path)); }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException) { return "This card cannot be read. " + error.Message; }
@@ -65,7 +65,7 @@ public sealed partial class GameAdapter
         try { chosen = PlayStationMemoryCard.ReadFile(picked); }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException) { return LauncherToolResult.Failure("Nothing was changed. " + error.Message); }
         RequireWritable(folder, "changing a memory card");   // the question can stay open for long
-        var path = NativeConfig.CardPath(folder, card);
+        var path = CardPath(folder, card);
         if (SamePath(picked, path)) return LauncherToolResult.Success("This is already the card the game uses.");
         var backup = SaveBackups.Create(SaveSources(context.Profile), BackupDirectory(context.Profile), automatic: false);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -76,7 +76,7 @@ public sealed partial class GameAdapter
 
     private async Task<LauncherToolResult> ExportCard(int card, LauncherToolContext context)
     {
-        var path = NativeConfig.CardPath(CurrentFolder(context.Profile), card);
+        var path = CardPath(CurrentFolder(context.Profile), card);
         if (!File.Exists(path)) return LauncherToolResult.Failure("There is no card yet: the game makes one when it starts.");
         PlayStationMemoryCard content;
         try { content = PlayStationMemoryCard.ReadFile(path); }

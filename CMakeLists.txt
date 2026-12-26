@@ -6,10 +6,21 @@ set(PSX_RECOMP_UI OFF CACHE BOOL "Never used in this project" FORCE)
 
 set(PSXRECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/psxrecomp" CACHE PATH "Shared engine")
 include("${PSXRECOMP_ROOT}/cmake/PsxTitle.cmake")
+if(PSX_TITLE_MANIFEST MATCHES "japan")            # the toolkit knows one name for the list of disc-loaded code; the Japanese game has its own
+    macro(bof3_japan_profile _name _access _value)
+        if("${_access}" STREQUAL "MODIFIED_ACCESS" AND "${_value}" MATCHES "/aot/overlays.json$")
+            set(${_name} "${CMAKE_CURRENT_SOURCE_DIR}/aot/overlays_japan.json")
+        endif()
+    endmacro()
+    variable_watch(PSXOS_PROFILE bof3_japan_profile)
+endif()
 psxrecomp_add_title()
 if(ANDROID)                                       # inside the library, calls and variables are reached directly, not through its table of names
     target_compile_options(psx-runtime PRIVATE -fno-semantic-interposition -fvisibility=hidden $<$<COMPILE_LANGUAGE:CXX>:-fvisibility-inlines-hidden>)
-    target_link_options(psx-runtime PRIVATE -Wl,-Bsymbolic)
+    # The app holds two games. .NET loads every library that shows a JNI_OnLoad when a process starts; without it, GameActivity.java
+    # loads the one that is played.
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/hide.map" "{ global: *; local: JNI_OnLoad; };\n")
+    target_link_options(psx-runtime PRIVATE -Wl,-Bsymbolic "-Wl,--version-script,${CMAKE_CURRENT_BINARY_DIR}/hide.map")
 endif()
 
 # The one list of options, for the in-game settings. The launcher reads the same file.

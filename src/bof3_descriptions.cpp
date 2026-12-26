@@ -1,5 +1,6 @@
 /* Clear descriptions: our own lines for items, equipment and abilities, which say what each one really does, in numbers.
  * The words are in bof3_descriptions.inc. Without the option the game's own lines show. Names are from bof3-decomp. */
+#include "bof3_where.h"
 #include "bof3_memory.h"
 #include "bof3_options.h"
 #include "func_override.h"
@@ -12,11 +13,11 @@ bool bof3_definitive_skills();                         /* bof3_definitive.cpp: i
 
 namespace {
 
-constexpr uint32_t kGetText = 0x801502D0;              /* UI_MessageGetText(id): where a line of text is */
-constexpr uint32_t kGetDescription = 0x801666C8;       /* Item_GetDescription(kind, item): the id of its line */
+constexpr uint32_t kGetText = us(0x801502D0);              /* UI_MessageGetText(id): where a line of text is */
+constexpr uint32_t kGetDescription = us(0x801666C8);       /* Item_GetDescription(kind, item): the id of its line */
 constexpr uint32_t kOwn = 0x7000;                      /* ids from here on are not in the game: our line for one item */
 
-constexpr uint32_t kAbilities = 0x801CA70C, kAbilitySize = 0x14, kAbilityLine = 0x12;    /* g_Abilities */
+constexpr uint32_t kAbilities = us(0x801CA70C), kAbilitySize = kNameBytes + 8, kAbilityLine = kNameBytes + 6;    /* g_Abilities */
 
 enum Kind { ID = -1, ITEM, WEAPON, ARMOR, ACCESSORY, VITAL, ABILITY, NEW_SKILL };    /* NEW_SKILL: an ability, with the option of that name */
 struct Line {

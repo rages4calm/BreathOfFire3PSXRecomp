@@ -1,5 +1,6 @@
 /* Notices: how much is still to be found on a map, a word before the one Flower Jewel is sold, and when a master has
  * something new to teach (that one is in bof3_masters.cpp). Names and numbers are from bof3-decomp. */
+#include "bof3_where.h"
 #include "bof3_guide.h"
 #include "bof3_map.h"
 #include "bof3_options.h"
@@ -14,10 +15,10 @@
 
 namespace {
 
-constexpr uint32_t kSpawnSpot = 0x801A7330;            /* Actor_SpawnSearchSpot(record): a cupboard, a barrel, a pot */
-constexpr uint32_t kMaps = 0x8017F974, kRuns = 0x2C, kLastRun = 0x31;  /* g_AreaLoads[]; the things to examine on a map */
-constexpr uint32_t kGameMode = 0x80143B90, kRequest = 0x80143BB0, kArea = 0x80143F00, kWorldMap = 0x80143F02;
-constexpr uint32_t kSave = 0x801448D8, kSpotFlags = kSave + 0x6EC, kChestFlags = kSave + 0x72C;
+constexpr uint32_t kSpawnSpot = us(0x801A7330);            /* Actor_SpawnSearchSpot(record): a cupboard, a barrel, a pot */
+constexpr uint32_t kMaps = us(0x8017F974), kRuns = 0x2C, kLastRun = 0x31;  /* g_AreaLoads[]; the things to examine on a map */
+constexpr uint32_t kGameMode = us(0x80143B90), kRequest = us(0x80143BB0), kArea = us(0x80143F00), kWorldMap = us(0x80143F02);
+constexpr uint32_t kSave = us(0x801448D8), kSpotFlags = kSave + 0x6EC, kChestFlags = kSave + 0x72C;
 constexpr uint32_t kBag = kSave + 0x774, kBagSize = 0x80;                 /* the numbers of the items; 0 = empty */
 constexpr int kAlways = 0xFF;                          /* never marked as taken: fills up again */
 constexpr int kFlowerJewel = 89;

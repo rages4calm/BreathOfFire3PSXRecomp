@@ -10,6 +10,7 @@
  * Speech_OneCore. A voice takes either when it is given the full path, so both are offered.
  *
  * Tests: BOF3_VOICE_WAV=<file> speaks into a file. Without a sound card (SDL_AUDIODRIVER=dummy) nothing is ever heard. */
+#include "bof3_where.h"
 #include "bof3_voice.h"
 #include "bof3_options.h"
 #include "cpu_state.h"
@@ -43,15 +44,15 @@
 #endif
 
 namespace {
-constexpr uint32_t kMessage = 0x801490A0;                 /* g_UIMessageState */
+constexpr uint32_t kMessage = us(0x801490A0);                 /* g_UIMessageState */
 enum { STATE = 0, FLAGS = 4, CURSOR = 0x10, INDEX = 0x19 };
-constexpr uint32_t kTextDraw = 0x8014F800;                /* UI_TextDraw(x, y, palette, letters, text) */
-constexpr uint32_t kVariables = 0x801490D8;               /* sixteen of 32 letters */
-constexpr uint32_t kNames = 0x80144967, kCharacter = 0xA4, kNameLength = 5;   /* one before the first name */
-constexpr uint32_t kLinks = 0x80010004, kTexts = 0x80010000;
-constexpr uint32_t kSlots = 0x80181B10, kLeaderId = 0x80145E90 + 0x79;
-constexpr uint32_t kDrawNumbers = 0x8014FF0C;            /* UI_TextDrawASCII(x, y, palette, text) */
-constexpr uint32_t kGameMode = 0x80143B90, kBattlePart = 0x801462E0;
+constexpr uint32_t kTextDraw = us(0x8014F800);                /* UI_TextDraw(x, y, palette, letters, text) */
+constexpr uint32_t kVariables = us(0x801490D8);               /* sixteen of 32 letters */
+constexpr uint32_t kNames = us(0x80144967), kCharacter = 0xA4, kNameLength = 5;   /* one before the first name */
+constexpr uint32_t kLinks = us(0x80010004), kTexts = us(0x80010000);
+constexpr uint32_t kSlots = us(0x80181B10), kLeaderId = us(0x80145E90) + 0x79;
+constexpr uint32_t kDrawNumbers = us(0x8014FF0C);            /* UI_TextDrawASCII(x, y, palette, text) */
+constexpr uint32_t kGameMode = us(0x80143B90), kBattlePart = us(0x801462E0);
 enum { BATTLE = 5, RESULTS = 5 };
 
 struct Watch {
@@ -357,7 +358,7 @@ constexpr int kStill = 16, kGone = 12;
 
 /* The window at the top names whose turn it is and the command under the cursor, and also holds the messages. */
 bool names_a_command(uint32_t text) {
-    for (uint32_t slot = 0x801EB4F0; slot < 0x801EB550; slot += 12)
+    for (uint32_t slot = us(0x801EB4F0); slot < us(0x801EB550); slot += 12)
         if (psx_mod_read_byte(slot) && psx_mod_read_word(slot + 4) == text) return psx_mod_read_byte(slot + 1) == 1;
     return false;
 }
