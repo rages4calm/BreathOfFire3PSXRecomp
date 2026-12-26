@@ -1,5 +1,16 @@
 # Changes in each version
 
+## 0.7.2
+
+**Any button for save states, fast-forward and rewind.** Found by a player with an AYN Odin 3.
+
+- In the settings of the game (Esc, or the menu button), choose **Controller: save states**, **fast-forward** or **rewind** on the page **Game** and **press the button you want**. Two buttons held together work too. This also takes the extra buttons of handhelds and controllers, such as M1 and M2 on the Odin 3, which the list could not name.
+
+**The map shows the right room, and what is really there.** Found by a player on GitHub.
+
+- After a door, the map sometimes still showed the room before it. It now shows the room or the floor the party stands in.
+- **Bags** have their own mark, **chests** are the real treasure chests, and **cupboards**, drawers and crates are marked until you empty them. The names in the randomizer and in the lifetime statistics were the wrong way round and are corrected. What each switch does has not changed.
+
 ## 0.7.1
 
 **Linux and Steam Deck: the game goes where you want it.** The AppImage used to put the game, about 510 MB, in the home folder, wherever you kept the AppImage.

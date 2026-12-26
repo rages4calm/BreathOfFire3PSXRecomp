@@ -333,7 +333,7 @@ While Party health, AP, Max stats, Enemies or Add items and skills is changed, a
 - **Definitive Edition's changes** by TheGreatBen and RoSoDude, each on its own: levels, spells, new skills, harder late game, better drops and more.
 - **Whole hacks and fan translations** from your own download: `.xdelta`, `.ppf`, a `.zip` or `.7z` with one inside, or a disc you patched yourself. **Never patch your own disc file for
   this.** The launcher makes what it needs and your disc stays as it is.
-- **Randomizer:** chests, hiding places, shops, drops, dragon genes, spells, lessons, enemy groups and music, each with its own switch. Nothing the story
+- **Randomizer:** chests, bags, cupboards, shops, drops, dragon genes, spells, lessons, enemy groups and music, each with its own switch. Nothing the story
   needs is ever moved, so every seed can be finished ([docs/RANDOMIZER.md](docs/RANDOMIZER.md)).
 - **Archipelago:** play with friends across many games. The client is in the game and the launcher takes you into a room ([docs/ARCHIPELAGO.md](docs/ARCHIPELAGO.md)).
 

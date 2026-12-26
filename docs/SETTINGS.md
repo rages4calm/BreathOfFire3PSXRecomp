@@ -132,8 +132,8 @@ nearly always the original. **¹** only with the American disc: it needs that di
 |---|---|---|
 | Randomizer ¹ | **Off** · On | A new game with everything below shuffled. Your normal saves are not used and not changed. Achievements are off. |
 | Seed ¹ | text | The same seed with the same choices is the same game for everybody. Any text. Empty: the game makes one up. |
-| Chests ¹ | Off · **On** | What lies in the 104 chests. |
-| Hiding places ¹ | Off · **On** | What lies in the 163 cupboards, barrels, pots and other places to search. Together with the chests, things move between both. |
+| Cupboards and drawers ¹ | Off · **On** | What lies in the 104 cupboards, drawers, crates and other things to search. |
+| Chests and bags ¹ | Off · **On** | What lies in the 163 treasure chests, bags and other finds. Together with the cupboards, things move between both. |
 | Shops ¹ | **Off** · On | What the shops sell. A weapon shop still sells weapons, and each thing keeps its price. The fairies' shop stays. |
 | What enemies leave behind ¹ | **Off** · On | Every kind of enemy leaves other things. |
 | Dragon genes ¹ | **Off** · On | The 13 genes that lie somewhere change places. The five that come with the story stay. |

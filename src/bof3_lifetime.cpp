@@ -314,7 +314,7 @@ std::vector<Bof3GuideRow> bof3_stats_rows(int list) {
         {FRAMES, "Time played", ""}, {WON, "Battles won", ""}, {BOSSES, "  of them bosses", "The fights that belong to the story."}, {FLED, "Battles escaped", ""},
         {LOST, "Battles lost", "Some fights of the story cannot be won. They count here too."}, {KILLS, "Enemies defeated", "Which ones, the most often defeated first."},
         {HIT, "Biggest hit", "The most one enemy lost at once."}, {TAKEN, "Biggest hit taken", ""}, {FALLEN, "Knock-outs", ""},
-        {EXP, "Experience won", ""}, {ZENNY, "Zenny earned", ""}, {STEPS, "Steps", ""}, {CHESTS, "Chests opened", ""}, {SPOTS, "Hiding places", "Cupboards, barrels and pots with something in them."},
+        {EXP, "Experience won", ""}, {ZENNY, "Zenny earned", ""}, {STEPS, "Steps", ""}, {SPOTS, "Chests and bags taken", ""}, {CHESTS, "Cupboards and drawers emptied", "And crates and other things you search, with something in them."},
         {FISH, "Fish caught", ""}};
     for (const auto &k : kRows) {
         Bof3GuideRow &r = row(k.label, amount(k.n, s_all[k.n]), k.help);

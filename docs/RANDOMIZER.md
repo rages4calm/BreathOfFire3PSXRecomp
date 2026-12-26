@@ -7,8 +7,8 @@ next start of the game, as a new game.
 |---|---|---|
 | Randomizer | everything below, as a game of its own | off |
 | Seed | any text, up to 64 characters; empty: the game makes one up and writes it down | empty |
-| Chests | what lies in the 104 chests | on |
-| Hiding places | what lies in the 163 cupboards, barrels, pots and other places to search | on |
+| Cupboards and drawers | what lies in the 104 cupboards, drawers, crates and other things to search | on |
+| Chests and bags | what lies in the 163 treasure chests, bags and other finds | on |
 | Shops | what is on sale; a weapon shop still sells weapons, and each thing keeps its price | off |
 | What enemies leave behind | every kind of enemy leaves other things | off |
 | Dragon genes | the 13 genes that lie somewhere change places | off |

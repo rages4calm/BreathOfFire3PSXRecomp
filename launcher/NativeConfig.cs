@@ -70,7 +70,7 @@ public static class NativeConfig
             values[entry.Id] = (InFile(entry, settings, game) is { } text ? GameOptions.ValueOf(entry, text) : null) ?? entry.Row.DefaultValue.Clone();
         foreach (var (id, key) in PressedKeys)
         {
-            var choices = (GameOptions.LiveChoices)options.Find(id)!.Row.Choices!;
+            if (options.Find(id)?.Row.Choices is not GameOptions.LiveChoices choices) continue;
             choices.Remove(Pressed);
             if (GameOptions.TextOf(values[id]) == "0" && game.Get(PressedSection, key) is { } line && line.LastIndexOf('|') is > 0 and var bar)
                 values[id] = OptionValue.From(choices.Add(Pressed, line[..bar].Trim() + PressedNote));

@@ -633,7 +633,7 @@ std::vector<Bof3GuideRow> bof3_ap_rows() {
         for (const Place &p : our_places()) if (in_room(p.kind, p.number)) { ++all; places += found(p); }
         const int came = Bof3ApNetReceivedCount();
         rows.push_back({"Items taken", std::to_string(std::min(taken(), came)) + " of " + std::to_string(came), "They come one at a time while you can walk or sail."});
-        rows.push_back({"Places searched", std::to_string(places) + " of " + std::to_string(all), "Chests, hiding places, dragon genes and story items."});
+        rows.push_back({"Places searched", std::to_string(places) + " of " + std::to_string(all), "Chests, bags, cupboards, dragon genes and story items."});
     }
     return rows;
 }

@@ -10,7 +10,7 @@ everything you ever played. "Enemies defeated" opens the list of which ones.
 
 - The numbers of a save are kept in bytes of the save that the game never uses. They follow it to other slots, and save
   states and rewinding keep them right. The save still works everywhere else.
-- They start at zero when you first turn them on, also in a save you already have. Zenny, chests and hiding places come from
+- They start at zero when you first turn them on, also in a save you already have. Zenny, chests and cupboards come from
   the game's own count, so those are complete.
 - The numbers of everything are in `stats.json` beside the game, with a copy of the one before in `stats.json.bak`.
 
