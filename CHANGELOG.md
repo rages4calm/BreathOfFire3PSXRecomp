@@ -2,6 +2,8 @@
 
 ## 0.6.0
 
+- **The launcher is readable at every Windows scaling.** At 125% and more, as on many laptops and 4K screens, headings, lists and boxes cut their text off. They now grow with it, up to 250%, and the column on the left is as wide as its longest name.
+- **Steam Controller:** the page **Controller** says so when Steam uses the same controller, which makes buttons act twice or not at all.
 - **Add items and skills** (page **Cheats**): lists in the in-game settings to add any item, weapon, armor or accessory to your bag, and any skill that can be learned to the Skill Notes. Works with all three discs. While it is on, achievements rest and a speedrun is practice.
 - **Steal and Pilfer** (page **Cheats**): **Always** makes both work every time there is something to take.
 - **Back buttons as shortcuts:** save states, fast-forward and rewind can be put on the back buttons of a controller that reports them, such as a DualSense Edge.
