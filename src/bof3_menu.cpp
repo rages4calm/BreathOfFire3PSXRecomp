@@ -266,7 +266,7 @@ void build() {
         action(DO_BACK, "Back", "");
         const int kind = m.list - DO_GIVE;
         for (const Bof3Gift &g : bof3_gifts(kind)) {
-            action(g.number, g.name.c_str(), kind == kGiveKinds - 1 ? "Puts it into the Skill Notes. From there anyone in the party can learn it at a camp." : "Puts one into the bag.");
+            action(g.number, g.name.c_str(), kind == kGiveKinds - 1 ? "Puts it into the Skill Notes. At a camp anyone in the party can learn it from there, for one Skill Ink." : "Puts one into the bag.");
             if (g.has) m.rows.back().value = std::to_string(g.has);
         }
     } else {

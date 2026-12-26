@@ -1,6 +1,6 @@
 # Changes in each version
 
-## Next version (not released yet)
+## 0.6.0
 
 - **Add items and skills** (page **Cheats**): lists in the in-game settings to add any item, weapon, armor or accessory to your bag, and any skill that can be learned to the Skill Notes. Works with all three discs. While it is on, achievements rest and a speedrun is practice.
 - **Steal and Pilfer** (page **Cheats**): **Always** makes both work every time there is something to take.

@@ -62,7 +62,7 @@ items, weapons, armor, accessories and skills. Choose a line and you have one mo
 move ten lines at a time.
 
 - What you add is in your save from then on, so save to another place first if you want to keep the old one.
-- A skill goes into the **Skill Notes**, once for each time you choose it. At a camp, anyone can learn it from there. The list has the skills one can
+- A skill goes into the **Skill Notes**, once for each time you choose it. At a camp, anyone can learn it from there for one **Skill Ink**, which is in the list of items. The list has the skills one can
   learn by examining enemies, and the two that only masters teach. Masters still teach theirs.
 - The parts for the ship, the Water Jug and the Faerie Tiara are not in the list: the story hands them out itself. Neither are key items.
 - On the Japanese disc the lists use the American names, because our menu has no Japanese letters.
