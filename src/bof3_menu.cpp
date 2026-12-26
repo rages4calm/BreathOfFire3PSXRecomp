@@ -1153,6 +1153,8 @@ bool shortcuts_step() {
         const bool now = all_down(s_own[s].need), was = s_own[s].on;
         s_own[s].on = now;
         if (was && !now && s == FAST) let_go();
+        const bool longer = std::any_of(std::begin(s_own), std::end(s_own), [&](const auto &o) { return o.need.size() > s_own[s].need.size() && all_down(o.need); });
+        if (longer && !was) continue;                       /* L1 held and then M1 is "L1 and M1", not "M1" */
         if (was || !now || m.open || opened || psx_savestate_menu_is_open() || psx_rewind_is_open()) continue;
         if (s == SAVES) { m.pad = true; show(true); go_page(slots_page()); opened = true; }
         else if (s == REWIND) m.rewind = true;
