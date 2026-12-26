@@ -15,6 +15,7 @@
     <Compile Remove="phone/**" />
     <Compile Include="../*.cs;../windows/*.cs" Exclude="../Program.cs" Link="Launcher/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../options/options.json" LogicalName="options.json" />
+    <EmbeddedResource Include="../languages/*.json" LogicalName="languages/%(Filename).json" />
     <EmbeddedResource Include="../../game.toml" LogicalName="game.toml" />
     <EmbeddedResource Include="../../game_japan.toml" LogicalName="game_japan.toml" />
     <EmbeddedResource Include="../../game_france.toml" LogicalName="game_france.toml" />
@@ -23,10 +24,10 @@
     <EmbeddedResource Include="../scene.jpg" LogicalName="scene.jpg" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Companion.Launcher.Core" Version="[0.21.4]" />
-    <PackageReference Include="Companion.Launcher.Windows" Version="[0.21.4]" />
-    <PackageReference Include="Companion.Launcher.Input" Version="[0.21.4]" />
-    <PackageReference Include="Companion.Launcher.Updates" Version="[0.21.4]" />
-    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.21.4]" />
+    <PackageReference Include="Companion.Launcher.Core" Version="[0.23.0]" />
+    <PackageReference Include="Companion.Launcher.Windows" Version="[0.23.0]" />
+    <PackageReference Include="Companion.Launcher.Input" Version="[0.23.0]" />
+    <PackageReference Include="Companion.Launcher.Updates" Version="[0.23.0]" />
+    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.23.0]" />
   </ItemGroup>
 </Project>

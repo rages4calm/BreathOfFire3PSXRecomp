@@ -20,6 +20,7 @@ internal static class Program
             else rest.Add(args[i]);
         args = rest.ToArray();
         if (DirectPlay.IsRequested(args) && DirectPlay.Run(new LauncherController(new GameAdapter(gameFolder: game)), Console.Error) is { } exitCode) { Environment.ExitCode = exitCode; return; }
+        if (LanguageTemplate.IsRequested(args)) { Environment.ExitCode = LanguageTemplate.Run(new GameAdapter(gameFolder: game), args, Console.Error); return; }
         // What the button Move the game does, without its question: tools/linux/check_start.sh uses it. The window then opens and
         // starts again from the new folder, as after the button.
         string? movedTo = null;

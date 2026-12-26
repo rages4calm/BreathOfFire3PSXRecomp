@@ -14,17 +14,18 @@
   <ItemGroup>
     <Compile Include="../../*.cs" Exclude="../../Program.cs" Link="Shared/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../../options/options.json" LogicalName="options.json" />
+    <EmbeddedResource Include="../../languages/*.json" LogicalName="languages/%(Filename).json" />
     <EmbeddedResource Include="../../../game.toml" LogicalName="game.toml" />
     <EmbeddedResource Include="../../../game_japan.toml" LogicalName="game_japan.toml" />
     <EmbeddedResource Include="../../../game_france.toml" LogicalName="game_france.toml" />
     <EmbeddedResource Include="../../../game_germany.toml" LogicalName="game_germany.toml" />
     <EmbeddedResource Include="../../../docs/images/logo.png" LogicalName="logo.png" />
     <EmbeddedResource Include="../../scene.jpg" LogicalName="scene.jpg" />
-    <PackageReference Include="Companion.Launcher.Core" Version="[0.21.4]" />
-    <PackageReference Include="Companion.Launcher.Avalonia" Version="[0.21.4]" />
-    <PackageReference Include="Companion.Launcher.Input" Version="[0.21.4]" />
-    <PackageReference Include="Companion.Launcher.Updates" Version="[0.21.4]" />
-    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.21.4]" />
+    <PackageReference Include="Companion.Launcher.Core" Version="[0.23.0]" />
+    <PackageReference Include="Companion.Launcher.Avalonia" Version="[0.23.0]" />
+    <PackageReference Include="Companion.Launcher.Input" Version="[0.23.0]" />
+    <PackageReference Include="Companion.Launcher.Updates" Version="[0.23.0]" />
+    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.23.0]" />
     <PackageReference Include="Avalonia.Headless" Version="12.1.6" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />

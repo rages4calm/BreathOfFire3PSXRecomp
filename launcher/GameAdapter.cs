@@ -94,7 +94,18 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
             [HackPage] = "Play the game with someone's hack or in another language. You bring the file; the launcher makes it ready from your own disc.",
             [NativeConfig.KeysPage] = "The keys that stand in for the PlayStation buttons. A controller has its own page.",
         };
-        return new(GameId, "Breath of Fire\u00A0III", "PlayStation recomp port", rows, Branding: Look.Theme(root) with { Sounds = HostPlatform.Mobile ? null : MenuSounds.Ensure(root, SavedDisc(root)) }) { SectionIntros = intros };
+        return new(GameId, "Breath of Fire\u00A0III", "PlayStation recomp port", rows, Branding: Look.Theme(root) with { Sounds = HostPlatform.Mobile ? null : MenuSounds.Ensure(root, SavedDisc(root)) }) { SectionIntros = intros, Languages = Translations() };
+    }
+
+    /// <summary>The launcher's texts in other languages: launcher/languages, one file each, inside the program.</summary>
+    private static UiLanguage[] Translations()
+    {
+        var here = typeof(GameAdapter).Assembly;
+        return here.GetManifestResourceNames().Where(name => name.StartsWith("languages/", StringComparison.Ordinal)).Order(StringComparer.Ordinal).Select(name =>
+        {
+            using var file = here.GetManifestResourceStream(name)!;
+            return UiLanguage.Read(file);
+        }).ToArray();
     }
 
     /// <summary>Every id and value here must be in options.json; the tests check it.</summary>
