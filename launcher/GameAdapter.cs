@@ -242,7 +242,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         foreach (var (id, note) in notes) answer.Note(id, note);
         var country = CountryOf(values);
         foreach (var entry in options.All.Where(entry => entry.NotIn.Contains(country.Id)))
-            answer.Disable(entry.Id, entry.NotIn.Contains(Country.America.Id) ? "Only for the French disc." : "Only in the American game: it needs the English texts or the numbers of that disc.");
+            answer.Disable(entry.Id, entry.NotIn.Contains(Country.America.Id) ? "Only for the French and the German disc." : "Only in the American game: it needs the English texts or the numbers of that disc.");
         if (!country.American) answer.Disable(PlayId, "Hacks and translations are made for the American disc.");
         if (Cheating(values)) answer.Note("retroachievements.enabled", "Nothing unlocks while Party health, AP, Max stats, Enemies or Add items and skills on the page Cheats is changed.");
         if (Shuffled(values)) answer.Disable("retroachievements.enabled", "Achievements are off with the randomizer.");
@@ -305,7 +305,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
 
     private Country CountryOf(IReadOnlyDictionary<string, JsonElement> values) => disc.Look(Text(values, DiscId)).Country;
 
-    /// <summary>The memory card of the game this disc belongs to: the Japanese and the French game have a save folder of their own.</summary>
+    /// <summary>The memory card of the game this disc belongs to: the Japanese, the French and the German game have a save folder of their own.</summary>
     private string CardPath(string folder, int card) => NativeConfig.CardPath(folder, card, disc.Look(SavedDisc(DataRoot)).Country);
 
     internal const string WriteTest = ".write-test";

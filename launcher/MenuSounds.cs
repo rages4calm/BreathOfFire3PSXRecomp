@@ -8,9 +8,9 @@ using Companion.Launcher.Core;
 /// </summary>
 internal static class MenuSounds
 {
-    /// <summary>Where the pieces are on the disc, in bytes of its data, and how many blocks of 28 samples each has: on the American disc, and how much further on on the French and the Japanese one.</summary>
+    /// <summary>Where the pieces are on the disc, in bytes of its data, and how many blocks of 28 samples each has: on the American disc, and how much further on on the French, the Japanese and the German one.</summary>
     private static readonly (long At, int Blocks)[] Pieces = { (127633232, 187), (127635200, 64), (127652720, 42), (127661184, 348), (127681536, 49) };
-    private static readonly long[] Moved = { 0, 100352, -184320 };
+    private static readonly long[] Moved = { 0, 100352, -184320, 190464 };
     private const string PiecesHash = "d7e5aa365a3974c1a882afb148d418e2bc8adc629b31661fb6288aa750fc31e8";
 
     /// <summary>Two voices each, as the game plays them: the piece and its speed (0x1000 is as recorded).</summary>

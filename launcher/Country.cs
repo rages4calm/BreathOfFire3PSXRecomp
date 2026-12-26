@@ -6,7 +6,8 @@ public sealed record Country(string Id, string Serial, string Disc, string Progr
     public static readonly Country America = new("usa", "SLUS-00422", "Breath of Fire III (USA)", "BreathOfFire3PSXRecomp");
     public static readonly Country Japan = new("japan", "SLPS-00990", "Breath of Fire III (Japan)", "BreathOfFire3Japan");
     public static readonly Country France = new("france", "SLES-01319", "Breath of Fire III (France)", "BreathOfFire3France");
-    public static readonly IReadOnlyList<Country> All = new[] { America, Japan, France };
+    public static readonly Country Germany = new("germany", "SLES-01320", "Breath of Fire III (Germany)", "BreathOfFire3Germany");
+    public static readonly IReadOnlyList<Country> All = new[] { America, Japan, France, Germany };
 
     public bool American => this == America;
     /// <summary>The file with what the toolkit knows of this game.</summary>

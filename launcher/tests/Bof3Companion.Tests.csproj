@@ -18,6 +18,7 @@
     <EmbeddedResource Include="../../game.toml" LogicalName="game.toml" />
     <EmbeddedResource Include="../../game_japan.toml" LogicalName="game_japan.toml" />
     <EmbeddedResource Include="../../game_france.toml" LogicalName="game_france.toml" />
+    <EmbeddedResource Include="../../game_germany.toml" LogicalName="game_germany.toml" />
     <EmbeddedResource Include="../../docs/images/logo.png" LogicalName="logo.png" />
     <EmbeddedResource Include="../scene.jpg" LogicalName="scene.jpg" />
   </ItemGroup>

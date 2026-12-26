@@ -1,13 +1,13 @@
-/* The French disc at the speed of the American game.
+/* The French and the German disc at the speed of the American game.
  *
  * European televisions showed 50 pictures a second. Capcom switched the game to that, moved the picture 24 lines down and
- * changed little else, so everything that counts pictures ran a sixth slower. With the option "Speed of the French disc" on
+ * changed little else, so everything that counts pictures ran a sixth slower. With the option "Speed of the European disc" on
  * Full the video chip is told 60 again, the picture sits where the American one does, and the music counts by 60. The clocks of
  * the game were made for 25 steps a second and now get 30: they leave every sixth out. Names are from bof3-decomp. */
 #include "bof3_options.h"
 #include "bof3_where.h"
 
-#ifdef BOF3_FRANCE
+#ifdef BOF3_EUROPE
 #include "cpu_state.h"
 #include "func_override.h"
 #include "mod_plugins.h"
@@ -57,12 +57,12 @@ int clock(CPUState *) {
 
 struct Register {
     Register() {
-        func_override_add("bof3.france.mode", kSetVideoMode, set_video_mode, FO_CREDIT_SELF);
-        func_override_add("bof3.france.picture", kPutDispEnv, put_disp_env, FO_CREDIT_SELF);
-        func_override_add("bof3.france.music", kSetTickMode, set_tick_mode, FO_CREDIT_SELF);
-        func_override_add_guarded("bof3.france.movie_mode", kMovieSetVideoMode, set_video_mode, kMovieSetVideoModeCode, 2, FO_CREDIT_SELF);
-        func_override_add_guarded("bof3.france.movie_picture", kMoviePutDispEnv, put_disp_env, kMoviePutDispEnvCode, 2, FO_CREDIT_SELF);
-        func_override_add_guarded("bof3.france.clock", kClock, clock, kClockCode, 2, FO_CREDIT_SELF);
+        func_override_add("bof3.europe.mode", kSetVideoMode, set_video_mode, FO_CREDIT_SELF);
+        func_override_add("bof3.europe.picture", kPutDispEnv, put_disp_env, FO_CREDIT_SELF);
+        func_override_add("bof3.europe.music", kSetTickMode, set_tick_mode, FO_CREDIT_SELF);
+        func_override_add_guarded("bof3.europe.movie_mode", kMovieSetVideoMode, set_video_mode, kMovieSetVideoModeCode, 2, FO_CREDIT_SELF);
+        func_override_add_guarded("bof3.europe.movie_picture", kMoviePutDispEnv, put_disp_env, kMoviePutDispEnvCode, 2, FO_CREDIT_SELF);
+        func_override_add_guarded("bof3.europe.clock", kClock, clock, kClockCode, 2, FO_CREDIT_SELF);
     }
 } s_register;
 

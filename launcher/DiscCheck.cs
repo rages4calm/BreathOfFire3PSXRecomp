@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using Companion.Launcher.Core;
 
-/// <summary>Whether the player's disc is one of those this port was made from. The known values come from the repository's game.toml, game_japan.toml and game_france.toml.</summary>
+/// <summary>Whether the player's disc is one of those this port was made from. The known values come from the repository's game.toml, and the game_….toml of the other countries.</summary>
 public sealed class DiscCheck
 {
     public enum Kind { NotChosen, Wrong, NotChecked, Right, LeftToGame }
@@ -20,8 +20,8 @@ public sealed class DiscCheck
     /// <summary>Android's file window hands over one file at a time, as a copy without its neighbours.</summary>
     public const string PhoneHelp = "The game needs your own PlayStation disc as a file on this device: a .chd, or the big .bin (Track 1). The .cue is not needed.";
 
-    public const string Any = Wanted + ", (Japan) or (France)";
-    private static readonly string Serials = $"{Wanted}, {Country.America.Serial}, the Japanese disc, {Country.Japan.Serial}, or the French one, {Country.France.Serial}";
+    public const string Any = Wanted + ", (Japan), (France) or (Germany)";
+    private static readonly string Serials = $"{Wanted}, {Country.America.Serial}, the Japanese disc, {Country.Japan.Serial}, the French one, {Country.France.Serial}, or the German one, {Country.Germany.Serial}";
 
     private sealed record Known(string Serial, string Sha256, string[] Sizes, string[] Sha1s)
     {
@@ -130,7 +130,7 @@ public sealed class DiscCheck
     {
         if (chd.NeedsParent) return Wrong("This CHD only holds the differences from another CHD. Choose a complete one.");
         if (chd.Tracks.Count == 0) return Wrong("This CHD is not a CD image.");
-        if (games.FirstOrDefault(game => game.RightLength(chd.Tracks[0].Sectors * DiscImage.RawSector)) is not { } known) return Wrong($"This CHD is not {Wanted}, version 1.0, nor the Japanese or the French disc: its first track has another size.");
+        if (games.FirstOrDefault(game => game.RightLength(chd.Tracks[0].Sectors * DiscImage.RawSector)) is not { } known) return Wrong($"This CHD is not {Wanted}, version 1.0, nor the Japanese, French or German disc: its first track has another size.");
         return new(Kind.LeftToGame, $"By its size this is {known.Country.Disc}. The launcher cannot look inside a CHD. The game checks it when it starts.", disc.Path) { Country = known.Country };
     }
 

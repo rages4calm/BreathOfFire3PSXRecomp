@@ -1,5 +1,13 @@
 # Changes in each version
 
+## 0.7.0
+
+**The German disc works.** Choose your own German disc (SLES-01320) on the page **Disc** and play the whole game in German, on Windows, Linux and Android.
+
+- **At full speed.** On a German PlayStation the game ran a sixth slower than in America. Here it runs at the American speed. **Speed of the European disc** on the page **Comfort** gives the original back.
+- **What comes with it:** everything the French and Japanese games have. Saves are kept apart, in `saves/germany`.
+- Hacks, translations, the page **Definitive**, randomizer, Archipelago, RetroAchievements, read aloud and clear descriptions still need the American disc.
+
 ## 0.6.0
 
 - **The launcher is readable at every Windows scaling.** At 125% and more, as on many laptops and 4K screens, headings, lists and boxes cut their text off. They now grow with it, up to 250%, and the column on the left is as wide as its longest name.

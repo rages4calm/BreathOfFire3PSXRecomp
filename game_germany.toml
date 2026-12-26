@@ -1,0 +1,47 @@
+# Written by tools/make_region_map.py from game.toml: the German game, SLES-01320. Do not edit.
+
+[game]
+name = "Breath of Fire III"
+id = "SLES-01320"
+players = 1
+exe = "build/disc_germany/SLES_013.20"
+disc = "build/disc_germany/Breath of Fire III (Germany).cue"
+load_address = "0x80096800"
+entry_pc = "0x8014AA0C"
+text_size = "0x160800"
+stack_base = "0x801FFFF0"
+
+[prepare_disc]
+out_dir = "build/disc_germany"
+bin_name = "Breath of Fire III (Germany) (Track 1).bin"
+cue_name = "Breath of Fire III (Germany).cue"
+boot_exe = "SLES_013.20"
+known_sizes = [442862784]
+known_md5 = ["4d6ba6a9f1fb13c69a51ece086a1cb42"]
+known_sha1 = ["3cbb6d99dc29c9ad039aca04c6c47f9fc713b0b3"]
+known_sha256 = ["2835767c8acf6aa3571067b63289feebce6322b9589dc762443d972ede938304"]
+known_crc32 = ["6d3536ac"]
+
+[recompiler]
+seeds = "seeds/germany_funcs.txt"
+out_dir = "build/generated/germany"
+strict = true
+
+[runtime]
+window_title = "Breath of Fire III"
+memcard_dir = "saves"
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+pgxp_tolerance = -1.0
+pgxp_position_fallback = false
+
+[controller]
+default_mode = "digital"
+deadzone = 7849
+
+[widescreen.cull]
+bias_sites = ["0x8014C734", "0x80153660", "0x8015633C", "0x80156564", "0x80156808", "0x80157CBC"]
+range_sites = ["0x8014C73C", "0x80153668", "0x80156344", "0x8015656C", "0x80156810", "0x80157CC4"]

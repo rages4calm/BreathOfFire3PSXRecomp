@@ -47,7 +47,9 @@ std::string name_of(int kind, int number) {
     for (uint32_t i = 0; i < kNameBytes; ++i) {
         const uint8_t c = r8(kTables[kind].at + (uint32_t)number * kTables[kind].size + i);
         if (!c) break;
-        static constexpr char kPlain[] = "caaeeeeiiou";      /* 0x9D to 0xA7, the French letters: our font has no accents */
+        static constexpr const char *kGerman[] = {"ae", "oe", "ue", "ss"};      /* 0x97 to 0x9A; our font has no such letters */
+        if (c >= 0x97 && c <= 0x9A) { s += kGerman[c - 0x97]; continue; }
+        static constexpr char kPlain[] = "caaeeeeiiou";      /* 0x9D to 0xA7, the French letters */
         s += c == 0xFF ? ' ' : c == 0x8E ? '\'' : c == 0x3E ? '.' : c == 0x3D ? '-' : c >= 0x9D && c <= 0xA7 ? kPlain[c - 0x9D] : c > 32 && c < 127 ? (char)c : '?';
     }
     while (!s.empty() && s.back() == ' ') s.pop_back();

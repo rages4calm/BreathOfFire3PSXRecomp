@@ -439,7 +439,7 @@ class Game:
             return False
         self.step(400)
         card = self.work / "cards" / "card1.mcd"
-        empty = not card.exists() or {"": b"BASLUS-00422", "japan": b"BISLPS-00990", "france": b"BESLES-01319"}[REGION] not in card.read_bytes()[:8192]
+        empty = not card.exists() or {"": b"BASLUS-00422", "japan": b"BISLPS-00990", "france": b"BESLES-01319", "germany": b"BESLES-01320"}[REGION] not in card.read_bytes()[:8192]
         self.tap("CROSS", 4, 500)            # memory card 1
         if empty:
             self.tap("CROSS", 4, 90)         # "No save file found"

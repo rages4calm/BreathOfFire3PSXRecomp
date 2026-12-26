@@ -2,7 +2,7 @@
 """Make the player zip from a finished release build: dist/breathoffire3-<VERSION>-windows-x64.zip (+ .sha256).
 
     python tools/build.py --disc <American .cue> --mode release
-    python tools/build.py --disc <Japanese .cue> --mode release --region japan   (and --region france)
+    python tools/build.py --disc <Japanese .cue> --mode release --region japan   (and france, germany)
     python tools/package.py
 
 The same three with --linux make the Linux zip, and with GENSQUASHFS and APPIMAGE_RUNTIME set the AppImage as well (tools/pack_linux.py).
@@ -35,7 +35,7 @@ LAUNCHER = "Breath of Fire III Companion" + ("" if LINUX else ".exe")
 
 GAME = [EXE, "BreathOfFire3PSXRecomp.execution.json", "libSDL3.so.0" if LINUX else "SDL3.dll", "game.toml", "bios/openbios.bin", "bios/OpenBIOS.LICENSE"]
 OTHERS = {}                                        # the games of other countries: the build folder, and what goes in from it, the program first
-for country in ("japan", "france"):
+for country in ("japan", "france", "germany"):
     program = "BreathOfFire3" + country.capitalize()
     OTHERS[ROOT / "build" / (f"release-{country}" + "-linux" * LINUX)] = [program + ("" if LINUX else ".exe"), program + ".execution.json", f"game_{country}.toml"]
 PLAYERS = {"settings.toml", "bof3.ini", "input.ini", "keybinds.ini"}      # an update must not replace these

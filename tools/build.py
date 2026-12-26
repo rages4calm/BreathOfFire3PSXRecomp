@@ -4,6 +4,7 @@
     python tools/build.py --disc "path/to/Breath of Fire III (USA).cue"
     python tools/build.py --region japan --disc "path/to/Breath of Fire III (Japan).cue"
     python tools/build.py --region france --disc "path/to/Breath of Fire III (France).cue"
+    python tools/build.py --region germany --disc "path/to/Breath of Fire III (Germany).cue"
 
 The disc is only read. The toolkit's own `title.py` is not used: it adds
 recomp-ui, and its normal disc preparation copies the whole disc into the
@@ -54,7 +55,7 @@ def main():
     p.add_argument("--jobs", type=int, default=8)
     p.add_argument("--linux", action="store_true", help="the Linux game, made on another system: cmake/linux_x64_toolchain.cmake")
     p.add_argument("--android", action="store_true", help="the Android app's library; needs NDK 28 (ANDROID_NDK_HOME, or the newest in the Android SDK)")
-    p.add_argument("--region", choices=("japan", "france"), help="the game of another country, from its own disc")
+    p.add_argument("--region", choices=("japan", "france", "germany"), help="the game of another country, from its own disc")
     p.add_argument("--step", choices=("all", "generate", "build"), default="all")
     a = p.parse_args()
     disc = a.disc.resolve(strict=True)

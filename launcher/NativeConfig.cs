@@ -154,7 +154,7 @@ public static class NativeConfig
     /// <summary>The room password the game would send.</summary>
     public static string StoredPassword(string folder) => Load(folder, RoomFile).Bytes is { Length: > 4 } bytes ? Dpapi.Unprotect(System.Text.Encoding.ASCII.GetString(bytes).Trim()) : "";
 
-    private static readonly System.Text.RegularExpressions.Regex HackFolder = new(@"[\\/]hacks[\\/][^\\/]+$"), SeedFolder = new(@"[\\/](rando|ap)[\\/][^\\/]+$"), CountryFolder = new(@"[\\/](japan|france)$");
+    private static readonly System.Text.RegularExpressions.Regex HackFolder = new(@"[\\/]hacks[\\/][^\\/]+$"), SeedFolder = new(@"[\\/](rando|ap)[\\/][^\\/]+$"), CountryFolder = new(@"[\\/](japan|france|germany)$");
 
     private static TomlValue Number(GameOptions.Entry entry, string text)
     {
@@ -191,7 +191,7 @@ public static class NativeConfig
     }
 
     /// <summary>The file of memory card 1 or 2: saves/card1.mcd, unless settings.toml names another. The Japanese game keeps its own in the folder japan
-    /// below that, the French one in france; it writes so in settings.toml when it starts, and the American game takes it out again.</summary>
+    /// below that, the French one in france, the German one in germany; it writes so in settings.toml when it starts, and the American game takes it out again.</summary>
     public static string CardPath(string folder, int card, Country? country = null)
     {
         TomlDocument settings;

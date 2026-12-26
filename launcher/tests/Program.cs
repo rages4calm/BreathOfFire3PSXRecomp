@@ -25,6 +25,8 @@ var trackJapan = MadeUpDisc.Track("SLPS_009.90")[..^2352];
 var tomlJapan = MadeUpDisc.GameToml(trackJapan, "SLPS-00990");
 var trackFrance = MadeUpDisc.Track("SLES_013.19")[..^4704];
 var tomlFrance = MadeUpDisc.GameToml(trackFrance, "SLES-01319");
+var trackGermany = MadeUpDisc.Track("SLES_013.20").Concat(new byte[2352]).ToArray();
+var tomlGermany = MadeUpDisc.GameToml(trackGermany, "SLES-01320");
 string NewGame(string name)
 {
     var folder = Path.Combine(root, name);
@@ -32,7 +34,7 @@ string NewGame(string name)
     foreach (var country in Country.All) File.WriteAllText(Path.Combine(folder, country.ExeName), "not a program");
     return folder;
 }
-GameAdapter Adapter(string folder, string data = "data", GameOptions? options = null, string? game = null) => new((Path.Combine(root, data), folder), options ?? GameOptions.Load(), game ?? toml, tomlJapan, tomlFrance);
+GameAdapter Adapter(string folder, string data = "data", GameOptions? options = null, string? game = null) => new((Path.Combine(root, data), folder), options ?? GameOptions.Load(), game ?? toml, tomlJapan, tomlFrance, tomlGermany);
 JsonElement On(string value) => OptionValue.From(value);
 
 try
@@ -261,6 +263,14 @@ try
         without = adapter.CheckOptions(profile, values);
         Check(!without.Options.ContainsKey("comfort.europe_speed") && without.Options.ContainsKey("randomizer.enabled"), "the French game has its speed and not the randomizer");
         Check(NativeConfig.CardPath(folder, 1, Country.France) == Path.Combine(folder, "saves", "france", "card1.mcd"), "and its own memory cards");
+        // The German disc.
+        With(MadeUpDisc.Write(Path.Combine(root, "disc-german"), trackGermany));
+        await adapter.RunCheckAsync(profile, values, null, default);
+        Check(adapter.CheckReady(profile, values) is { Ready: true } german && german.Summary.Contains("(Germany)"), "the German disc is right: " + adapter.CheckReady(profile, values).Summary);
+        Check(adapter.BuildLaunchPlan(profile, values, false).Executable == Path.Combine(folder, Country.Germany.ExeName), "it starts the German program");
+        without = adapter.CheckOptions(profile, values);
+        Check(!without.Options.ContainsKey("comfort.europe_speed") && without.Options.ContainsKey("randomizer.enabled"), "the German game has its speed and not the randomizer");
+        Check(NativeConfig.CardPath(folder, 1, Country.Germany) == Path.Combine(folder, "saves", "germany", "card1.mcd"), "and its own memory cards");
         whole[19 * 2352 + 1000] ^= 1;
         await Refused("french-patched", whole, "patch");
         Check(!With(Path.Combine(root, "nothing.cue")).Ready, "a file that is gone");
@@ -273,7 +283,7 @@ try
         // The real files can be read.
         _ = new DiscCheck(Country.Tomls(), new FileHashCache(Path.Combine(root, "x.json")));
 
-        foreach (var name in new[] { "BOF3_DISC_JAPAN", "BOF3_DISC_FRANCE" })
+        foreach (var name in new[] { "BOF3_DISC_JAPAN", "BOF3_DISC_FRANCE", "BOF3_DISC_GERMANY" })
         {
             if (Environment.GetEnvironmentVariable(name) is not { Length: > 0 } real) continue;
             var own = new GameAdapter((Path.Combine(root, "real-" + name), folder), GameOptions.Load(), Country.Tomls());

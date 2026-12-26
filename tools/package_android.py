@@ -4,6 +4,7 @@
     python tools/build.py --disc <American .cue> --mode release --android
     python tools/build.py --disc <Japanese .cue> --mode release --android --region japan
     python tools/build.py --disc <French .cue> --mode release --android --region france
+    python tools/build.py --disc <German .cue> --mode release --android --region germany
     python tools/package_android.py
 
 Only the files named here go in: the game, the launcher, the free OpenBIOS, licences. Never a disc, a save or anyone's settings.
@@ -29,10 +30,11 @@ import package
 
 ROOT = package.ROOT
 BUILD = package.BUILD = ROOT / "build/release-android"
-LIBRARIES = {"libmain.so": BUILD, "libjapan.so": ROOT / "build/release-japan-android", "libfrance.so": ROOT / "build/release-france-android"}      # GameActivity.java loads one of them
+LIBRARIES = {"libmain.so": BUILD, "libjapan.so": ROOT / "build/release-japan-android", "libfrance.so": ROOT / "build/release-france-android",
+             "libgermany.so": ROOT / "build/release-germany-android"}      # GameActivity.java loads one of them
 APP = ROOT / "launcher/android"
 SDK = Path(os.environ.get("ANDROID_HOME") or Path(os.environ.get("LOCALAPPDATA", "")) / "Android/Sdk")
-DATA = ["game.toml", "game_japan.toml", "game_france.toml", "bios/openbios.bin", "bios/OpenBIOS.LICENSE"]
+DATA = ["game.toml", "game_japan.toml", "game_france.toml", "game_germany.toml", "bios/openbios.bin", "bios/OpenBIOS.LICENSE"]
 
 
 def licences(to):

@@ -1,10 +1,10 @@
-/* The Japanese and the French disc have a program of their own beside this one. The Companion picks the right one; started any
+/* The Japanese, the French and the German disc have a program of their own beside this one. The Companion picks the right one; started any
  * other way (from RecompLauncher, a shortcut, a terminal) with such a disc, this program starts the other with the same words, waits for it
  * and ends the way it ended. */
 #include "bof3_options.h"
 #include "bof3_where.h"
 
-#if !defined(BOF3_JAPAN) && !defined(BOF3_FRANCE) && !defined(__ANDROID__)
+#if !defined(BOF3_JAPAN) && !defined(BOF3_FRANCE) && !defined(BOF3_GERMANY) && !defined(__ANDROID__)
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -46,7 +46,7 @@ const char *program_for(fs::path disc) {
     std::string start(64 * 2352, '\0');
     in.read(start.data(), (std::streamsize)start.size());
     start.resize((size_t)std::max<std::streamsize>(0, in.gcount()));
-    for (const auto &[file, program] : {std::pair{"SLPS_009.90", "BreathOfFire3Japan"}, std::pair{"SLES_013.19", "BreathOfFire3France"}})
+    for (const auto &[file, program] : {std::pair{"SLPS_009.90", "BreathOfFire3Japan"}, std::pair{"SLES_013.19", "BreathOfFire3France"}, std::pair{"SLES_013.20", "BreathOfFire3Germany"}})
         if (start.find(file) != std::string::npos) return program;
     return nullptr;
 }

@@ -26,7 +26,7 @@ said="$(cd / && "$work/game.AppImage" --appimage-extract-and-run --version)"
 
 mkdir "$work/My Games"; ( cd "$work/My Games" && unzip -q "$zip" ); folder="$work/My Games/breathoffire3-$version-linux-x64"
 [ -x "$folder/BreathOfFire3PSXRecomp" ] && [ -x "$folder/Breath of Fire III Companion" ] && ok "the zip's programs can be started" || bad "the zip's programs are not executable"
-for f in BreathOfFire3PSXRecomp BreathOfFire3Japan BreathOfFire3France libSDL3.so.0; do
+for f in BreathOfFire3PSXRecomp BreathOfFire3Japan BreathOfFire3France BreathOfFire3Germany libSDL3.so.0; do
   missing="$(ldd "$folder/$f" | grep 'not found')"; [ -z "$missing" ] && ok "$f finds its libraries" || bad "$f: $missing"
 done
 
@@ -40,9 +40,10 @@ nodisc folder "$folder/BreathOfFire3PSXRecomp"
 nodisc unpacked "$root/AppRun"
 nodisc japan "$folder/BreathOfFire3Japan"
 nodisc france "$folder/BreathOfFire3France"
+nodisc germany "$folder/BreathOfFire3Germany"
 
-# A Japanese or French disc is handed over to the program made for it. These are made up: nothing but the name of the game's program is on them.
-for disc in "japan SLPS_009.90" "france SLES_013.19"; do
+# A Japanese, French or German disc is handed over to the program made for it. These are made up: nothing but the name of the game's program is on them.
+for disc in "japan SLPS_009.90" "france SLES_013.19" "germany SLES_013.20"; do
 set -- $disc; country=$1
 head -c 1000000 /dev/zero > "$work/made up.bin"; printf "$2;1" | dd of="$work/made up.bin" bs=1 seek=60000 conv=notrunc 2>/dev/null
 printf 'FILE "made up.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n' > "$work/made up.cue"

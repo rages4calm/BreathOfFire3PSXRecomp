@@ -36,10 +36,11 @@ MEANT = {**dict.fromkeys((0x801CEECC, 0x801CFBD8, 0x801D4ADC), "logo"), 0x801D40
 # 16 key items of 12 end where the first weapon is, 83 weapons of 20 where the first armor is, 68 of 18 where the first accessory
 # is. The last one is a name: the 57th item, where the fish begin.
 KNOWN = {"japan": {0x801C8964: 0x801C995C, 0x801C90DC: 0x801C9F24, 0x801C98A4: 0x801CA5A0, 0x801C9E7C: 0x801CAA68, 0x801C8D54: 0x801C9C6C},
-         "france": {}}
+         "france": {}, "germany": {}}
 # The disc as the preservation lists have it: the first track alone.
 REGIONS = {"japan": {"id": "SLPS-00990", "exe": "SLPS_009.90", "say": "Japanese", "disc": "Breath of Fire III (Japan)", "track": 442768704},
-           "france": {"id": "SLES-01319", "exe": "SLES_013.19", "say": "French", "disc": "Breath of Fire III (France)", "track": 442716960}}
+           "france": {"id": "SLES-01319", "exe": "SLES_013.19", "say": "French", "disc": "Breath of Fire III (France)", "track": 442716960},
+           "germany": {"id": "SLES-01320", "exe": "SLES_013.20", "say": "German", "disc": "Breath of Fire III (Germany)", "track": 442862784}}
 LOGO_LOAD = 0x801CE000
 
 
