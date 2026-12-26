@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Companion.Launcher.Core;
+using static Companion.Launcher.Core.UiText;
 
 /// <summary>
 /// The game folder that the Linux AppImage made can move to another folder or drive. The copy is complete and has been started
@@ -35,7 +36,7 @@ internal static class MoveGame
         {
             Directory.CreateDirectory(to);
             var free = new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(to)! : to).AvailableFreeSpace;
-            if (free < total + (50L << 20)) throw new InvalidOperationException($"There is not enough room: the game needs {total >> 20} MB, and {free >> 20} MB are free there.");
+            if (free < total + (50L << 20)) throw new InvalidOperationException(TrF($"There is not enough room: the game needs {total >> 20} MB, and {free >> 20} MB are free there."));
             foreach (var folder in Folders(new DirectoryInfo(from))) Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, folder.FullName)));
             long done = 0;
             foreach (var file in files)
@@ -45,7 +46,7 @@ internal static class MoveGame
                 file.CopyTo(copy);
                 if (new FileInfo(copy).Length != file.Length) throw new IOException(file.Name + " was not copied completely.");
                 done += file.Length;
-                progress?.Report(new($"Copying the game: {done >> 20} of {total >> 20} MB…", total == 0 ? 1 : (double)done / total));
+                progress?.Report(new(TrF($"Copying the game: {done >> 20} of {total >> 20} MB…"), total == 0 ? 1 : (double)done / total));
             }
             // Settings can name a file in the game's own folder by its full path.
             foreach (var file in new DirectoryInfo(to).EnumerateFiles().Where(file => file.Extension is ".toml" or ".ini"))

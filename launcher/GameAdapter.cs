@@ -2,6 +2,7 @@ using System.Text.Json;
 using Companion.Launcher.Core;
 using Companion.Launcher.Input;
 using Companion.Launcher.Updates;
+using static Companion.Launcher.Core.UiText;
 
 /// <summary>
 /// Breath of Fire III on the Companion launcher. The launcher's own choices (disc, game folder) are kept in its
@@ -199,7 +200,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         var (edits, changed) = readProblem is not null || !Usable(folder) ? (Array.Empty<FileEdit>(), values.Any(pair => !LauncherKeys.Contains(pair.Key) && !Same(pair.Value, current.Values[pair.Key])))
             : NativeConfig.Plan(folder, options, current.Values, values, Playing(values)?.SaveFolder);
         changed |= !Same(values[PlayId], current.Values[PlayId]);
-        if (changed) RequireWritable(folder, "changing its settings here");
+        if (changed) RequireWritable(folder);
         // Only filling in defaults can wait: choosing a disc works while the game runs.
         else if (!HoldsGame(folder) || GameProcess.IsRunning(folder)) edits = Array.Empty<FileEdit>();
         if (changed && SelectionEdit(folder, Playing(values)?.Id) is { } selection) edits = edits.Append(selection).ToArray();
@@ -214,11 +215,11 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         return all;
     }
 
-    private void RequireWritable(string folder, string doing)
+    private void RequireWritable(string folder)
     {
-        if (!HoldsGame(folder)) throw new InvalidOperationException($"There is no {GameProcess.ExeName} in {(folder.Length == 0 ? "the game folder" : folder)}. Set the Game folder on the Disc page first.");
+        if (!HoldsGame(folder)) throw new InvalidOperationException(TrF($"There is no {GameProcess.ExeName} in {(folder.Length == 0 ? Tr("the game folder") : folder)}. Set the Game folder on the Disc page first."));
         if (readProblem is not null) throw new InvalidOperationException(readProblem);
-        if (GameProcess.IsRunning(folder)) throw new InvalidOperationException($"Close the game before {doing}. The game saves its own files when it closes, which would undo this.");
+        if (GameProcess.IsRunning(folder)) throw new InvalidOperationException(Tr("Close the game first. It saves its own files when it closes, which would undo this."));
     }
 
     /// <summary>Writes every file, then <paramref name="last"/>. If any step fails, the files already written are put back.</summary>
@@ -278,7 +279,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     public async Task RunCheckAsync(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values, IProgress<OperationProgress>? progress, CancellationToken cancellationToken)
     {
         if (disc.Look(Text(values, DiscId)).Track is { } track)
-            await disc.CheckAsync(track, progress is null ? null : new Forward(progress, "Checking your disc…"), cancellationToken).ConfigureAwait(false);
+            await disc.CheckAsync(track, progress is null ? null : new Forward(progress, Tr("Checking your disc…")), cancellationToken).ConfigureAwait(false);
         MakeHack(values, disc.Look(Text(values, DiscId)), progress, cancellationToken);
     }
 
@@ -293,7 +294,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         if (!HoldsGame(Text(values, FolderId))) return new(false, "Choose the game folder to begin.") { Choose = verdict.Playable ? new[] { FolderId } : new[] { FolderId, DiscId } };
         if (!verdict.Playable) return new(false, verdict.Message) { Choose = verdict.Kind == DiscCheck.Kind.NotChecked ? Array.Empty<string>() : new[] { DiscId } };
         if (HackNotReady(values, verdict) is { } reason) return new(false, reason);
-        var message = Playing(values) is { } entry ? $"You are playing {entry.Name}. {verdict.Message}" : verdict.Message;
+        var message = Playing(values) is { } entry ? TrF($"You are playing {entry.Name}.") + " " + GameText(verdict.Message) : GameText(verdict.Message);
         return new(true, readProblem is null ? message : message + " " + readProblem);
     }
 
@@ -310,7 +311,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         var verdict = disc.Look(Text(values, DiscId));
         var arguments = new List<string> { "--no-launcher", "--disc", verdict.Mount!, "--data-dir", folder };
         var program = verdict.Country.ExeName;
-        if (!HostPlatform.Mobile && !File.Exists(Path.Combine(folder, program))) throw new InvalidOperationException($"{program} is missing from the game folder. Unpack the download again, over the folder you have: your saves and settings stay.");
+        if (!HostPlatform.Mobile && !File.Exists(Path.Combine(folder, program))) throw new InvalidOperationException(TrF($"{program} is missing from the game folder. Unpack the download again, over the folder you have: your saves and settings stay."));
         if (!HostPlatform.Mobile) return new(Path.Combine(folder, program), folder, arguments, new Dictionary<string, string> { ["BOF3_LOG"] = "1" });
         arguments.AddRange(new[] { "--log-file", Path.Combine(folder, "logs", "game.log") });
         return new(verdict.Country.PackageRoute, folder, arguments);
@@ -328,7 +329,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         try { using var file = new FileStream(Path.Combine(folder, WriteTest), FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            throw new InvalidOperationException($"The game cannot write in its folder, so nothing would be saved. Move the whole folder to a place of your own, such as Documents: {folder}", error);
+            throw new InvalidOperationException(TrF($"The game cannot write in its folder, so nothing would be saved. Move the whole folder to a place of your own, such as Documents: {folder}"), error);
         }
     }
 
@@ -422,7 +423,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     public void ExportToRuntime(ProfileDescriptor profile, ControllerConfiguration configuration)
     {
         var folder = CurrentFolder(profile);
-        RequireWritable(folder, "changing controller buttons here");
+        RequireWritable(folder);
         var path = Path.Combine(folder, NativeConfig.PadFile);
         var (bytes, revision) = new NativeFileStore(path).Read();
         var document = bytes is null ? PsxRecompInput.Default() : IniDocument.FromBytes(bytes);

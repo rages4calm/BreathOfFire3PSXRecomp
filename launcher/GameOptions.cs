@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Companion.Launcher.Core;
+using static Companion.Launcher.Core.UiText;
 
 /// <summary>
 /// The game's options, read from options/options.json, which the in-game settings are made from too. Nothing about a
@@ -130,9 +131,9 @@ public sealed class GameOptions
         {
             var other = byId[id];
             if (values.TryGetValue(id, out var now) && allowed.Contains(TextOf(now))) continue;
-            if (other.IsSwitch) return allowed.Contains("true") ? $"Turn on \"{other.Row.Label}\" first." : $"Only when \"{other.Row.Label}\" is off.";
-            var names = allowed.Select(value => other.Row.Choices!.FirstOrDefault(choice => choice.Value == value)?.Label ?? value);
-            return $"Only when \"{other.Row.Label}\" is set to {string.Join(" or ", names)}.";
+            if (other.IsSwitch) return allowed.Contains("true") ? TrF($"Turn on \"{GameText(other.Row.Label)}\" first.") : TrF($"Only when \"{GameText(other.Row.Label)}\" is off.");
+            var names = allowed.Select(value => other.Row.Choices!.FirstOrDefault(choice => choice.Value == value)?.Label is { } label ? GameText(label) : value);
+            return TrF($"Only when \"{GameText(other.Row.Label)}\" is set to {string.Join(Tr(" or "), names)}.");
         }
         return null;
     }

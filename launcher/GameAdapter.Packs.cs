@@ -26,7 +26,7 @@ public sealed partial class GameAdapter
     {
         if (Text(values, PackId) is not { Length: > 0 } path) return values;
         var folder = Text(values, FolderId) ?? "";
-        RequireWritable(folder, "adding a pack");
+        RequireWritable(folder);
         (string Kind, string Name) added;
         try { added = Packs.Add(folder, path); }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException) { throw new SettingsValidationException(new[] { error.Message }); }

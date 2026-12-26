@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Companion.Launcher.Core;
+using static Companion.Launcher.Core.UiText;
 
 /// <summary>Disc page: puts the game that the Linux AppImage unpacked on another drive (MoveGame does the work).</summary>
 public sealed partial class GameAdapter
@@ -33,7 +34,7 @@ public sealed partial class GameAdapter
         json[FolderId] = OptionValue.From(to);
         if (Text(json, DiscId) is { } path && path.StartsWith(from + Path.DirectorySeparatorChar, StringComparison.Ordinal)) json[DiscId] = OptionValue.From(to + path[from.Length..]);
         Store(profile).Write(json, stored.Revision);
-        return $"The game is in {to} now.";
+        return TrF($"The game is in {to} now.");
     }
 
     /// <summary>After a move: the old folder goes, and the launcher follows the folder it is in again, also after an update.</summary>
