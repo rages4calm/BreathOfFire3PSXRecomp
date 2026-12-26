@@ -418,7 +418,7 @@ where you were and paste it. Folder names, room and slot names are taken out, an
 
 | | American | Japanese | French |
 |---|---|---|---|
-| Disc | Breath of Fire III (USA), SLUS-00422, version 1.0 | Breath of Fire III (Japan), SLPS-00990 | Breath of Fire III (France), SLES-01319 |
+| Disc | Breath of Fire III (USA), SLUS-00422 | Breath of Fire III (Japan), SLPS-00990 | Breath of Fire III (France), SLES-01319 |
 | Publisher | Capcom | Capcom | Capcom |
 | Data track (Track 1) | 442938048 bytes | 442768704 bytes | 442716960 bytes |
 | CRC32 | `4d5b0d4b` | `5a25c36d` | `1b1d4284` |
