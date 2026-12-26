@@ -2,7 +2,7 @@
 """Make the player zip from a finished release build: dist/breathoffire3-<VERSION>-windows-x64.zip (+ .sha256).
 
     python tools/build.py --disc <American .cue> --mode release
-    python tools/build.py --disc <Japanese .cue> --mode release --japan
+    python tools/build.py --disc <Japanese .cue> --mode release --region japan   (and --region france)
     python tools/package.py
 
 The same three with --linux make the Linux zip, and with GENSQUASHFS and APPIMAGE_RUNTIME set the AppImage as well (tools/pack_linux.py).
