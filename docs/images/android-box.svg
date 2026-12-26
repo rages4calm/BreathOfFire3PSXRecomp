@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" role="img" aria-label="Playing on Android? Four buttons: speed, settings, mods, languages.">
+<defs><radialGradient id="g" cx=".5" cy="1.05" r=".75"><stop offset="0" stop-color="#17586E"/><stop offset=".55" stop-color="#0B2432"/><stop offset="1" stop-color="#081A24"/></radialGradient></defs>
+<rect x="4" y="4" width="1192" height="422" rx="58" fill="#041018" stroke="#6B5226" stroke-width="7"/><rect x="4" y="4" width="1192" height="422" rx="58" fill="none" stroke="#F0D594" stroke-width="2.5"/>
+<rect x="26" y="24" width="1148" height="382" rx="38" fill="url(#g)"/><circle cx="43" cy="215.0" r="6" fill="#041018" stroke="#1C4657" stroke-width="2"/>
+<rect x="78" y="48" width="84" height="46" rx="11" fill="#0F2B3A" stroke="#D9B565" stroke-width="2.5"/><text x="120.0" y="77.12" text-anchor="middle" font-size="17" font-weight="700" fill="#F3F6F4" font-family="Trebuchet MS,Segoe UI,Verdana,DejaVu Sans,sans-serif">L1</text>
+<rect x="176" y="48" width="98" height="46" rx="11" fill="#9C2A1A" stroke="#D9B565" stroke-width="2.5"/><text x="225.0" y="76.76" text-anchor="middle" font-size="16" font-weight="700" fill="#F3F6F4" font-family="Trebuchet MS,Segoe UI,Verdana,DejaVu Sans,sans-serif">START</text>
+<rect x="565" y="44" width="70" height="38" rx="11" fill="#0F2B3A" stroke="#D9B565" stroke-width="2.5"/><text x="600.0" y="69.48" text-anchor="middle" font-size="18" font-weight="700" fill="#F3F6F4" font-family="Trebuchet MS,Segoe UI,Verdana,DejaVu Sans,sans-serif">•••</text>
+<rect x="932" y="48" width="84" height="46" rx="11" fill="#0F2B3A" stroke="#D9B565" stroke-width="2.5"/><text x="974.0" y="77.12" text-anchor="middle" font-size="17" font-weight="700" fill="#F3F6F4" font-family="Trebuchet MS,Segoe UI,Verdana,DejaVu Sans,sans-serif"></text>
+<rect x="1030" y="48" width="84" height="46" rx="11" fill="#0F2B3A" stroke="#D9B565" stroke-width="2.5"/><text x="1072.0" y="77.12" text-anchor="middle" font-size="17" font-weight="700" fill="#F3F6F4" font-family="Trebuchet MS,Segoe UI,Verdana,DejaVu Sans,sans-serif">R1</text>
+<path d="M957 60l16 11-16 11zM974 60l16 11-16 11z" fill="#F3F6F4"/>
+<circle cx="176" cy="286" r="92" fill="#0F2B3A" stroke="#041018" stroke-width="7"/><circle cx="176" cy="286" r="91" fill="none" stroke="#A5BFC9" stroke-width="4"/>
+<path d="M176 212l13 20h-26z" fill="#A5BFC9" transform="rotate(0 176 286)"/>
+<path d="M176 212l13 20h-26z" fill="#A5BFC9" transform="rotate(90 176 286)"/>
+<path d="M176 212l13 20h-26z" fill="#A5BFC9" transform="rotate(180 176 286)"/>
+<path d="M176 212l13 20h-26z" fill="#A5BFC9" transform="rotate(270 176 286)"/>
+<circle cx="176" cy="286" r="34" fill="#175A70" stroke="#D9B565" stroke-width="4"/>
+<text x="600" y="176" text-anchor="middle" font-size="58" font-weight="700" fill="#FFE2A6" font-family="Trebuchet MS,Segoe UI,Verdana,DejaVu Sans,sans-serif">Playing on Android?</text><text x="600" y="222" text-anchor="middle" font-size="25" fill="#F3F6F4" font-family="Trebuchet MS,Segoe UI,Verdana,DejaVu Sans,sans-serif">Read this first. It answers what everybody asks.</text>
+<rect x="348" y="272" width="72" height="72" rx="13.56" fill="#041018"/><rect x="351" y="275" width="66" height="66" rx="10.56" fill="#9C2A1A" stroke="#D9B565" stroke-width="3"/>
+<path d="M370 294L398 322M398 294L370 322" fill="none" stroke="#F3F6F4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="384" y="376" text-anchor="middle" font-size="22" font-weight="700" fill="#F3F6F4" font-family="Trebuchet MS,Segoe UI,Verdana,DejaVu Sans,sans-serif">Speed</text>
+<rect x="492" y="272" width="72" height="72" rx="13.56" fill="#041018"/><rect x="495" y="275" width="66" height="66" rx="10.56" fill="#175A70" stroke="#D9B565" stroke-width="3"/>
+<circle cx="528" cy="308" r="15.120000000000001" fill="none" stroke="#F3F6F4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="528" y="376" text-anchor="middle" font-size="22" font-weight="700" fill="#F3F6F4" font-family="Trebuchet MS,Segoe UI,Verdana,DejaVu Sans,sans-serif">Settings</text>
+<rect x="636" y="272" width="72" height="72" rx="13.56" fill="#041018"/><rect x="639" y="275" width="66" height="66" rx="10.56" fill="#175A70" stroke="#D9B565" stroke-width="3"/>
+<path d="M672 292.6L688.1 319.9L655.9 319.9Z" fill="none" stroke="#F3F6F4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="672" y="376" text-anchor="middle" font-size="22" font-weight="700" fill="#F3F6F4" font-family="Trebuchet MS,Segoe UI,Verdana,DejaVu Sans,sans-serif">Mods</text>
+<rect x="780" y="272" width="72" height="72" rx="13.56" fill="#041018"/><rect x="783" y="275" width="66" height="66" rx="10.56" fill="#175A70" stroke="#D9B565" stroke-width="3"/>
+<rect x="802.7" y="294.7" width="26.599999999999998" height="26.599999999999998" fill="none" stroke="#F3F6F4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="816" y="376" text-anchor="middle" font-size="22" font-weight="700" fill="#F3F6F4" font-family="Trebuchet MS,Segoe UI,Verdana,DejaVu Sans,sans-serif">Languages</text>
+<rect x="1036" y="166" width="60" height="60" rx="11.64" fill="#041018"/><rect x="1039" y="169" width="54" height="54" rx="8.64" fill="#175A70" stroke="#D9B565" stroke-width="3"/>
+<rect x="1055.227" y="185.227" width="21.546" height="21.546" fill="none" stroke="#F3F6F4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="950" y="208" width="60" height="60" rx="11.64" fill="#041018"/><rect x="953" y="211" width="54" height="54" rx="8.64" fill="#175A70" stroke="#D9B565" stroke-width="3"/>
+<circle cx="980" cy="238" r="12.247200000000001" fill="none" stroke="#F3F6F4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1025" y="263" width="82" height="82" rx="15.16" fill="#041018"/><rect x="1028" y="266" width="76" height="76" rx="12.16" fill="#9C2A1A" stroke="#D9B565" stroke-width="3"/>
+<path d="M1050.04 288.04L1081.96 319.96M1081.96 288.04L1050.04 319.96" fill="none" stroke="#F3F6F4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="942" y="300" width="60" height="60" rx="11.64" fill="#041018"/><rect x="945" y="303" width="54" height="54" rx="8.64" fill="#175A70" stroke="#D9B565" stroke-width="3"/>
+<path d="M972 317.526L985.041 339.639L958.959 339.639Z" fill="none" stroke="#F3F6F4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

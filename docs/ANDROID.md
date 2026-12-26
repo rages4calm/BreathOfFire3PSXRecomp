@@ -30,6 +30,8 @@ With a controller connected, the buttons on the screen go away when you use it. 
 
 ## If it is slow
 
+Which settings to start with, and what players told us about their phones: [the Android box](../README.md#android). **Choppy music usually means the phone cannot keep up**, so the same steps help.
+
 - **3D sharpness** (Picture) is what costs most. Try **2x** or **Original** first, and switch **Smooth edges** off.
 - Switch your phone's **power saving** off. It slows the processor down.
 - A hot phone slows itself down. Take it off the charger or out of its case, and let it cool.

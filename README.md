@@ -6,7 +6,7 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 
 **It plays like the original until you turn something on. Only the PlayStation's waiting is gone,** and even that you can have [back](#less-waiting). You never edit a file.
 
-[**Download**](https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/latest) · [**Is it supported?**](#is-it-supported) · [Quick start](#quick-start) · [Japanese disc](#the-japanese-disc) · [French disc](#the-french-disc) · [Esc menu](#the-in-game-menu-press-esc) ·
+[**Download**](https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/latest) · [**Is it supported?**](#is-it-supported) · [**Android**](#android) · [Quick start](#quick-start) · [Japanese disc](#the-japanese-disc) · [French disc](#the-french-disc) · [Esc menu](#the-in-game-menu-press-esc) ·
 [Features](#features) · [Controls](#controls) · [Launcher](#the-companion-launcher) · [**FAQ**](#faq) · [Every setting](docs/SETTINGS.md) · [Report a bug](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/new/choose)
 
 **Discord:** `chrono.trigger` (project author) · [**R.A.I.D. — Retro AI Development**](https://discord.gg/Ad9BwSzctP)
@@ -20,8 +20,65 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 
 > **You need your own disc of the game.** No game data, BIOS, music, hack or translation is in this repository or in any release.
 
-> **This is the first public version, so please test it.** Every area of the game loads, and an automatic player reached the ending, with weakened
-> enemies and other shortcuts. **No person has played it from start to finish yet.** Keep more than one save, and [tell us](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/new/choose) what breaks.
+> **It is new, so please test it.** Every area of the game loads, and an automatic player reached the ending of the American game, with weakened
+> enemies and other shortcuts. **No person has told us yet that they played it from start to finish.** Keep more than one save, and [tell us](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/new/choose) what breaks.
+
+## Android
+
+<p align="center"><img src="docs/images/android-box.svg" alt="Playing on Android? Read this first: speed, settings, mods, languages" width="100%"></p>
+
+> ### <img src="docs/images/button-cross.svg" width="26" alt=""> Speed: will it run on my phone?
+>
+> It needs **Android 8 or newer on a 64-bit ARM phone**, tablet or handheld. We have no phone here, only an emulator, so this list is what players told us:
+>
+> | Device | What we know |
+> |---|---|
+> | **realme GT Master** | The music breaks up with **higher 3D sharpness** or a picture **wider than 4:3** |
+> | **Samsung Galaxy S24+** | Touch buttons did nothing in 0.1.3. Changed in 0.1.4, no word since |
+> | **Yours** | [Tell us](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/new/choose): its name, your 3D sharpness, and if it is smooth |
+>
+> **Choppy music usually means the phone cannot keep up.** The sound runs dry when the game falls behind. The settings below make it easier for the phone, so try those first.
+>
+> ### <img src="docs/images/button-circle.svg" width="26" alt=""> Settings: what should I choose?
+>
+> Tap **…** at the top, then **Settings**. Start like this:
+>
+> | Setting | Slow or choppy | Runs well? Try |
+> |---|---|---|
+> | **3D sharpness** | Original | 2x, then 3x or 4x |
+> | **Picture shape** | Original (4:3) | Wide (16:9) or wider |
+> | **Smooth edges** | Off | On |
+> | **Smooth motion** | Original (30) | Smooth (60) |
+> | **Rewind** | Off | On |
+>
+> **Change one at a time**, and play a minute after each. Switch the phone's **power saving off**, and let a hot phone cool.
+>
+> ### <img src="docs/images/button-triangle.svg" width="26" alt=""> Mods: do they work on a phone?
+>
+> **Yes, the same ones as on a computer.**
+>
+> - **Built in, nothing to download:** [cheats](docs/CHEATS.md), Warp to towns, the **Definitive** changes, the [randomizer](docs/RANDOMIZER.md)
+> - **From your own file:** whole hacks and fan translations (page **Hacks & languages**), [music](docs/MUSIC.md) and [picture packs](docs/PICTURES.md) (page **Packs**)
+> - **Archipelago:** you can join a room. Making one needs a computer
+> - **Hacks, Definitive, randomizer and Archipelago need the American disc**
+>
+> We don't host or link any hack. Choose the file you downloaded, and the app makes a changed copy. Your disc file stays as it is.
+>
+> ### <img src="docs/images/button-square.svg" width="26" alt=""> Languages: is mine in it?
+>
+> **The language comes from your own disc.** You need the disc as a `.chd` or its big `.bin`.
+>
+> | Language | How |
+> |---|---|
+> | **English** | American disc, SLUS-00422 |
+> | **Japanese** | Japanese disc, SLPS-00990 |
+> | **French** | French disc, SLES-01319 |
+> | **Any other** | A fan translation you have, made for the American disc |
+> | German or British disc | Not yet |
+>
+> The menus we added are in English. There is **no download with the game in it**, and please don't ask for one.
+
+<p align="center"><b><a href="https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/latest">Get the app (.apk)</a></b> · <a href="docs/ANDROID.md">Install, touch buttons and saves</a> · Still choppy, or a button that does nothing? In the app: <b>Tools</b>, <b>Problem report</b>, and <a href="https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/new/choose">send it to us</a></p>
 
 ## Is it supported?
 
@@ -29,7 +86,7 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 |---|---|---|
 | **Windows 10 and 11** (64-bit) | **Yes** | [Quick start](#quick-start) |
 | **Linux** (64-bit), Steam Deck | **Yes, new** | It starts on six distributions in our tests, and players have it running. A Steam Deck has not been tried yet: [docs/LINUX.md](docs/LINUX.md) |
-| **Android 8 or newer** (64-bit ARM) | **Yes, new: please test** | Players have it running on their phones; we ourselves can only try it in an emulator: [docs/ANDROID.md](docs/ANDROID.md) |
+| **Android 8 or newer** (64-bit ARM) | **Yes, new: please test** | Players have it running on their phones; we ourselves can only try it in an emulator: [speed, settings, mods, languages](#android) |
 | **Mac** | **No** | |
 | **Widescreen** 16:9, 21:9, 32:9, 48:9 | **Yes** | Page **Picture** |
 | **Definitive Edition's changes**, one by one | **Yes, built in** | 14 switches on the page **Definitive** |
@@ -94,7 +151,7 @@ Updates come from the Companion's **Updates** page and keep your saves and setti
 **Linux and Steam Deck:** open `BreathOfFire3-x.y.z-Linux-x64.AppImage`, or unzip `breathoffire3-x.y.z-linux-x64.zip`. Nothing else has to be installed.
 More in [docs/LINUX.md](docs/LINUX.md).
 
-**Android:** open `breathoffire3-x.y.z-android-arm64.apk` on the phone or tablet, and choose your disc in the app. More in [docs/ANDROID.md](docs/ANDROID.md).
+**Android:** open `breathoffire3-x.y.z-android-arm64.apk` on the phone or tablet, and choose your disc in the app. [What to know first](#android), and more in [docs/ANDROID.md](docs/ANDROID.md).
 
 **RecompLauncher:** the download has the file [RecompLauncher](https://recomplauncher.com) needs, with most of the settings. Add the unzipped folder there as a build of your own.
 
@@ -340,7 +397,7 @@ interpreter, and the console's picture and sound chips are recreated in software
 
 **The sound crackles.** Choose a longer **Sound delay** on the page **Sound**.
 
-**Is there a version for Android, Mac or Steam Deck?** Android: yes, since 0.1.1, with touch controls: [docs/ANDROID.md](docs/ANDROID.md). We have no phone to test on, so please say how it runs on yours. The Linux version is for the Steam Deck too, but nobody has tried it on one yet. There is none for Mac.
+**Is there a version for Android, Mac or Steam Deck?** Android: yes, with touch controls: [what to know first](#android). The Linux version is for the Steam Deck too, but nobody has tried it on one yet. There is none for Mac.
 
 **How do I update?** Companion, **Updates**. Or unzip the new version over the old one. Saves and settings stay.
 
