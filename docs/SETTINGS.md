@@ -40,6 +40,8 @@ nearly always the original. **¹** only with the American disc: it needs that di
 | Setting | Choices | What it does |
 |---|---|---|
 | Volume | Off · 10% · 20% · 30% · 40% · 50% · 60% · 70% · 80% · 90% · **100%** | How loud the whole game is. |
+| Music volume | Off · 10% · 20% · 30% · 40% · 50% · 60% · 70% · 80% · 90% · **100%** | How loud the music is, beside the game's own volume. A music pack follows it too. |
+| Sound effects volume | Off · 10% · 20% · 30% · 40% · 50% · 60% · 70% · 80% · 90% · **100%** | How loud everything that is not music is: steps, hits, doors, menus and battle cries. |
 | Cleaner sound | **Off** · On | Mixes the music and sounds with more precision than the PlayStation did. |
 | Sound delay | **Automatic** · 40 ms · 60 ms · 80 ms · 120 ms · 180 ms (safest) | How long a sound waits before you hear it. Shorter fits the picture better. If the sound crackles or drops out, choose a longer one. A change needs a restart. |
 

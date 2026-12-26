@@ -12,6 +12,7 @@
 #include "host_osd.h"
 #include "mod_plugins.h"
 #include "psx_sdl.h"
+#include "spu.h"
 
 #define STB_VORBIS_HEADER_ONLY
 #define DR_FLAC_IMPLEMENTATION
@@ -36,6 +37,9 @@ namespace {
 constexpr uint32_t kSets = us(0x80190308), kSongSize = 0xAC;   /* libsnd: up to 7 open sets of songs, 4 songs in each */
 constexpr int kSetCount = 7, kInSet = 4;
 constexpr uint32_t kSepPlay = us(0x8016B9CC), kKeyOn = us(0x8017102C);
+/* The 24 channels of the sound chip. Each remembers which song plays on it, or 0x21 for a sound effect. */
+constexpr uint32_t kChannels = us(0x8018DBF0), kChannelSize = 52, kOwner = 14, kChannelNow = us(0x8018E7F2), kChannelStart = us(0x801721FC);
+constexpr int kEffect = 0x21;
 enum : uint32_t { PLAYING = 1, PAUSED = 2, ENDED = 0x200 };
 
 struct Song { uint32_t check, size; int loops; };
@@ -338,6 +342,16 @@ int key_on(CPUState *cpu) {
     return 1;
 }
 
+/* Music and sound effects have a volume each. It is set on the way out of the sound chip, so the game never notices. */
+unsigned s_part[2] = {4096, 4096};                          /* effects, music: 4096 is all of it */
+void loudness(unsigned channel) {
+    if (channel < 24) spu_set_voice_gain(channel, s_part[(int16_t)psx_mod_read_half(kChannels + kChannelSize * channel + kOwner) != kEffect]);
+}
+int channel_start(CPUState *) {
+    loudness(psx_mod_read_half(kChannelNow));
+    return 0;
+}
+
 void play() {
     static std::vector<float> mix;
     static std::vector<int16_t> out;
@@ -347,7 +361,7 @@ void play() {
     mix.assign((size_t)frames * 2, 0.0f);
     out.resize(mix.size());
     for (auto &p : s_players) if (p->active || p->gain > 0.002f || (p->last_time && !p->over)) p->mix(mix.data(), frames, s_rate);
-    const float volume = host_volume_get() / 100.0f;
+    const float volume = host_volume_get() / 100.0f * s_part[1] / 4096.0f;
     for (size_t i = 0; i < mix.size(); ++i) {
         s_loudest = std::max(s_loudest, std::fabs(mix[i]));
         if (i >= 2 && !(i & 1)) { s_rises += mix[i - 2] < 0 && mix[i] >= 0; ++s_counted; }
@@ -374,6 +388,7 @@ struct Register {
     Register() {
         func_override_add("bof3.music.play", kSepPlay, sep_play, FO_CREDIT_SELF);
         func_override_add("bof3.music.note", kKeyOn, key_on, FO_CREDIT_SELF);
+        func_override_add("bof3.music.channel", kChannelStart, channel_start, FO_CREDIT_SELF);
         psx_mod_register_command("bof3.music", command);
     }
 } s_register;
@@ -391,7 +406,10 @@ void bof3_music_step(void) {
     if (seen != bof3_options_generation) {
         seen = bof3_options_generation;
         choose_pack();
+        s_part[0] = std::clamp(std::atoi(bof3_option_get("sound.effects")), 0, 100) * 4096 / 100;
+        s_part[1] = std::clamp(std::atoi(bof3_option_get("sound.music")), 0, 100) * 4096 / 100;
     }
+    for (unsigned channel = 0; channel < 24; ++channel) loudness(channel);
     ++s_clock;
     for (auto &p : s_players) p->active = false;
     bool another = false;
