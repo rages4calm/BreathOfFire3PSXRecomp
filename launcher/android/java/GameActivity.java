@@ -195,6 +195,11 @@ public final class GameActivity extends SDLActivity {
 
     @Override public void onBackPressed() { back(); }
 
+    /** A back button the controller sends but does not list among its buttons: SDL drops it, so it goes to the game as a key. */
+    private static boolean unlisted(InputDevice d, int key) {
+        return d != null && (key == KeyEvent.KEYCODE_BUTTON_C || key == KeyEvent.KEYCODE_BUTTON_Z || key >= KeyEvent.KEYCODE_BUTTON_1 && key <= KeyEvent.KEYCODE_BUTTON_16) && !d.hasKeys(key)[0];
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         final InputDevice d = e.getDevice();
         final boolean pad = KeyEvent.isGamepadButton(e.getKeyCode()) ||
@@ -204,6 +209,11 @@ public final class GameActivity extends SDLActivity {
             return true;
         }
         if (pad && e.getAction() == KeyEvent.ACTION_DOWN && overlay != null) overlay.controllerUsed();
+        if (unlisted(d, e.getKeyCode()) && !mBrokenLibraries) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN) onNativeKeyDown(e.getKeyCode());
+            else if (e.getAction() == KeyEvent.ACTION_UP) onNativeKeyUp(e.getKeyCode());
+            return true;
+        }
         return super.dispatchKeyEvent(e);
     }
 

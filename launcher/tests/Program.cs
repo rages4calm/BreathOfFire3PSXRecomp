@@ -108,6 +108,33 @@ try
         controller.Commit("audio.volume", On("40"));
         Check(File.ReadAllText(file).Contains("settings_format = 3\n"), "a newer format number stays");
 
+        // A shortcut that was pressed in the game: shown by name, kept, and gone once a choice of the list takes its place.
+        {
+            var pressing = NewGame("pressed");
+            string Toml() => File.ReadAllText(Path.Combine(pressing, "settings.toml"));
+            string Ini() => File.ReadAllText(Path.Combine(pressing, "bof3.ini"));
+            const string Line = "fast_forward = Button C + L2 | pull 4, joy 17 05000000aabb0000ccdd000000000000";
+            File.WriteAllText(Path.Combine(pressing, "settings.toml"), "settings_format = 2\n\n[hotkeys]\nfast_forward_pad = 0\nrewind_pad = 1384\nsave_state_menu_pad = 0\n");
+            File.WriteAllText(Path.Combine(pressing, "bof3.ini"), "[shortcuts]\n" + Line + "\n");
+            var own = Adapter(pressing, "pressed-data");
+            var opened = new LauncherController(own);
+            string Shown(string id) => own.Definition.Options.Single(option => option.Id == id).Choices!.Single(choice => choice.Value == opened.Snapshot.Values[id].GetString()).Label;
+            Check(Shown("hotkeys.fast_forward_pad") == "Button C + L2 (set in the game)", "a pressed shortcut is shown by its name");
+            Check(Shown("hotkeys.save_state_menu_pad") == "Off", "off is off when nothing was pressed");
+            Check(Shown("hotkeys.rewind_pad") == "1384 (set in the file)", "a number the list does not have opens too");
+            opened.Commit("audio.volume", On("30"));
+            Check(Ini().Contains(Line) && Toml().Contains("fast_forward_pad = 0\n") && Toml().Contains("rewind_pad = 1384\n") && Toml().Contains("volume = 30\n"), "both stay when something else is changed: " + Toml());
+            opened = new(own);
+            Check(Shown("hotkeys.fast_forward_pad").StartsWith("Button C", StringComparison.Ordinal), "and it is there the next time");
+            opened.Commit("hotkeys.fast_forward_pad", On("1528"));
+            Check(!Ini().Contains("Button C") && Toml().Contains("fast_forward_pad = 1528\n"), "a choice of the list takes its place");
+            File.WriteAllText(Path.Combine(pressing, "settings.toml"), Toml().Replace("fast_forward_pad = 1528", "fast_forward_pad = 0"));
+            File.WriteAllText(Path.Combine(pressing, "bof3.ini"), Ini() + "\n[shortcuts]\n" + Line + "\n");
+            opened = new(own);
+            opened.Commit("hotkeys.fast_forward_pad", On("0"));
+            Check(!Ini().Contains("Button C") && Shown("hotkeys.fast_forward_pad") == "Off", "so does Off");
+        }
+
         // The game is running
         running = true;
         var before = File.ReadAllText(file);

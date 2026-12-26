@@ -23,6 +23,7 @@
 #include "bof3_music.h"
 #include "bof3_options.h"
 #include "bof3_playtest.h"
+#include "bof3_press.h"
 #include "bof3_ap.h"
 #include "bof3_rando.h"
 #include "bof3_where.h"
@@ -43,6 +44,10 @@
 
 extern "C" int psx_savestate_menu_is_open(void);
 extern "C" int savestate_slot_compatible(int slot, char *reason, size_t reason_cap);
+extern "C" int psx_rewind_is_open(void);
+extern "C" int psx_rewind_toggle(void);
+extern "C" int replay_host_fast_forward(void);          /* the fast-forward that F9 locks */
+extern "C" void replay_host_set_fast_forward(int enabled);
 
 namespace {
 
@@ -84,6 +89,13 @@ struct Menu {
     /* signing in: 1 the name, 2 the password */
     int typing = 0;
     std::string typed, user;
+    /* a shortcut that is being pressed: which one (-1 none), until when, and why the last try was refused */
+    int pressing = -1, on_press = -1;                  /* on_press: its row stands on "Press a button..." */
+    Uint64 press_end = 0;
+    int press_left = 0;
+    std::string press_says;
+    Bof3PressCatch caught;
+    bool rewind = false;                               /* wanted by a shortcut, once the lock is free */
     /* a held pad button repeats */
     Act held = NONE;
     Uint64 repeat_at = 0;
@@ -161,6 +173,19 @@ int choice_of(const Bof3Option &o, const std::string &value) {
         for (int i = 0; i < o.count; ++i)
             if (*o.values[i] && std::strtod(o.values[i], &end) == number && !*end) return i;
     return -1;
+}
+/* ---- the shortcuts of the controller: a choice of the list, or what was pressed (bof3_press.h) ---- */
+enum { SAVES, FAST, REWIND, kShortcuts };
+constexpr const char *kShortcut[kShortcuts][2] = {{"hotkeys.save_state_menu_pad", "shortcuts.save_states"}, {"hotkeys.fast_forward_pad", "shortcuts.fast_forward"}, {"hotkeys.rewind_pad", "shortcuts.rewind"}};
+int shortcut_of(const Bof3Option *o) {
+    for (int s = 0; o && s < kShortcuts; ++s) if (!std::strcmp(o->id, kShortcut[s][0])) return s;
+    return -1;
+}
+const Bof3Option &shortcut(int s) { return *bof3_option_find(kShortcut[s][0]); }
+/* The line in bof3.ini. It counts while the list says "Off": who chooses something else there, in the launcher too, gets that. */
+std::string pressed_line(int s) {
+    const std::string line = value_of(shortcut(s)) == "0" ? bof3_note_get(kShortcut[s][1]) : "";
+    return bof3_press_read(line).empty() ? "" : line;
 }
 bool usable(const Bof3Option &o) {
     if (bof3_hack_blocks(&o)) return false;
@@ -283,6 +308,11 @@ void build() {
             const std::string value = bof3_hack_blocks(o) ? o->def : value_of(*o);
             const int at = choice_of(*o, value);
             r.value = at >= 0 ? o->labels[at] : o->stick ? std::to_string(percent(value)) + "%" : value;
+            if (const int s = shortcut_of(o); s >= 0) {
+                if (const std::string line = pressed_line(s); m.on_press == s) r.value = "Press a button...";
+                else if (!line.empty()) r.value = bof3_press_label(line);
+                r.help = std::string(by_touch() ? "Tap the middle of the value" : m.pad ? "A" : kYes) + ": press the button you want, or two together. Left and right: the usual ones. A back button that copies another one counts as that one.";
+            }
             if (!o->count) {                            /* the seed: written in the launcher, drawn anew here */
                 r.value = value.empty() ? "a new one" : value.size() > 24 ? value.substr(0, 22) + ".." : value;
                 r.help = "Left or right makes up a new one. The same seed with the same choices is the same game for everybody. The launcher takes a seed of a friend.";
@@ -403,7 +433,9 @@ void paint_map(int x, int right, int top, int low, int) {
     sign(rgba(255, 150, 60), "New way"); sign(rgba(96, 180, 246), "Known way");
 }
 
+void paint_press();
 void paint(int fb_w, int fb_h) {
+    if (m.on_press >= 0 && (m.rows.empty() || shortcut_of(m.rows[m.row].option) != m.on_press)) { m.on_press = -1; build(); }      /* another line was chosen */
     m.scale = scale_for(fb_w, fb_h);
     m.w = fb_w / m.scale; m.h = fb_h / m.scale;
     m.px.assign((size_t)m.w * m.h, kShade);
@@ -538,7 +570,7 @@ void paint(int fb_w, int fb_h) {
             for (const auto &line : note) { write(text_x, ty + 8, line, kGold); ty += 9; }
         }
     } else if (!m.rows.empty()) {
-        const auto note = m.note.empty() ? std::vector<std::string>() : wrap(m.note, split ? help_across : 1000);
+        const auto note = m.note.empty() ? std::vector<std::string>() : wrap(m.note, help_across);
         const int end = m.h - foot - 11 * (int)note.size();
         int ty = y;
         for (const auto &line : help) { if (ty + 8 < end) write(help_x, ty, line, kText); ty += 11; }
@@ -553,6 +585,7 @@ void paint(int fb_w, int fb_h) {
         add(m.list ? "Back" : "Close", m.list ? BACK : TOGGLE);
         if (slots && m.host->state_available()) { add("Save here", SAVE); if (r && r->live) add("Load", OK); }
         else if (r && r->kind == Row::PUPIL && r->live) add(kYes, OK);
+        else if (r && r->live && shortcut_of(r->option) >= 0) add("Press a button", OK);
         else if (map) add(m.close_up ? "All of it" : "Closer", OK);
         const std::string hint = m.restart ? "Restart to apply" : count > m.shown ? "Slide for more" : "";
         if (left + width(hint) < bx) write(left, m.h - foot + 10, hint, kDim);
@@ -561,6 +594,7 @@ void paint(int fb_w, int fb_h) {
                               : m.pad ? (slots ? "A: load   X: save   L1/R1: page   B: back" : "D-pad: choose   L1/R1: page   B: back") : slots ? "Enter: load   S: save   Q/E: page   Esc: back" : "Arrows: choose   Q/E: page   Esc: back";
         write(left, m.h - foot + 8, say, kDim);
     }
+    if (m.pressing >= 0) paint_press();
     /* signing in */
     if (m.typing) {
         const int qw = std::min(330, m.w - 8), qh = 96, qx = (m.w - qw) / 2, qy = touch ? 4 : (m.h - qh) / 2;      /* above the phone's keyboard */
@@ -594,6 +628,29 @@ void paint(int fb_w, int fb_h) {
     }
 }
 
+std::string name_of(const Bof3Press &p) {
+    return bof3_press_name(p, p.kind == Bof3Press::KEY && p.code < kRawKey ? SDL_GetScancodeName((SDL_Scancode)p.code) : "");
+}
+std::string names_of(const Bof3Presses &all) {
+    std::string s;
+    for (const auto &p : all) s += (s.empty() ? "" : " + ") + name_of(p);
+    return s;
+}
+/* "Press the button": over the page, until something came or the time is up. */
+void paint_press() {
+    const int qw = std::min(330, m.w - 8), across = (qw - 28) / 8;
+    const auto lines = wrap(m.press_says.empty() ? "Press the button, or two together. Wait to cancel." : m.press_says + " Press something else, or wait to cancel.", (size_t)across);
+    const int qh = 46 + 11 * (int)lines.size(), qx = (m.w - qw) / 2, qy = (m.h - qh) / 2;
+    g_spots.clear();
+    fill(qx - 2, qy - 2, qw + 4, qh + 4, kStone); fill(qx, qy, qw, qh, kBar);
+    write(qx + 14, qy + 10, shortcut(m.pressing).label, kGold);
+    const std::string left = std::to_string(m.press_left);
+    write(qx + qw - 14 - width(left), qy + 10, left, kDim);
+    int y = qy + 26;
+    for (const auto &line : lines) { write(qx + 14, y, line, kText); y += 11; }
+    write(qx + 14, y + 4, cut(names_of(m.caught.result()), qw - 28), kGold);
+}
+
 /* Why a saved state does not load, in a player's words; empty when it does. The log has the rest. */
 std::string refused(int slot) {
     char why[256] = "";
@@ -609,7 +666,7 @@ void ask(const std::string &text, int kind, int slot = 0) { m.question = text; m
 void type_in(int what);
 void show(bool open) {
     if (open == m.open) return;
-    m.note.clear(); m.question.clear(); m.held = NONE; m.stick_x = m.stick_y = 0; m.finger = false;
+    m.note.clear(); m.question.clear(); m.held = NONE; m.pressing = m.on_press = -1; m.stick_x = m.stick_y = 0; m.finger = false;
     if (!open && m.typing) type_in(0);
     if (!open) bof3_mouse_spent();
     if (!open) bof3_map_choose(-1);
@@ -672,10 +729,81 @@ void act_typing(Act a) {
     else if (a == LEFT || a == BACK) typed_erase();
 }
 
+/* ---- a shortcut by pressing ---- */
+struct { Bof3Presses need; bool on = false; } s_own[kShortcuts];       /* what the game listens for itself */
+Bof3Presses s_down;                                    /* what is held now */
+bool s_fast = false;                                   /* fast-forward runs because its shortcut is held */
+
+bool all_down(const Bof3Presses &need) { return !need.empty() && std::all_of(need.begin(), need.end(), [](const Bof3Press &p) { return std::find(s_down.begin(), s_down.end(), p) != s_down.end(); }); }
+void let_go() { if (s_fast) replay_host_set_fast_forward(0); s_fast = false; }
+/* Another window, a controller unplugged, the rewind strip, which keeps what is let go in it to itself: nothing is held any more. */
+void forget() { s_down.clear(); for (auto &own : s_own) own.on = false; let_go(); }
+void listen() {
+    let_go();
+    for (int s = 0; s < kShortcuts; ++s) {
+        if (value_of(shortcut(s)) != "0") bof3_note_set(kShortcut[s][1], "");       /* the launcher of an older version has chosen since */
+        s_own[s].need = bof3_press_read(pressed_line(s));
+        s_own[s].on = all_down(s_own[s].need);
+    }
+}
+void keep_shortcut(int s, const std::string &value, const std::string &line) {
+    const int done = bof3_note_set(kShortcut[s][1], line.c_str());
+    set_value(shortcut(s), value);
+    if (done == 2) m.note = "Not saved: bof3.ini is in use or write-protected.";
+    listen();
+}
+void press_start(int s) {
+    m.pressing = s; m.on_press = -1; m.caught = {}; m.press_says.clear(); m.note.clear(); m.held = NONE;
+    m.press_end = SDL_GetTicks() + kPressWait;
+    m.dirty = true;
+}
+void press_stop(const std::string &note) { m.pressing = -1; build(); if (m.note.empty()) m.note = note; }
+void press_again(const std::string &why) { m.press_says = why; m.caught = {}; m.press_end = SDL_GetTicks() + kPressWait; m.dirty = true; }
+void press_done() {
+    Bof3Presses all = m.caught.result();
+    std::sort(all.begin(), all.end(), [](const Bof3Press &a, const Bof3Press &b) { return a.kind != b.kind ? a.kind < b.kind : a.code < b.code; });
+    std::vector<std::string> names;
+    for (const auto &p : all) names.push_back(name_of(p));
+    std::string why = bof3_press_refused(all, names);
+    const int map = bof3_option_index("game.map_button"), number = bof3_press_number(all);
+    if (why.empty() && all.size() == 1 && all[0].kind == Bof3Press::PAD && ((map == 1 && all[0].code == 7) || (map == 2 && all[0].code == 8))) why = "That stick opens the map (Map button). Take another button.";
+    for (int s = 0; why.empty() && s < kShortcuts; ++s) {
+        if (s == m.pressing || !usable(shortcut(s))) continue;
+        const std::string line = pressed_line(s);
+        if (line.empty() ? number && std::atoi(value_of(shortcut(s)).c_str()) == number : bof3_press_read(line) == all) why = std::string("\"") + shortcut(s).label + "\" has that already.";
+    }
+    if (!why.empty()) { press_again(why); return; }
+    const std::string value = std::to_string(number), name = names_of(all);
+    if (choice_of(shortcut(m.pressing), value) >= 0 && number) keep_shortcut(m.pressing, value, "");
+    else keep_shortcut(m.pressing, "0", name + " | " + bof3_press_text(all));
+    press_stop("Set to " + name + ".");
+}
+/* Every picture, because nothing may arrive at all. */
+void press_wait() {
+    if (m.pressing < 0) return;
+    const Uint64 now = SDL_GetTicks();
+    if (now >= m.press_end) {
+        if (!m.caught.got.empty()) press_done();       /* still held */
+        else press_stop(m.press_says.empty() ? "No button came. Some devices keep their back buttons to themselves: look in the device's own settings." : "Nothing changed.");
+        return;
+    }
+    const int left = (int)((m.press_end - now + 999) / 1000);
+    if (left != m.press_left) { m.press_left = left; m.dirty = true; }
+}
+
 void change(const Row &r, int by) {
     if (!r.live) return;
     m.note.clear();
     const Bof3Option &o = *r.option;
+    if (const int s = shortcut_of(&o); s >= 0) {        /* "Press a button..." comes before the list; what was pressed lies between the two */
+        const bool own = !pressed_line(s).empty();
+        int at = m.on_press == s ? 0 : own ? by < 0 : choice_of(o, value_of(o)) + 1;
+        at = (at + by + o.count + 1) % (o.count + 1);
+        m.on_press = at ? -1 : s;
+        if (at) keep_shortcut(s, o.values[at - 1], "");
+        build();
+        return;
+    }
     if (!o.count) { set_value(o, bof3_rando_new_seed()); build(); return; }
     const std::string now = value_of(o);
     int at = choice_of(o, now);
@@ -745,7 +873,8 @@ void act(Act a) {
     case OK: {
         if (!count) break;
         const Row r = m.rows[m.row];
-        if (r.kind == Row::OPTION) change(r, 1);
+        if (r.live && shortcut_of(r.option) >= 0) press_start(shortcut_of(r.option));
+        else if (r.kind == Row::OPTION) change(r, 1);
         else if (r.kind == Row::PUPIL) {
             if (r.pick == r.pupil.master) {
                 if (bof3_master_learn(r.pupil.who)) m.note = "Learned when you go back to the game.";
@@ -880,7 +1009,8 @@ void click(float px, float py, bool press) {
     const int row = m.top + (y - shape.head) / shape.row;
     if (x < shape.x || x >= shape.x + shape.w || y < shape.head || row >= std::min((int)m.rows.size(), m.top + m.shown)) return;
     if (row != m.row) { m.row = row; m.note.clear(); m.dirty = true; }
-    if (press && m.rows[m.row].kind == Row::PUPIL) act(x > shape.x + shape.w / 2 ? RIGHT : OK);
+    if (press && shortcut_of(m.rows[m.row].option) >= 0 && x >= shape.edge - 16) act(RIGHT);
+    else if (press && m.rows[m.row].kind == Row::PUPIL) act(x > shape.x + shape.w / 2 ? RIGHT : OK);
     else if (press) act(m.rows[m.row].kind == Row::OPTION && x < shape.edge - 8 * ((int)m.rows[m.row].value.size() + 2) && x > shape.x + shape.w / 2 ? LEFT : OK);
 }
 
@@ -905,7 +1035,7 @@ void tap(int x, int y) {
     const Row &r = m.rows[row];
     if (r.kind == Row::OPTION || r.kind == Row::PUPIL) {
         const int value_x = shape.edge - std::max(56, width(r.value) + 32) - 8;
-        if (x >= value_x) act(x < value_x + 32 ? LEFT : RIGHT);
+        if (x >= value_x) act(x < value_x + 32 ? LEFT : shortcut_of(r.option) >= 0 && x < shape.edge - 24 ? OK : RIGHT);
     } else if (r.kind != Row::SLOT) act(OK);           /* a save state has buttons of its own */
 }
 enum Touch { FINGER_DOWN, FINGER_MOVED, FINGER_UP };
@@ -954,8 +1084,100 @@ bool map_button(const SDL_Event *e) {
     alone = false;
     return now;
 }
+/* A button without a name in SDL's layout: the back buttons of many handhelds. */
+#if defined(PSX_SDL3)
+bool unnamed(SDL_JoystickID id, int button) {
+    SDL_Gamepad *pad = SDL_GetGamepadFromID(id);
+    if (!pad) return true;
+    /* Android sends L2 and R2 as 15 and 16 too, beside the trigger itself. */
+    if (kPressAndroid && (button == 15 || button == 16) && SDL_GamepadHasAxis(pad, button == 15 ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) return false;
+    int count = 0;
+    bool named = false;
+    SDL_GamepadBinding **all = SDL_GetGamepadBindings(pad, &count);
+    for (int i = 0; all && i < count; ++i) named |= all[i]->input_type == SDL_GAMEPAD_BINDTYPE_BUTTON && all[i]->input.button == button;
+    SDL_free(all);
+    return !named;
+}
+#endif
+/* What this event presses or lets go. False: nothing, or nothing new. */
+bool pressed_by(const SDL_Event *e, Bof3Press &p, bool &down) {
+    if (e->type == PAD_DOWN || e->type == PAD_UP) { p = {Bof3Press::PAD, PAD_BUTTON(e), ""}; down = e->type == PAD_DOWN; }
+    else if (e->type == PAD_MOVE && (PAD_AXIS(e) == 4 || PAD_AXIS(e) == 5)) {
+        p = {Bof3Press::PULL, PAD_AXIS(e), ""};
+        down = PAD_VALUE(e) > (all_down({p}) ? 12000 : 16000);
+    }
+#if defined(PSX_SDL3)
+    else if (e->type == SDL_EVENT_JOYSTICK_BUTTON_DOWN || e->type == SDL_EVENT_JOYSTICK_BUTTON_UP) {
+        if (!unnamed(e->jbutton.which, e->jbutton.button)) return false;
+        char guid[33] = "";
+        SDL_GUIDToString(SDL_GetJoystickGUIDForID(e->jbutton.which), guid, sizeof guid);
+        p = {Bof3Press::JOY, e->jbutton.button, guid};
+        down = e->jbutton.down;
+    }
+#endif
+    else if (e->type == SDL_KEYDOWN || e->type == SDL_KEYUP) {
+        p = {Bof3Press::KEY, KEY_SCAN(e), ""};
+#if defined(PSX_SDL3)
+        if (!p.code && e->key.raw) p.code = kRawKey + e->key.raw;      /* on Android the number of the key there, as for a back button of a device that is no controller */
+#endif
+        if (!p.code) return false;
+        down = e->type == SDL_KEYDOWN;
+    } else return false;
+    const auto at = std::find(s_down.begin(), s_down.end(), p);
+    if (down == (at != s_down.end())) return false;     /* a key that repeats, a trigger on its way */
+    if (down) s_down.push_back(p); else s_down.erase(at);
+    return true;
+}
+bool key_used(const SDL_Event *e) {
+    const int k = KEY_OF(e), scan = KEY_SCAN(e);
+    if (from_key(k) != NONE || k == SDLK_m || (bof3_playtest_on() && (k == SDLK_b || k == SDLK_n || k == SDLK_COMMA))) return true;
+    for (int b = 0; scan && b < PSX_KB_COUNT; ++b)
+        if (psx_keybinds_get_button(1, b) == scan || psx_keybinds_get_button_alt(1, b) == scan) return true;
+    for (int a = 0; scan && a < HOST_KEYMAP_ACTION_COUNT; ++a)
+        if (host_keymap_match_event((HostKeymapAction)a, k, scan, 0)) return true;
+    return false;
+}
+/* While "Press the button" is on the screen everything belongs to it. `p`: what changed, or nothing. */
+int press_event(const SDL_Event *e, const Bof3Press *p, bool down) {
+    if (e->type == SDL_MOUSEBUTTONDOWN || (e->type == SDL_KEYDOWN && KEY_OF(e) == SDLK_ESCAPE)) { press_stop("Nothing changed."); return 1; }
+    if (p && down && p->kind == Bof3Press::KEY && key_used(e)) press_again(name_of(*p) + " already does something in the game.");
+    else if (p && down) { m.caught.press(*p, SDL_GetTicks()); m.dirty = true; }
+    else if (p && m.caught.ends(*p)) press_done();
+    return p || e->type == SDL_KEYDOWN || e->type == SDL_KEYUP || e->type == SDL_TEXTINPUT || e->type == PAD_DOWN || e->type == PAD_UP || e->type == PAD_MOVE
+        || e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEBUTTONUP || e->type == SDL_MOUSEWHEEL;
+}
+/* The pressed shortcuts at work. True when one opened the saves. */
+bool shortcuts_step() {
+    bool opened = false;
+    for (int s = 0; s < kShortcuts; ++s) {
+        const bool now = all_down(s_own[s].need), was = s_own[s].on;
+        s_own[s].on = now;
+        if (was && !now && s == FAST) let_go();
+        if (was || !now || m.open || opened || psx_savestate_menu_is_open() || psx_rewind_is_open()) continue;
+        if (s == SAVES) { m.pad = true; show(true); go_page(slots_page()); opened = true; }
+        else if (s == REWIND) m.rewind = true;
+        else if (value_of(*bof3_option_find("hotkeys.fast_forward_mode")) == "toggle") replay_host_set_fast_forward(!replay_host_fast_forward());
+        else { s_fast = true; replay_host_set_fast_forward(1); }
+    }
+    return opened;
+}
+
 int take_event(const SDL_Event *e) {
     if (!m.host) return 0;
+#if defined(PSX_SDL3)
+    if (e->type == SDL_EVENT_WINDOW_FOCUS_LOST || e->type == SDL_EVENT_DID_ENTER_BACKGROUND || e->type == SDL_EVENT_JOYSTICK_REMOVED || e->type == SDL_EVENT_GAMEPAD_REMOVED) forget();
+#endif
+    Bof3Press what;
+    bool down = false;
+    const bool changed = pressed_by(e, what, down);
+    static bool l3 = false, r3 = false;
+    if (e->type == PAD_DOWN || e->type == PAD_UP) {
+        if (PAD_BUTTON(e) == B_L3) l3 = e->type == PAD_DOWN;
+        if (PAD_BUTTON(e) == B_R3) r3 = e->type == PAD_DOWN;
+    }
+    const bool to_map = map_key(e) || map_button(e);
+    if (changed && shortcuts_step()) return 1;
+    if (m.pressing >= 0) return press_event(e, changed ? &what : nullptr, down);
     if (e->type == SDL_KEYDOWN && !m.typing && !(KEY_MOD(e) & (KMOD_CTRL | KMOD_ALT)) && bof3_playtest_on()) {
         const int k = KEY_OF(e);
         if (k == SDLK_b || k == SDLK_n || k == SDLK_COMMA) {
@@ -963,12 +1185,6 @@ int take_event(const SDL_Event *e) {
             return KEY_REPEAT(e) || bof3_playtest_key(k == SDLK_COMMA ? ',' : k == SDLK_b ? 'b' : 'n', m.open ? over.c_str() : nullptr);
         }
     }
-    static bool l3 = false, r3 = false;
-    if (e->type == PAD_DOWN || e->type == PAD_UP) {
-        if (PAD_BUTTON(e) == B_L3) l3 = e->type == PAD_DOWN;
-        if (PAD_BUTTON(e) == B_R3) r3 = e->type == PAD_DOWN;
-    }
-    const bool to_map = map_key(e) || map_button(e);
     if (to_map && !m.typing && m.question.empty() && !psx_savestate_menu_is_open()) {
         if (m.open && m.page == map_page()) { show(false); return 1; }
         show(true);
@@ -991,6 +1207,7 @@ int take_event(const SDL_Event *e) {
     if (from_controller != m.pad && (from_controller || e->type == SDL_KEYDOWN || e->type == SDL_MOUSEBUTTONDOWN)) {
         m.pad = from_controller;
         m.dirty = true;
+        if (!m.rows.empty() && shortcut_of(m.rows[m.row].option) >= 0) build();        /* its help names the button */
     }
     switch (e->type) {
     case SDL_TEXTINPUT:
@@ -1043,8 +1260,16 @@ int take_event(const SDL_Event *e) {
 }
 
 int on_event(void *, const void *raw) {
-    std::lock_guard<std::mutex> lock(m.mutex);
-    return take_event(static_cast<const SDL_Event *>(raw));
+    int taken;
+    bool rewind = false;
+    {
+        std::lock_guard<std::mutex> lock(m.mutex);
+        taken = take_event(static_cast<const SDL_Event *>(raw));
+        std::swap(rewind, m.rewind);
+        if (rewind) forget();
+    }
+    if (rewind) psx_rewind_toggle();
+    return taken;
 }
 
 /* ---- OpenGL ---- */
@@ -1113,8 +1338,34 @@ void test_keys() {
     { std::ifstream in(path); std::string s; while (in >> s) names.push_back(s); }
     if (names.empty()) return;
     std::remove(path);
-    for (const auto &name : names) {
+    for (std::string name : names) {
         SDL_Event e{};
+        const char only = name.size() > 1 && (name[0] == '+' || name[0] == '-') ? name[0] : 0;       /* +F13 holds it, -F13 lets it go */
+        if (only) name.erase(0, 1);
+#if defined(PSX_SDL3)
+        if (name.rfind("joy", 0) == 0) {               /* joy17: a button of a made-up controller, which has names for the first 15 only */
+            static SDL_Joystick *joy = nullptr;
+            if (!joy) {
+                SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+                SDL_VirtualJoystickDesc desc;
+                SDL_INIT_INTERFACE(&desc);
+                desc.type = SDL_JOYSTICK_TYPE_GAMEPAD; desc.naxes = 6; desc.nbuttons = 36; desc.button_mask = 0x7FFF; desc.axis_mask = 0x3F; desc.name = "Test controller";
+                joy = SDL_GetGamepadJoystick(SDL_OpenGamepad(SDL_AttachVirtualJoystick(&desc)));
+                if (!joy) std::fprintf(stderr, "bof3: no test controller: %s\n", SDL_GetError());
+            }
+            const int button = std::atoi(name.c_str() + 3);
+            if (only != '-') { SDL_SetJoystickVirtualButton(joy, button, true); SDL_UpdateJoysticks(); }
+            if (only != '+') { SDL_SetJoystickVirtualButton(joy, button, false); SDL_UpdateJoysticks(); }
+            continue;
+        }
+        if (name.rfind("raw", 0) == 0) {               /* raw188: a key SDL does not know, as an Android back button may come */
+            e.type = SDL_KEYDOWN; e.key.raw = (Uint16)std::atoi(name.c_str() + 3); e.key.down = true;
+            if (only != '-') SDL_PushEvent(&e);
+            e.type = SDL_KEYUP; e.key.down = false;
+            if (only != '+') SDL_PushEvent(&e);
+            continue;
+        }
+#endif
         if (name.rfind("pad", 0) == 0) {
             e.type = PAD_DOWN;
 #if defined(PSX_SDL3)
@@ -1122,7 +1373,9 @@ void test_keys() {
 #else
             e.cbutton.button = (Uint8)std::atoi(name.c_str() + 3); e.cbutton.state = 1;
 #endif
-            SDL_PushEvent(&e); e.type = PAD_UP; SDL_PushEvent(&e);
+            if (only != '-') SDL_PushEvent(&e);
+            e.type = PAD_UP;
+            if (only != '+') SDL_PushEvent(&e);
             continue;
         }
         if (name.rfind("text:", 0) == 0) {
@@ -1138,11 +1391,13 @@ void test_keys() {
         }
         e.type = SDL_KEYDOWN;
 #if defined(PSX_SDL3)
-        e.key.key = SDL_GetKeyFromName(name.c_str()); e.key.down = true;
+        e.key.key = SDL_GetKeyFromName(name.c_str()); e.key.scancode = SDL_GetScancodeFromKey(e.key.key, nullptr); e.key.down = true;
 #else
         e.key.keysym.sym = SDL_GetKeyFromName(name.c_str()); e.key.state = SDL_PRESSED;
 #endif
-        SDL_PushEvent(&e); e.type = SDL_KEYUP; SDL_PushEvent(&e);
+        if (only != '-') SDL_PushEvent(&e);
+        e.type = SDL_KEYUP;
+        if (only != '+') SDL_PushEvent(&e);
     }
 }
 #endif
@@ -1269,6 +1524,7 @@ void draw_banner(int fb_w, int fb_h) {
 
 void draw_ours(int fb_w, int fb_h) {
     if (!m.open) { draw_clock(fb_w, fb_h); draw_caption(fb_w, fb_h); return; }
+    press_wait();
     bof3_achievements_idle();
     if (static Uint64 next = 0; m.page == achievements_page() && !m.list && SDL_GetTicks() >= next) { next = SDL_GetTicks() + 500; build(); }   /* the answer of the site */
     if (m.held != NONE && SDL_GetTicks() >= m.repeat_at) { act(m.held); m.repeat_at = SDL_GetTicks() + 90; }
@@ -1292,6 +1548,7 @@ void on_draw(void *, int fb_w, int fb_h) {
 #endif
     if (fb_w <= 0 || fb_h <= 0) return;
     std::lock_guard<std::mutex> lock(m.mutex);
+    if (psx_rewind_is_open()) forget();
     m.on_saves = m.open && m.page == slots_page() && m.question.empty();
     bof3_playtest_before_menu(fb_w, fb_h);
     draw_ours(fb_w, fb_h);
@@ -1312,6 +1569,7 @@ int on_attach(void *, void *window, void *, const PsxMenuHost *host) {
     m.host = host;
     m.dirty = m.ready = true;
     stretch();
+    listen();
     return 1;
 }
 /* The game ends, or a phone took back what lay in its graphics chip while the game was in the background. Then on_attach

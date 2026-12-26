@@ -26,6 +26,14 @@ public static class NativeConfig
     };
     public static IEnumerable<OptionDefinition> KeyRows() => Keys.Select(key => OptionDefinition.KeyBinding(KeyPrefix + key.Key, KeysPage, key.Label, key.Default));
 
+    /// <summary>Shortcuts of the controller that were pressed in the game (src/bof3_press.h). settings.toml says 0 for them, which is "Off" to a launcher that
+    /// does not know this, and bof3.ini has "Button C + L2 | ...": the name and then what only the game reads. Here that is one more choice.</summary>
+    private static readonly IReadOnlyDictionary<string, string> PressedKeys = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["hotkeys.save_state_menu_pad"] = "save_states", ["hotkeys.fast_forward_pad"] = "fast_forward", ["hotkeys.rewind_pad"] = "rewind",
+    };
+    internal const string PressedSection = "shortcuts", Pressed = "pressed", PressedNote = " (set in the game)";
+
     /// <summary>What was read: the rows' values, notes for rows whose file says more than the row can, and a revision of all files.</summary>
     public sealed record Reading(Dictionary<string, JsonElement> Values, Dictionary<string, string> Notes, string Revision);
 
@@ -60,6 +68,13 @@ public static class NativeConfig
         var notes = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var entry in options.All)
             values[entry.Id] = (InFile(entry, settings, game) is { } text ? GameOptions.ValueOf(entry, text) : null) ?? entry.Row.DefaultValue.Clone();
+        foreach (var (id, key) in PressedKeys)
+        {
+            var choices = (GameOptions.LiveChoices)options.Find(id)!.Row.Choices!;
+            choices.Remove(Pressed);
+            if (GameOptions.TextOf(values[id]) == "0" && game.Get(PressedSection, key) is { } line && line.LastIndexOf('|') is > 0 and var bar)
+                values[id] = OptionValue.From(choices.Add(Pressed, line[..bar].Trim() + PressedNote));
+        }
         var keys = keyBytes is null ? null : IniDocument.FromBytes(keyBytes);
         foreach (var key in Keys)
         {
@@ -110,6 +125,11 @@ public static class NativeConfig
             changed |= Differs(entry.Id);
             var text = GameOptions.TextOf(after[entry.Id]);
             if (entry.IsText) text = GameOptions.Line(text);
+            if (PressedKeys.TryGetValue(entry.Id, out var pressed))
+            {
+                if (text == Pressed) text = "0";
+                else if (game.Get(PressedSection, pressed) is not null) game.Remove(PressedSection, pressed);     // a choice of the list takes its place
+            }
             // What already means the same stays as it is written.
             if (InFile(entry, settings, game) is { } now && GameOptions.ValueOf(entry, now) is { } same && GameOptions.TextOf(same) == text) continue;
             var own = entry.Store == GameOptions.Store.Game;

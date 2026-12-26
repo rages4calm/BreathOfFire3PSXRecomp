@@ -36,6 +36,10 @@ int bof3_option_set(const char *id, const char *value);  /* 1 = saved; 2 = only 
 int bof3_option_index(const char *id);
 extern volatile unsigned bof3_options_generation;
 
+/* A line of bof3.ini that is no option and has no row anywhere: the pressed shortcuts (bof3_press.h). "" when it is not there; setting it to "" takes it out. */
+const char *bof3_note_get(const char *id);
+int bof3_note_set(const char *id, const char *value);    /* as bof3_option_set */
+
 /* The hack or translation the launcher switched on (mods/state.toml), or "" for the original game. */
 const char *bof3_hack_name(void);
 int bof3_hack_blocks(const Bof3Option *option);

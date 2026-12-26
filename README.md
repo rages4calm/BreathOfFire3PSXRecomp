@@ -357,7 +357,7 @@ While Party health, AP, Max stats, Enemies or Add items and skills is changed, a
 | Enter | Start | | | |
 | Right Shift | Select | | | |
 
-**On a controller:** the **guide button**, **both sticks pressed in** or **Select+R1** opens the settings, where the save states are too. **Select+R3** rewinds when Rewind is on, **Select+L1** is fast-forward. All three can be other buttons, or one stick pressed alone: page **Game** of the settings.
+**On a controller:** the **guide button**, **both sticks pressed in** or **Select+R1** opens the settings, where the save states are too. **Select+R3** rewinds when Rewind is on, **Select+L1** is fast-forward. All three can be other buttons, or one stick pressed alone: page **Game** of the settings, where you press the button you want, or two together.
 Keys and buttons can be changed in the Companion, on the pages **Keyboard** and **Controller**.
 
 ## The Companion launcher
@@ -429,7 +429,7 @@ a copy** does the opposite. Save states from emulators don't work.
 
 **My Steam Controller misses buttons, or a button opens a keyboard on the screen.** Steam is running and uses the controller at the same time. Either close Steam completely (right-click its icon beside the clock, **Exit Steam**), or add the Companion to Steam (in Steam: **Games**, **Add a Non-Steam Game to My Library**) and start it from there, so that Steam hands the buttons over properly.
 
-**Can I use the back buttons of my controller?** If the controller reports them itself, such as a DualSense Edge: page **Game**, **Controller: save states**, **fast-forward** and **rewind**. Many others only copy another button, and Windows does not pass on those of an Xbox Elite. There, give a back button the job of another one in the maker's own app.
+**Can I use the back buttons of my controller or handheld?** If they send a signal of their own: in the game press **Esc**, page **Game**, choose **Controller: save states**, **fast-forward** or **rewind**, confirm, and press the back button. If it is taken for another button, your device makes it a copy of that one: change that in the device's own settings. Many others only copy another button, and Windows does not pass on those of an Xbox Elite. There, give a back button the job of another one in the maker's own app.
 
 **Are there cheats?** Yes, as settings on the page **Cheats**: [docs/CHEATS.md](docs/CHEATS.md).
 
