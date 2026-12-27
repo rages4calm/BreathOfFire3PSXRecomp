@@ -1,6 +1,6 @@
 # HD pictures
 
-People, monsters, bosses, dragons, places and faces with four times the detail in each direction. They are made on your own PC from your own disc: no pictures come with the game, and none are downloaded.
+People, monsters, bosses, dragons, places (with their moving water and lava) and faces with four times the detail in each direction. They are made on your own PC from your own disc: no pictures come with the game, and none are downloaded.
 
 **For Windows and Linux.** The app for Android does not have it.
 
@@ -26,6 +26,7 @@ In the game they cost little: about 400 MB more memory, and on our PC no lower f
 
 - Menus, letters, the title screen, movies, and the effects of spells.
 - Some small things that move, such as mine carts and crystals, and the fishing game.
+- With a hack or a translation: whatever it drew itself. Everything it left alone is HD.
 
 ## If you don't like them
 

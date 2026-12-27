@@ -19,7 +19,9 @@ public sealed class HdPictures
     private const int SheetSize = 1536, Border = 8;
 
     private readonly string upscaler, folder, replacements;
-    private readonly ConcurrentDictionary<string, bool> planned = new();
+    /// <summary>A picture of the pack. Several places use parts of the same one: each adds the dots (a bit each) it enlarged.</summary>
+    private sealed class Entry { public byte[]? Done = Array.Empty<byte>(); public string? TwinOf; }
+    private readonly ConcurrentDictionary<string, Entry> known = new();
 
     public HdPictures(string gameFolder)
     {
@@ -47,7 +49,9 @@ public sealed class HdPictures
         var before = File.Exists(list) ? File.ReadAllLines(list) : Array.Empty<string>();
         if (before.Length > 0 && before[0] != Made) { Directory.Delete(replacements, recursive: true); Directory.CreateDirectory(replacements); File.Delete(list); before = Array.Empty<string>(); }
         if (before.Length == 0) File.WriteAllText(list, Made + "\n");
-        foreach (var file in Directory.EnumerateFiles(replacements, "*.png")) planned[Path.GetFileName(file)] = true;
+        // Water and lava move because the game copies pieces of picture over each other. This makes the moved pieces HD too.
+        File.WriteAllText(Path.Combine(folder, "config.yaml"), "ConvertCopiesToWrites: true\n");
+        foreach (var file in Directory.EnumerateFiles(replacements, "*.png")) known[Path.GetFileName(file)] = new() { Done = null };
         var work = Directory.CreateDirectory(Path.Combine(folder, ".work")).FullName;
         Task finishing = Task.CompletedTask;
         try
@@ -169,27 +173,61 @@ public sealed class HdPictures
     /// <summary>False: the same data was in another file already.</summary>
     internal bool First(string data) => read.TryAdd(data, true);
 
-    internal bool Has(string name) => planned.ContainsKey(name);
-
-    /// <summary>Claims a name. False: somebody already made it, or is making it.</summary>
-    internal bool Claim(string name) => planned.TryAdd(name, true);
-
-    internal void Save(string name, byte[] rgba, int width, int height)
+    /// <summary>Which dots of a picture are enlarged already.</summary>
+    internal byte[] Enlarged(string name)
     {
-        // In a see-through picture the toolkit leaves out only what has no colour either.
-        if (name.StartsWith("texupload-ST", StringComparison.Ordinal))
-            for (var i = 0; i < rgba.Length; i += 4) if (rgba[i + 3] == 0) rgba[i] = rgba[i + 1] = rgba[i + 2] = 0;
-        var part = Path.Combine(replacements, name + ".part");
-        File.WriteAllBytes(part, Png.Write(rgba, width, height, 4));
-        File.Move(part, Path.Combine(replacements, name), overwrite: true);
-        Interlocked.Increment(ref pictures);
+        if (!known.TryGetValue(name, out var entry)) return Array.Empty<byte>();
+        lock (entry) return entry.Done ??= Png.Note(Path.Combine(replacements, name));
     }
 
-    /// <summary>The same picture under another name. A hard link where the disk can do that, so it takes no room twice.</summary>
-    internal void Twin(string name, string of)
+    internal static bool Has(byte[] dots, int dot) => dot >> 3 < dots.Length && (dots[dot >> 3] >> (dot & 7) & 1) != 0;
+
+    /// <param name="dots">Which dots are enlarged in this picture, a bit each; without it all are. The others are only filled in.</param>
+    /// <param name="twin">The same picture under another name too. A hard link where the disk can do that, so it takes no room twice.</param>
+    internal void Save(string name, byte[] picture, int width, int height, byte[]? dots = null, string? twin = null)
     {
-        string to = Path.Combine(replacements, name), from = Path.Combine(replacements, of);
-        if (!File.Exists(to) && !(OperatingSystem.IsWindows() ? CreateHardLink(to, from, IntPtr.Zero) : link(from, to) == 0)) File.Copy(from, to);
+        string path = Path.Combine(replacements, name), part = path + ".part";
+        var entry = known.GetOrAdd(name, _ => new());
+        var linked = twin is null || twin == name;
+        lock (entry)
+        {
+            var before = entry.Done ??= Png.Note(path);
+            var now = new byte[(width / 4 * (height / 4) + 7) / 8];
+            for (var i = 0; i < now.Length; i++) now[i] = (byte)((dots is null ? 255 : dots[i]) | (i < before.Length ? before[i] : 0));
+            var there = File.Exists(path);
+            if (!there || !now.AsSpan().SequenceEqual(before))
+            {
+                var rgba = (byte[])picture.Clone();
+                if (there)
+                {
+                    var old = Png.Read(File.ReadAllBytes(path), 4).Pixels;
+                    for (var y = 0; y < height; y++)
+                        for (var x = 0; x < width; x += 4)
+                            if (y / 4 * (width / 4) + x / 4 is var dot && (Has(before, dot) || !Has(now, dot))) old.AsSpan((y * width + x) * 4, 16).CopyTo(rgba.AsSpan((y * width + x) * 4));
+                }
+                // In a see-through picture the toolkit leaves out only what has no colour either.
+                if (name.StartsWith("texupload-ST", StringComparison.Ordinal))
+                    for (var i = 0; i < rgba.Length; i += 4) if (rgba[i + 3] == 0) rgba[i] = rgba[i + 1] = rgba[i + 2] = 0;
+                File.WriteAllBytes(part, Png.Write(rgba, width, height, 4, now));
+                File.Move(part, path, overwrite: true);
+                entry.Done = now;
+                if (!there) Interlocked.Increment(ref pictures);
+            }
+            if (!linked)
+            {
+                var other = known.GetOrAdd(twin!, _ => new() { TwinOf = name });
+                lock (other)
+                    if (other.TwinOf == name)
+                    {
+                        var to = Path.Combine(replacements, twin!);
+                        File.Delete(to);
+                        if (!(OperatingSystem.IsWindows() ? CreateHardLink(to, path, IntPtr.Zero) : link(path, to) == 0)) File.Copy(path, to);
+                        other.Done = entry.Done;
+                        linked = true;
+                    }
+            }
+        }
+        if (!linked) Save(twin!, picture, width, height, dots);
     }
 
     [DllImport("kernel32", CharSet = CharSet.Unicode, EntryPoint = "CreateHardLinkW")] private static extern bool CreateHardLink(string to, string from, IntPtr none);

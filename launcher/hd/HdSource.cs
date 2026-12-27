@@ -20,7 +20,7 @@ internal static class HdSource
         var parts = HdDisc.Parts(disc.Get(file)!);
         if (name == Faces) Portraits(parts, unit, pack);
         else if (name.Contains("CHAR/", StringComparison.Ordinal)) Party(parts, set, unit, pack);
-        else { var area = new Area(parts); People(area, unit, pack); Ground(area, unit, pack); }
+        else { var area = new Area(parts); People(area, unit, pack); Ground(area, unit, pack, name.Contains("/AREA", StringComparison.Ordinal) ? int.Parse(name.Substring(name.IndexOf("/AREA", StringComparison.Ordinal) + 5, 3)) : -1); }
         return unit;
     }
 
@@ -89,6 +89,17 @@ internal static class HdSource
         public readonly List<(byte[] Rgba, int Width, int Height, int[] Body, int[] Edge)> Frames = new();
         public readonly Dictionary<(int, int), string[]> Names = new();
         public byte[]?[] Enlarged = Array.Empty<byte[]?>();
+        private readonly Dictionary<(int, int), byte[]> done = new();
+
+        /// <summary>Not enlarged yet, here or in a place before.</summary>
+        public bool Lacks(int dot, HdPictures pack)
+        {
+            var piece = Piece(this, dot);
+            if (!done.TryGetValue(piece, out var dots)) done[piece] = dots = pack.Enlarged(NamesOf(piece)[0]);
+            return !HdPictures.Has(dots, InPiece(dot));
+        }
+
+        public int InPiece(int dot) => dot / Width % PieceHeight * PieceWidth + dot % Width % PieceWidth;
 
         public string[] NamesOf((int X, int Y) piece)
         {
@@ -141,7 +152,7 @@ internal static class HdSource
                 Colour(group.Colours[dot], rgba, to * 4);
                 rgba[to * 4 + 3] = (byte)(dot > 0 && !IsShadow(group.Colours, dot) ? 255 : 0);
                 cutBody[to] = body[from]; cutEdge[to] = dot > 0 ? -1 : edge[from];
-                if (body[from] >= 0 && !needed) needed = !pack.Has(group.NamesOf(Piece(group, body[from] >> 1))[0]);
+                if (body[from] >= 0 && !needed) needed = group.Lacks(body[from] >> 1, pack);
             }
         if (needed) group.Frames.Add((rgba, width, height, cutBody, cutEdge));
     }
@@ -209,23 +220,24 @@ internal static class HdSource
         foreach (var piece in dots.GroupBy(each => Piece(group, each.Key)))
         {
             var names = group.NamesOf(piece.Key);
-            var fresh = names.Select(pack.Claim).ToArray();
-            if (!fresh[0]) continue;
+            var done = pack.Enlarged(names[0]);
+            if (piece.All(each => HdPictures.Has(done, group.InPiece(each.Key)))) continue;
+            var own = new byte[group.PieceWidth * group.PieceHeight / 8];
+            foreach (var each in piece) own[group.InPiece(each.Key) >> 3] |= (byte)(1 << (group.InPiece(each.Key) & 7));
             int w = group.PieceWidth * 4, left = piece.Key.Item1 * group.PieceWidth, top = piece.Key.Item2 * group.PieceHeight;
             var picture = Plain(group.PieceWidth, group.PieceHeight, (x, y) => group.Dots[(top + y) * group.Width + left + x], group.Colours);
             foreach (var (dot, (_, block)) in piece)
                 for (var y = 0; y < 4; y++) block.AsSpan(y * 16, 16).CopyTo(picture.AsSpan((((dot / group.Width - top) * 4 + y) * w + (dot % group.Width - left) * 4) * 4));
-            pack.Save(names[0], picture, w, group.PieceHeight * 4);
-            if (fresh[1]) pack.Twin(names[1], names[0]);
-            if (fresh[3] && names[3] != names[2] && group.Colours.Any(c => c >= 0x8000))
+            if (names[3] != names[2] && group.Colours.Any(c => c >= 0x8000))
             {
                 var some = (byte[])picture.Clone();
                 SeeThrough(some, group.PieceWidth, group.PieceHeight, (x, y) => group.Dots[(top + y) * group.Width + left + x], group.Colours);
-                pack.Save(names[3], some, w, group.PieceHeight * 4);
+                pack.Save(names[3], some, w, group.PieceHeight * 4, own);
             }
-            if (!fresh[2]) continue;
-            for (var p = 3; p < picture.Length; p += 4) picture[p] = (byte)(picture[p] >= 128 ? 240 : 0);
-            pack.Save(names[2], picture, w, group.PieceHeight * 4);
+            var through = (byte[])picture.Clone();
+            for (var p = 3; p < through.Length; p += 4) through[p] = (byte)(through[p] >= 128 ? 240 : 0);
+            pack.Save(names[2], through, w, group.PieceHeight * 4, own);
+            pack.Save(names[0], picture, w, group.PieceHeight * 4, own, twin: names[1]);         // last: a run that is stopped looks at this one
         }
         group.Frames.Clear();
     }
@@ -398,15 +410,21 @@ internal static class HdSource
         Lefts = { 0, 0, 64, 80, 0, 64, 80, 0, 64 }, Rights = { 63, 63, 95, 95, 79, 95, 143, 63, 95 }, TreeColours = { 0, 0, 0, 0, 14, 0, 11, 0, 0 };
 
     /// <summary>Which parts of the four pages with floors and walls a map uses, and in which colours. Also those only shown later in the story.</summary>
-    private static Dictionary<(int Bank, int Colours, bool Few), bool[]> Used(byte[] m)
+    private static Dictionary<(int Bank, int Colours, bool Few), Page> Used(byte[] m)
     {
-        var used = new Dictionary<(int, int, bool), bool[]>();
+        var used = new Dictionary<(int, int, bool), Page>();
         ushort Head(int i) => U16(m, 2 + 2 * i);
         int W = m[0], H = m[1], N = W * H, grid = Head(0) * 4, tiles = (grid + 2 * N + 3) & ~3, end = Math.Min(Head(1) * 4, m.Length);
         void Use((int, int, bool) key, params (int U, int V)[] q)
         {
-            if (!used.TryGetValue(key, out var page)) used[key] = page = new bool[65536];
-            for (var v = Math.Max(0, q.Min(p => p.V)); v <= Math.Min(255, q.Max(p => p.V)); v++) for (var u = Math.Max(0, q.Min(p => p.U)); u <= Math.Min(255, q.Max(p => p.U)); u++) page[v * 256 + u] = true;
+            if (!used.TryGetValue(key, out var page)) used[key] = page = new(new bool[65536], new byte[65536]);
+            int left = Math.Max(0, q.Min(p => p.U)), right = Math.Min(255, q.Max(p => p.U)), top = Math.Max(0, q.Min(p => p.V)), bottom = Math.Min(255, q.Max(p => p.V));
+            for (var v = top; v <= bottom; v++)
+                for (var u = left; u <= right; u++)
+                {
+                    page.Used[v * 256 + u] = true;
+                    page.Rims[v * 256 + u] |= (byte)((u == left ? 1 : 0) | (u == right ? 2 : 0) | (v == top ? 4 : 0) | (v == bottom ? 8 : 0));
+                }
         }
         void Tile(uint d)
         {
@@ -444,64 +462,255 @@ internal static class HdSource
                     var i = kind - 1;
                     for (var j = 0; j < 2; j++) Use((3, TreeColours[i], true), (Lefts[i], Tops[2 * i + j]), (Rights[i], Bottoms[2 * i + j]));
                 }
-                else if (kind == 0x10) for (var q = p + 4; q + 18 <= e;) { q += 16; int extra = m[q + 1], s = (extra + 5) >> 2; Tile(At(m, q + s * 4)); q += (s + extra) * 4; }
+                else if (kind == 0x10) for (var q = p + 4; q + 18 <= e;) { q += 16; int extra = m[q + 1], s = (extra + 5) >> 2; for (var i = 0; i < Math.Max(1, extra); i++) Tile(At(m, q + (s + i) * 4)); q += (s + extra) * 4; }
                 else if (kind == 0x22) for (var q = p + 12; q < e; q += 24) Tile(At(m, q + 20));
-                else if (kind == 0x27) Tile(At(m, p + ((m[p + 9] + 5) >> 2) * 4 + 12));
+                else if (kind == 0x27) for (var i = 0; i < Math.Max(1, (int)m[p + 9]); i++) Tile(At(m, p + ((m[p + 9] + 5) >> 2) * 4 + 12 + 8 * i));
                 else if (kind >= 0x40) foreach (var side in new[] { 0xB1800007u, 0xB1810007u, 0xBD800006u, 0xBD810006u }) Tile(side);
                 p = e;
             }
             if (stop <= o) break;
             o = stop;
         }
+        // Tiles that take the place of others as the story goes on.
+        foreach (var (kind, at, size) in Records(m, 15)) if ((kind & 63) == 2 && size >= 3) { Tile(At(m, at + 4)); Tile(At(m, at + 8)); }
+        for (var o = Head(19) * 4; At(m, o) != 0; o += U16(m, o + 2) * 4 + 4)
+            for (int i = 0, words = U16(m, o + 2), w = o + 4; i < words;)
+            {
+                var kind = m[Math.Min(m.Length - 1, w + i * 4 + 3)];
+                if (kind == 0) i++;
+                if (kind is 0 or 1) { Tile(At(m, w + i * 4 + (kind == 0 ? 0 : 4))); Tile(At(m, w + i * 4 + (kind == 0 ? 4 : 8))); }
+                i += kind == 2 ? 3 : 2;
+            }
         return used;
     }
 
-    private static void Ground(Area area, HdPictures.Unit unit, HdPictures pack)
+    private static byte[] Bits(int wide, Func<int, int, bool> dot)
+    {
+        var bits = new byte[wide * 32 / 8];
+        for (var y = 0; y < 32; y++) for (var x = 0; x < wide; x++) if (dot(x, y)) bits[(y * wide + x) >> 3] |= (byte)(1 << (x & 7));
+        return bits;
+    }
+
+    /// <summary>A tile's straight side stays straight, whatever lies beside it on the page: a rounded corner would be a hole in the floor.</summary>
+    private static void StraightRims(bool[] inside, bool[] solid, bool[] use, byte[] rims)
+    {
+        for (var y = 0; y < 256; y++)
+            for (var x = 0; x < 256; x++)
+            {
+                var at = y * 256 + x;
+                var rim = rims[at];
+                if (!use[at] || rim == 0) continue;
+                int left = (rim & 1) != 0 ? x : Math.Max(0, x - 1), right = (rim & 2) != 0 ? x : Math.Min(255, x + 1), top = (rim & 4) != 0 ? y : Math.Max(0, y - 1), bottom = (rim & 8) != 0 ? y : Math.Min(255, y + 1);
+                var same = true;
+                for (var j = top; j <= bottom; j++) for (var i = left; i <= right; i++) same &= solid[j * 256 + i] == solid[at];
+                if (same) for (var j = 0; j < 4; j++) for (var i = 0; i < 4; i++) inside[(y * 4 + j) * 1024 + x * 4 + i] = solid[at];
+            }
+    }
+
+    /// <summary>What a map uses of one page of pictures, and the rims of the tiles in it: 1 left, 2 right, 4 top, 8 bottom.</summary>
+    private sealed record Page(bool[] Used, byte[] Rims);
+
+    /// <summary>
+    /// Tiles that lie side by side on the page lie elsewhere on the map. The upscaler draws the edge between them, which would be a
+    /// dark line across a floor. So near a rim only colours count that are there inside the same tile.
+    /// </summary>
+    private static byte[] InsideRims(byte[] big, byte[] rgba, bool[] solid, byte[] rims)
+    {
+        for (var y = 0; y < 256; y++)
+            for (var x = 0; x < 256; x++)
+            {
+                var at = y * 256 + x;
+                var rim = rims[at];
+                if (!solid[at] || rim == 0 && (x == 0 || (rims[at - 1] & 1) == 0) && (x == 255 || (rims[at + 1] & 2) == 0) && (y == 0 || (rims[at - 256] & 4) == 0) && (y == 255 || (rims[at + 256] & 8) == 0)) continue;
+                int left = (rim & 1) != 0 ? x : Math.Max(0, x - 1), right = (rim & 2) != 0 ? x : Math.Min(255, x + 1), top = (rim & 4) != 0 ? y : Math.Max(0, y - 1), bottom = (rim & 8) != 0 ? y : Math.Min(255, y + 1);
+                for (var k = 0; k < 3; k++)
+                {
+                    int least = 255, most = 0;
+                    for (var j = top; j <= bottom; j++) for (var i = left; i <= right; i++) if (solid[j * 256 + i]) { int c = rgba[(j * 256 + i) * 4 + k]; least = Math.Min(least, c); most = Math.Max(most, c); }
+                    for (var j = 0; j < 4; j++) for (var i = 0; i < 4; i++) { ref var c = ref big[((y * 4 + j) * 1024 + x * 4 + i) * 3 + k]; c = (byte)Math.Clamp((int)c, least, most); }
+                }
+            }
+        return big;
+    }
+
+    private static void Ground(Area area, HdPictures.Unit unit, HdPictures pack, int number)
     {
         if (area.Map is not { } map) return;
-        Dictionary<(int Bank, int Colours, bool Few), bool[]> all;
+        Dictionary<(int Bank, int Colours, bool Few), Page> all;
         try { all = Used(map); } catch (Exception error) when (error is IndexOutOfRangeException or ArgumentException) { return; }
-        foreach (var ((bank, colours, few), use) in all)
-        {
-            var palette = few ? area.Colours.AsSpan(3 * 256 + colours * 16, 16).ToArray() : area.Colours.AsSpan((3 + colours) * 256, 256).ToArray();
-            if (palette.All(c => c == 0)) continue;
-            int left = 320 + 128 * bank, each = few ? 4 : 2, wide = 32 * each;
-            var dots = new byte[65536];
-            for (var y = 0; y < 256; y++) for (var x = 0; x < 256; x++) dots[y * 256 + x] = (byte)(few ? area.Memory[(256 + y) * 1024 + left + x / 4] >> (4 * (x & 3)) & 15 : area.Memory[(256 + y) * 1024 + left + x / 2] >> (8 * (x & 1)) & 255);
-            var own = Xxh3.Name(Bytes(palette));
-            var pieces = (from y in Enumerable.Range(0, 8)
-                          from x in Enumerable.Range(0, 256 / wide)
-                          where Enumerable.Range(0, 32 * wide).Any(i => use[(y * 32 + i / wide) * 256 + x * wide + i % wide])
-                          let name = $"P{(few ? 4 : 8)}-{Xxh3.Name(area.Words(left + x * 32, 256 + y * 32, 32, 32))}-{own}-32x32-0-0-{wide}x32-P0-{palette.Length - 1}.png"
-                          where !pack.Has("texupload-" + name)
-                          select (X: x, Y: y, Name: name)).ToArray();
-            if (pieces.Length == 0) continue;
-            var rgba = new byte[65536 * 4];
-            var solid = new bool[65536];
-            for (var i = 0; i < 65536; i++) { Colour(palette[dots[i]], rgba, i * 4); solid[i] = palette[dots[i]] != 0 && use[i]; rgba[i * 4 + 3] = (byte)(solid[i] ? 255 : 0); }
-            byte[] big = Array.Empty<byte>();
-            unit.Jobs.Add(new(rgba, 256, 256, done => big = done));
-            unit.Finish.Add(() =>
+        var seen = new HashSet<string>();
+        var planned = new Dictionary<string, byte[]>();
+        foreach (var (now, moved) in Moments(area, map, number))
+            foreach (var ((bank, colours, few), page) in all)
             {
-                var inside = HdArt.Outline(solid, 256, 256);
-                foreach (var (px, py, name) in pieces)
+                var palette = few ? now.Colours.AsSpan(3 * 256 + colours * 16, 16).ToArray() : now.Colours.AsSpan((3 + colours) * 256, 256).ToArray();
+                if (palette.All(c => c == 0)) continue;
+                var own = Xxh3.Name(Bytes(palette));
+                if (!seen.Add($"{bank} {colours} {few} {moved} {own}")) continue;
+                int left = 320 + 128 * bank, each = few ? 4 : 2, wide = 32 * each;
+                var pieces = new List<(int X, int Y, string Name, byte[] Dots)>();
+                for (var y = 0; y < 8; y++)
+                    for (var x = 0; x < 256 / wide; x++)
+                    {
+                        var mine = Bits(wide, (i, j) => page.Used[(y * 32 + j) * 256 + x * wide + i]);
+                        if (mine.All(bits => bits == 0)) continue;
+                        var name = $"P{(few ? 4 : 8)}-{Xxh3.Name(now.Words(left + x * 32, 256 + y * 32, 32, 32))}-{own}-32x32-0-0-{wide}x32-P0-{palette.Length - 1}.png";
+                        if (!planned.TryGetValue(name, out var done)) done = pack.Enlarged("texupload-" + name);
+                        if (!mine.Where((bits, at) => (bits & ~(at < done.Length ? done[at] : 0)) != 0).Any()) continue;
+                        planned[name] = mine.Select((bits, at) => (byte)(bits | (at < done.Length ? done[at] : 0))).ToArray();
+                        pieces.Add((x, y, name, mine));
+                    }
+                if (pieces.Count == 0) continue;
+                var dots = new byte[65536];
+                for (var y = 0; y < 256; y++) for (var x = 0; x < 256; x++) dots[y * 256 + x] = (byte)(few ? now.Memory[(256 + y) * 1024 + left + x / 4] >> (4 * (x & 3)) & 15 : now.Memory[(256 + y) * 1024 + left + x / 2] >> (8 * (x & 1)) & 255);
+                // Only the part with something new goes to the upscaler, and a little around it.
+                int x0 = Math.Max(0, pieces.Min(piece => piece.X) * wide - 8), x1 = Math.Min(256, (pieces.Max(piece => piece.X) + 1) * wide + 8), y0 = Math.Max(0, pieces.Min(piece => piece.Y) * 32 - 8), y1 = Math.Min(256, (pieces.Max(piece => piece.Y) + 1) * 32 + 8);
+                var cut = new byte[(x1 - x0) * (y1 - y0) * 4];
+                for (var y = y0; y < y1; y++)
+                    for (var x = x0; x < x1; x++)
+                    {
+                        int from = y * 256 + x, to = ((y - y0) * (x1 - x0) + x - x0) * 4;
+                        Colour(palette[dots[from]], cut, to);
+                        cut[to + 3] = (byte)(palette[dots[from]] != 0 && page.Used[from] ? 255 : 0);
+                    }
+                byte[] enlarged = Array.Empty<byte>();
+                unit.Jobs.Add(new(cut, x1 - x0, y1 - y0, done => enlarged = done));
+                unit.Finish.Add(() => { Tiles(pack, page, dots, palette, enlarged, x0, y0, x1 - x0, y1 - y0, wide, pieces); enlarged = Array.Empty<byte>(); });
+            }
+    }
+
+    /// <summary>Cuts an enlarged part of a page into the pieces the game loads.</summary>
+    private static void Tiles(HdPictures pack, Page page, byte[] dots, ushort[] palette, byte[] enlarged, int left, int top, int width, int height, int wide, List<(int X, int Y, string Name, byte[] Dots)> pieces)
+    {
+        var (use, rims) = page;
+        var rgba = new byte[65536 * 4];
+        var solid = new bool[65536];
+        for (var i = 0; i < 65536; i++) { Colour(palette[dots[i]], rgba, i * 4); solid[i] = palette[dots[i]] != 0 && use[i]; }
+        var big = new byte[1024 * 1024 * 3];
+        for (var y = 0; y < height * 4; y++) enlarged.AsSpan(y * width * 12, width * 12).CopyTo(big.AsSpan(((top * 4 + y) * 1024 + left * 4) * 3));
+        InsideRims(big, rgba, solid, rims);
+        var inside = HdArt.Outline(solid, 256, 256);
+        StraightRims(inside, solid, use, rims);
+        foreach (var (px, py, name, dotsHere) in pieces)
+        {
+            var picture = Plain(wide, 32, (x, y) => dots[(py * 32 + y) * 256 + px * wide + x], palette);
+            for (var y = 0; y < 128; y++)
+                for (var x = 0; x < wide * 4; x++)
                 {
-                    if (!pack.Claim("texupload-" + name)) continue;
-                    var picture = Plain(wide, 32, (x, y) => dots[(py * 32 + y) * 256 + px * wide + x], palette);
-                    for (var y = 0; y < 128; y++)
-                        for (var x = 0; x < wide * 4; x++)
-                        {
-                            int from = (py * 128 + y) * 1024 + px * wide * 4 + x, to = (y * wide * 4 + x) * 4;
-                            if (!use[(py * 32 + y / 4) * 256 + px * wide + x / 4]) continue;
-                            Array.Copy(big, from * 3, picture, to, 3);
-                            picture[to + 3] = (byte)(inside[from] ? 255 : 0);
-                        }
-                    pack.Save("texupload-" + name, picture, wide * 4, 128);
-                    if (!palette.Any(c => c >= 0x8000)) continue;
-                    SeeThrough(picture, wide, 32, (x, y) => dots[(py * 32 + y) * 256 + px * wide + x], palette);
-                    if (pack.Claim("texupload-ST" + name)) pack.Save("texupload-ST" + name, picture, wide * 4, 128);
+                    int from = (py * 128 + y) * 1024 + px * wide * 4 + x, to = (y * wide * 4 + x) * 4;
+                    if (!use[(py * 32 + y / 4) * 256 + px * wide + x / 4]) continue;
+                    Array.Copy(big, from * 3, picture, to, 3);
+                    picture[to + 3] = (byte)(inside[from] ? 255 : 0);
                 }
-            });
+            if (palette.Any(c => c >= 0x8000))
+            {
+                var some = (byte[])picture.Clone();
+                SeeThrough(some, wide, 32, (x, y) => dots[(py * 32 + y) * 256 + px * wide + x], palette);
+                pack.Save("texupload-ST" + name, some, wide * 4, 128, dotsHere);
+            }
+            pack.Save("texupload-" + name, picture, wide * 4, 128, dotsHere);
+        }
+    }
+
+    /// <summary>Stands for "when the place's own program says so".</summary>
+    private const int Own = 0x10000;
+
+    /// <summary>
+    /// The states a map goes through while it is on the screen. Water, lava and lamps move because the game puts other colours or
+    /// another piece of picture in their place every few frames, and some places get other colours as the story goes on. All of that
+    /// is written down in the map. The second value says which pieces of picture are in place.
+    /// </summary>
+    private static IEnumerable<(Area Now, string Moved)> Moments(Area area, byte[] m, int number)
+    {
+        var tints = new List<(int When, uint Rows, int[] By)>();
+        // Three places get other colours from their own program: the fight in the tower, a switched room, and the desert's night.
+        if (number == 85) tints.Add((Own, 8u << 16, new[] { -8, -8, -8 }));
+        if (number == 148) tints.Add((Own, 0x380u << 16, new[] { -6, -4, -4 }));
+        if (number == 189) tints.AddRange(new[] { (Own, 6u << 16, new[] { -6, -2, 0 }), (Own + 1, 6u << 16, new[] { 0, -1, 0 }) });
+        var shows = new List<(int When, int Period, uint[] Steps, bool Pictures)>();
+        foreach (var (kind, at, size) in Records(m, 15))
+            if ((kind & 63) == 0 && size >= 3) tints.Add((U16(m, at), (uint)I32(m, at + 4), new int[] { (sbyte)m[at + 8], (sbyte)m[at + 9], (sbyte)m[at + 10] }));
+        foreach (var (kind, at, size) in Records(m, 16))
+            if ((kind & 127) is 0 or 2 && size >= 3)
+            {
+                var pictures = (kind & 127) == 2;
+                shows.Add((U16(m, at + 4), pictures ? m[at] + 1 : Math.Max(1, (int)m[at]), Enumerable.Range(2, size - 2).Select(i => (uint)I32(m, at + 4 * i)).ToArray(), pictures));
+            }
+        // What hangs on the story: none of it, each alone, all of it.
+        var story = tints.Select(tint => tint.When).Concat(shows.Select(show => show.When)).Where(when => (when & 0xff00) != 0x4000).Distinct().ToArray();
+        var cases = new List<int[]> { Array.Empty<int>() };
+        cases.AddRange(story.Select(when => new[] { when }));
+        if (story.Length > 1) cases.Add(story);
+        foreach (var on in cases)
+        {
+            bool Is(int when) => (when & 0xff00) == 0x4000 ? (when & 1) != 0 : on.Contains(when);
+            var now = new Area(new());
+            area.Memory.CopyTo(now.Memory, 0); area.Colours.CopyTo(now.Colours, 0);
+            foreach (var (when, rows, by) in tints) if (when < Own || Is(when)) Tint(area.Colours, now.Colours, rows, Is(when) ? by : new int[3], number == 85 ? 0 : 1);
+            var running = shows.Where(show => Is(show.When)).ToArray();
+            long frames = 1;
+            foreach (var show in running) { long a = frames, b = show.Period; while (b != 0) (a, b) = (b, a % b); frames = Math.Min(4096, frames / a * show.Period); }
+            var last = "";
+            for (var frame = 0; frame < frames; frame++)
+            {
+                var steps = running.Select(show => Step(show.Steps, show.Pictures, frame % show.Period)).ToArray();
+                var which = string.Join(' ', steps);
+                if (frame > 0 && which == last) continue;
+                last = which;
+                for (var i = 0; i < running.Length; i++)
+                {
+                    if (steps[i] < 0) continue;
+                    var step = running[i].Steps[steps[i]];
+                    if (running[i].Pictures) MovePicture(now.Memory, step, running[i].Steps[steps[i] + 1]);
+                    else
+                    {
+                        int to = (int)(step >> 4 & 255) * 256 + (int)(step & 15) * 16, from = (int)(step >> 16 & 255) * 256 + (int)(step >> 12 & 15) * 16;
+                        if (to + 16 <= now.Colours.Length && from + 16 <= now.Colours.Length) Array.Copy(now.Colours, from, now.Colours, to, 16);
+                    }
+                }
+                yield return (now, string.Join(' ', steps.Where((_, i) => running[i].Pictures)));
+            }
+        }
+    }
+
+    /// <summary>The records of one list of a map: kind, place, size in words.</summary>
+    private static IEnumerable<(int Kind, int At, int Size)> Records(byte[] m, int list)
+    {
+        for (var at = U16(m, 2 + 2 * list) * 4; at + 4 <= m.Length && I32(m, at) != 0; at += m[at + 2] * 4)
+        {
+            if (m[at + 2] == 0 || at + m[at + 2] * 4 > m.Length) yield break;
+            yield return (m[at + 3], at, m[at + 2]);
+        }
+    }
+
+    /// <summary>Each step holds the frame up to which it counts in its highest byte. A picture's step is two words long.</summary>
+    private static int Step(uint[] steps, bool pictures, int frame)
+    {
+        for (var i = 0; i + (pictures ? 1 : 0) < steps.Length; i += pictures ? 2 : 1) if (steps[i] >> 24 >= (pictures ? frame : frame + 1)) return i;
+        return -1;
+    }
+
+    private static void MovePicture(ushort[] memory, uint step, uint size)
+    {
+        int fromX = 320 + (int)(step >> 16 & 15) * 128 + (int)(size >> 8 & 255) / 2, fromY = 256 + (int)(size & 255), wide = (int)(size >> 24), high = (int)(size >> 16 & 255) + 1;
+        int toX = 320 + (int)(step >> 20 & 15) * 128 + (int)(step >> 9 & 127), toY = 256 + (int)(step & 255);
+        if (Math.Max(fromX, toX) + wide > 1024 || Math.Max(fromY, toY) + high > 512) return;
+        for (var y = 0; y < high; y++) Array.Copy(memory, (fromY + y) * 1024 + fromX, memory, (toY + y) * 1024 + toX, wide);
+    }
+
+    private static void Tint(ushort[] from, ushort[] to, uint masks, int[] by, int least)
+    {
+        for (var row = 3; row < 15; row++)
+        {
+            if ((masks >> (16 + row - 3) & 1) == 0) continue;
+            for (var i = 0; i < 256; i++)
+            {
+                if (row == 3 && (masks >> (i / 16) & 1) == 0) continue;
+                var c = from[row * 256 + i];
+                var mixed = c & 0x8000;
+                for (var k = 0; k < 3; k++) if ((c >> (5 * k) & 31) is var part and > 0) mixed |= Math.Clamp(part + by[k], least, 31) << (5 * k);
+                to[row * 256 + i] = (ushort)mixed;
+            }
         }
     }
 
@@ -531,7 +740,7 @@ internal static class HdSource
                     {
                         int x0 = Math.Max(u, c * 128), x1 = Math.Min(u + 40, c * 128 + 128), y0 = Math.Max(v, r * 32), y1 = Math.Min(v + 48, r * 32 + 32), w = (x1 - x0) * 4, h = (y1 - y0) * 4;
                         var name = $"texupload-P4-{Xxh3.Name(area.Words(896 + c * 32, 256 + r * 32, 32, 32))}-{own}-32x32-{x0 - c * 128}-{y0 - r * 32}-{x1 - x0}x{y1 - y0}-P0-15.png";
-                        if (!pack.Claim(name)) continue;
+                        if (pack.Enlarged(name).Length > 0) continue;
                         var picture = new byte[w * h * 4];
                         for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { Array.Copy(big, (((y0 - v) * 4 + y) * 160 + (x0 - u) * 4 + x) * 3, picture, (y * w + x) * 4, 3); picture[(y * w + x) * 4 + 3] = 255; }
                         pack.Save(name, picture, w, h);

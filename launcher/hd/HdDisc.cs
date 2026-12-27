@@ -157,7 +157,8 @@ internal static class Png
     private static readonly uint[] Table = Enumerable.Range(0, 256).Select(n => { var c = (uint)n; for (var k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xedb88320 ^ (c >> 1) : c >> 1; return c; }).ToArray();
     private static ReadOnlySpan<byte> Head => new byte[] { 0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10 };
 
-    public static byte[] Write(byte[] pixels, int width, int height, int colours)
+    /// <param name="note">Bytes kept with the picture, which programs that show it pass over.</param>
+    public static byte[] Write(byte[] pixels, int width, int height, int colours, byte[]? note = null)
     {
         using var packed = new MemoryStream();
         using (var zip = new ZLibStream(packed, CompressionLevel.Fastest, leaveOpen: true))     // the best level saves a tenth and takes three times as long
@@ -177,7 +178,7 @@ internal static class Png
         BinaryPrimitives.WriteInt32BigEndian(head, width);
         BinaryPrimitives.WriteInt32BigEndian(head.AsSpan(4), height);
         head[8] = 8; head[9] = (byte)(colours == 4 ? 6 : 2);
-        Chunk("IHDR"u8, head); Chunk("IDAT"u8, packed.ToArray()); Chunk("IEND"u8, Array.Empty<byte>());
+        Chunk("IHDR"u8, head); if (note is not null) Chunk(NoteName, note); Chunk("IDAT"u8, packed.ToArray()); Chunk("IEND"u8, Array.Empty<byte>());
         return file.ToArray();
 
         void Chunk(ReadOnlySpan<byte> kind, byte[] data)
@@ -192,8 +193,24 @@ internal static class Png
         }
     }
 
-    /// <summary>Three bytes a pixel. Reads what the upscaler writes: 8 bits, with or without alpha, not interlaced.</summary>
-    public static (byte[] Pixels, int Width, int Height) Read(byte[] file)
+    private static ReadOnlySpan<byte> NoteName => "hdDt"u8;
+
+    /// <summary>The note of a picture, or nothing. It comes right behind the head, so only the start of the file is read.</summary>
+    public static byte[] Note(string path)
+    {
+        if (!File.Exists(path)) return Array.Empty<byte>();
+        using var file = File.OpenRead(path);
+        var start = new byte[41];
+        if (file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) < start.Length || !start.AsSpan(37, 4).SequenceEqual(NoteName)) return Array.Empty<byte>();
+        var size = BinaryPrimitives.ReadInt32BigEndian(start.AsSpan(33));
+        if (size is < 0 or > 65536) return Array.Empty<byte>();
+        var note = new byte[size];
+        file.ReadExactly(note);
+        return note;
+    }
+
+    /// <summary>Three bytes a pixel, or four. Reads what the upscaler writes: 8 bits, with or without alpha, not interlaced.</summary>
+    public static (byte[] Pixels, int Width, int Height) Read(byte[] file, int wanted = 3)
     {
         if (!file.AsSpan().StartsWith(Head)) throw new InvalidDataException("The upscaler wrote no picture.");
         int width = 0, height = 0, colours = 0;
@@ -214,7 +231,8 @@ internal static class Png
         packed.Position = 0;
         using var zip = new ZLibStream(packed, CompressionMode.Decompress);
         int row = width * colours;
-        var pixels = new byte[width * height * 3];
+        if (colours < wanted) throw new InvalidDataException("The upscaler wrote a picture the launcher cannot read.");
+        var pixels = new byte[width * height * wanted];
         byte[] line = new byte[row], before = new byte[row];
         for (var y = 0; y < height; y++)
         {
@@ -225,7 +243,7 @@ internal static class Png
                 int left = x >= colours ? line[x - colours] : 0, up = before[x], corner = x >= colours ? before[x - colours] : 0;
                 line[x] += (byte)(filter switch { 0 => 0, 1 => left, 2 => up, 3 => (left + up) / 2, 4 => Paeth(left, up, corner), _ => throw new InvalidDataException("The upscaler wrote a damaged picture.") });
             }
-            for (var x = 0; x < width; x++) line.AsSpan(x * colours, 3).CopyTo(pixels.AsSpan((y * width + x) * 3));
+            for (var x = 0; x < width; x++) line.AsSpan(x * colours, wanted).CopyTo(pixels.AsSpan((y * width + x) * wanted));
             (line, before) = (before, line);
         }
         return (pixels, width, height);
