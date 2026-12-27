@@ -20,6 +20,7 @@
 #include "bof3_scene.h"
 #include "bof3_seams.h"
 #include "bof3_where.h"
+#include "gpu.h"
 #include "gpu_render.h"
 #include "host_overlay.h"
 #include "mod_plugins.h"
@@ -308,10 +309,23 @@ void place_sprites() {
     constexpr uint32_t kPacket = 40, kMost = 400, kRoom = 6000;
     if (!bof3_packet_memory()) return;
     uint32_t next = bof3_packet_memory() + ((psx_mod_read_byte(kBuffer) & 1u) + 1) * kPacket * kRoom - kPacket * kMost, end = next + kPacket * kMost;
+    const bool straight = gpu_texture_correction_enabled() != 0;
     for (const Sprite &s : s_sprites) {
         const uint32_t tag = psx_mod_read_word(s.at), word = psx_mod_read_word(s.at + 4), kind = word >> 24;
         const auto corner = [&](uint32_t at, int x, int y) { bof3_seams_corner(at, (uint32_t)(uint16_t)x | (uint32_t)y << 16, x * 65536, y * 65536, depth_at(s.foot, y)); };
         if (tag >> 24 == 9 && (kind & 0xFC) == 0x2C) {
+            if (straight) {
+                /* With "Straight textures" a corner's place in the texture counts exactly. Of a mirrored picture the game names the dot
+                 * before the first one: without this all would sit one dot off, and the dot beside the picture would show. */
+                uint32_t uv[4];
+                int x[4], y[4];
+                for (uint32_t i = 0; i < 4; ++i) { uv[i] = psx_mod_read_word(s.at + 12 + 8 * i); x[i] = (int16_t)psx_mod_read_half(s.at + 8 + 8 * i); y[i] = (int16_t)psx_mod_read_half(s.at + 10 + 8 * i); }
+                const auto u = [&](int i) { return (int)(uv[i] & 255); };
+                const auto v = [&](int i) { return (int)(uv[i] >> 8 & 255); };
+                const bool across = u(0) == u(2) && u(1) == u(3) && (x[1] - x[0]) * (u(1) - u(0)) < 0, down = v(0) == v(1) && v(2) == v(3) && (y[2] - y[0]) * (v(2) - v(0)) < 0;
+                const bool fits = !(across && std::max(u(0), u(1)) == 255) && !(down && std::max(v(0), v(2)) == 255);
+                if (fits && (across || down)) for (uint32_t i = 0; i < 4; ++i) psx_mod_write_word(s.at + 12 + 8 * i, uv[i] + (across ? 1 : 0) + (down ? 256 : 0));
+            }
             for (uint32_t i = 0; i < 4; ++i) corner(s.at + 8 + 8 * i, (int16_t)psx_mod_read_half(s.at + 8 + 8 * i), (int16_t)psx_mod_read_half(s.at + 10 + 8 * i));
         } else if (tag >> 24 == 4 && (kind & 0xFC) == 0x64 && next < end) {
             /* a rectangle has no corners to give a distance: the same as four corners, in its place in the list */
