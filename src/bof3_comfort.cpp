@@ -402,12 +402,10 @@ int menu_return(CPUState *) {
     s_changed = s_party.now() && psx_mod_read_byte(kPartyChanged) && !(psx_mod_read_byte(kAreaFlags) & 1);
     return 0;
 }
-int set_mode(CPUState *cpu) {
-    const uint32_t from = cpu->gpr[31];
-    bof3_quick_fade(from);
-    if (!s_changed || (cpu->gpr[4] & 0xFF) != 3 || from < kMenuReturn || from >= kMenuReturnEnd) return 0;
-    s_changed = false;
-    const auto call = [cpu](uint32_t function, uint32_t a0) { psx_mod_call_guest(cpu, function, kSetMode, a0, 0, 0, 0); };
+/* The files of the party are other ones now: everybody gets their pictures from them, and begins their movement again, which
+ * otherwise goes on being drawn from where the old pictures were. */
+void dress(CPUState *cpu, uint32_t back) {
+    const auto call = [&](uint32_t function, uint32_t a0) { psx_mod_call_guest(cpu, function, back, a0, 0, 0, 0); };
     const uint8_t request = psx_mod_read_byte(kRequest);
     const uint32_t self = psx_mod_read_word(kSelf);
     psx_mod_write_byte(kRequest, 6);                   /* as in a shop: everybody stays where they stand */
@@ -419,6 +417,13 @@ int set_mode(CPUState *cpu) {
     }
     call(kLoadPalettes, 0);
     psx_mod_write_word(kSelf, self);
+}
+int set_mode(CPUState *cpu) {
+    const uint32_t from = cpu->gpr[31];
+    bof3_quick_fade(from);
+    if (!s_changed || (cpu->gpr[4] & 0xFF) != 3 || from < kMenuReturn || from >= kMenuReturnEnd) return 0;
+    s_changed = false;
+    dress(cpu, kSetMode);
     return 0;
 }
 
@@ -432,12 +437,7 @@ int setup_party(CPUState *cpu) {
         psx_mod_read_word(kSetupParty + 8) != code(0x801BE1B0, 2, 0x27BDFFA8))
         return 0;                                          /* something else is loaded there */
     if (cpu->gpr[31] == kSpareRoom + 5 * 4) {              /* the second time, see below: their files are there now */
-        const uint8_t request = psx_mod_read_byte(kRequest);
-        const uint32_t self = psx_mod_read_word(kSelf);
-        psx_mod_write_byte(kRequest, 6);                   /* as in a shop: everybody stays where they stand */
-        psx_mod_call_guest(cpu, kBuildParty, cpu->gpr[31], 0, 0, 0, 0);
-        psx_mod_write_byte(kRequest, request);
-        psx_mod_write_word(kSelf, self);
+        dress(cpu, cpu->gpr[31]);
         return 0;
     }
     const auto real = [](uint32_t at) { return at >= 0x80010000 && at < 0x80200000; };
