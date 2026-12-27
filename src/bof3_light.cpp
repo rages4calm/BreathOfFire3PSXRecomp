@@ -178,6 +178,7 @@ Mesh make() {
     return m;
 }
 
+#ifndef __ANDROID__                                    /* the option is not on phones */
 /* ---- the sun's picture, on the thread that shows the frames ---- */
 #define GL_FUNCTIONS(X) \
     X(PFNGLCREATESHADERPROC, glCreateShader) X(PFNGLSHADERSOURCEPROC, glShaderSource) X(PFNGLCOMPILESHADERPROC, glCompileShader) \
@@ -269,6 +270,9 @@ unsigned sun_picture(const char *name, int, int, void *) {
     }
     return open ? s_gl.open : s_gl.depth;
 }
+#else
+unsigned sun_picture(const char *, int, int, void *) { return 0; }
+#endif
 
 /* ---- the camera of this picture ---- */
 void tell_camera() {
@@ -336,7 +340,9 @@ void place_sprites() {
 }  // namespace
 
 bool bof3_light_on() {
-    static const bool on = std::getenv("BOF3_LIGHT") != nullptr;       /* TRIAL: becomes an option */
+    static unsigned seen = ~0u;
+    static bool on = false;
+    if (seen != bof3_options_generation) { seen = bof3_options_generation; on = !std::strcmp(bof3_option_get("picture.light"), "true"); }
     return on;
 }
 
@@ -364,7 +370,6 @@ void bof3_light_list(bool map) {
     if (!bof3_light_on()) return;
     static bool started = false;
     if (!started) { started = true; psx_host_set_post_texture_cb(sun_picture, nullptr); }
-    gl_renderer_set_pgxp_depth(1);
     if (!map) { s_sprites.clear(); s_there.clear(); psx_host_set_picture_uniform("u_sun", 0, 0, 0, 0); return; }
     place_sprites();
     tell_camera();

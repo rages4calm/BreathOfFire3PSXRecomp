@@ -73,6 +73,8 @@
       "choices": [["nearest", "Original pixels"], ["bilinear", "Smooth"], ["stable", "Smooth, ground only"], ["xbr", "Redrawn edges (xBR)"]] },
     { "id": "picture.hd", "phone": false, "page": "picture", "label": "HD pictures", "kind": "bool", "store": "game", "default": "false",
       "help": "People, monsters, places and faces with four times the detail, made from your own disc. They have to be made once, in the Companion: Picture, Make the HD pictures. Turned on while you play, they show from the next place you enter. A picture pack you chose is used instead." },
+    { "id": "picture.light", "phone": false, "page": "picture", "label": "Sunlight and shadows", "kind": "bool", "store": "game", "default": "false", "when": {"video.geometry_correction": ["true"]},
+      "help": "Under the open sky houses, trees and people throw real shadows, and corners are darker. Needs Steady 3D and a good graphics card." },
     { "id": "video.dithering", "page": "picture", "label": "Dithering", "kind": "choice", "store": "settings", "default": "on",
       "help": "The fine dot pattern the PlayStation used to hide colour steps.",
       "choices": [["on", "Original"], ["fine", "Fine"], ["off", "Off"]] },

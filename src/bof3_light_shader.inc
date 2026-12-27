@@ -1,4 +1,5 @@
-#define VIEW 0
+/* Sunlight and shadows: runs over the finished picture, with the distance of every dot (bof3_light.cpp gives it the sun and the camera). */
+const char kSun[] = R"GLSL(
 vec3 place(vec2 uv, float sz) {
     vec4 v = vec4((uv.x - u_proj.y) * u_proj.w * u_proj.x * sz, -(uv.y - u_proj.z) * u_proj.x * sz, sz, 1.0);
     return vec3(dot(u_place0, v), dot(u_place1, v), dot(u_place2, v));
@@ -57,7 +58,7 @@ void main() {
                 float z = far(vec2(v.x / (v.z * u_proj.x * u_proj.w) + u_proj.y, u_proj.z - v.y / (v.z * u_proj.x)));
                 hit += step(abs(v.z - 20.0 - z), 9.0);
             }
-            light *= 1.0 - hit / 8.0; if (float(VIEW) == 6.0) { o = vec4(hit / 8.0, fract(h / 32.0), fract(u / 32.0), 1.0); return; }
+            light *= 1.0 - hit / 8.0;
         }
     }
     vec2 g = (p.xy - u_sun.xy / u_sun.z * p.z) / 150.0 + 0.10 * vec2(sin(u_time * 0.35), cos(u_time * 0.27));
@@ -96,10 +97,6 @@ void main() {
     }
     air /= 12.6;
 
-    if (float(VIEW) == 4.0) { o = vec4(vec3(texture(u_sunmap, s.xy).r, s.z, u_who0.w), 1.0); return; }
-    if (float(VIEW) == 2.0) { o = vec4(vec3(light), 1.0); return; }
-    if (float(VIEW) == 3.0) { o = vec4(vec3(dark), 1.0); return; }
-    if (float(VIEW) == 5.0) { o = vec4(vec3(air), 1.0); return; }
     vec3 l = pow(c, vec3(2.2));
     vec3 sun = vec3(1.85, 1.38, 0.80), sky = vec3(0.17, 0.25, 0.43);
     vec3 inside = l * mix(1.0, dark, 0.75);      /* no sun here: only darker in the corners */
@@ -110,3 +107,4 @@ void main() {
     l = mix(inside, l, sky_.g);
     o = vec4(pow(clamp(l, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
 }
+)GLSL";
