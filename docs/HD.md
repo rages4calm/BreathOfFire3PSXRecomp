@@ -17,8 +17,8 @@ You do this once. An update of the game keeps them.
 ## What you need
 
 - **A graphics card with Vulkan** and a recent driver. Almost every card of the last ten years has it. On Linux, the packages `libvulkan1` and `libgomp1` too (Fedora and Arch: `vulkan-loader`, and `libgomp` or `gcc-libs`); most systems have them.
-- **Room on the drive:** about 2.5 GB, and 3 GB while they are made.
-- **Time:** about 12 minutes on a fast card (an RTX 5070), and longer on others. The card is busy meanwhile, so don't play at the same time.
+- **Room on the drive:** about 3.5 GB, and 4 GB while they are made.
+- **Time:** about 16 minutes on a fast card (an RTX 5070), and longer on others. The card is busy meanwhile, so don't play at the same time.
 - **Your disc as `.cue` with its `.bin` files.** The Companion cannot look inside a `.chd`.
 - **The OpenGL renderer**, which is the standard one.
 
