@@ -16,6 +16,12 @@
 
 **Smooth motion and HD pictures work together.** With HD pictures on, Smooth motion showed no pictures in between. Now it does.
 
+**Quick save and quick load on the controller.** Asked for by a player on GitHub.
+
+- **Controller: quick save** and **Controller: quick load** on the page **Game** give each a button of its own, or two together. Both are off until you choose one. It is the same quick save as F5 and Shift+F5.
+- **On Android, fast-forward can stay on:** **Fast-forward button: Press once** starts it with one press and stops it with the next. Windows and Linux had this already.
+- **The settings in the game open where you left them.** Change something, look at it, press Esc again, and you are on the same line.
+
 ## 0.9.0
 
 **HD pictures, made from your own disc.** People, monsters, bosses, dragons, places and faces with four times the detail in each direction. Windows and Linux.

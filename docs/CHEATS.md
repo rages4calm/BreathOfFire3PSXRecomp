@@ -21,7 +21,7 @@ Companion and in the in-game settings (**Esc**; on a controller the guide button
 | steal without missing | **Steal and Pilfer:** Always | Cheats |
 | have a certain item, weapon, armor or accessory | **Add items and skills:** on. Then the page Cheats of the in-game settings has a list of each | Cheats |
 | have a certain skill in the Skill Notes | **Add items and skills:** on, then **Add a skill to the Skill Notes** | Cheats |
-| never lose progress | **Save states:** twelve with pictures, anywhere: **F7**. Quick save **F5**, quick load **Shift+F5** | always there |
+| never lose progress | **Save states:** twelve with pictures, anywhere: **F7**. Quick save **F5**, quick load **Shift+F5**, or a button of your controller for each (Esc, page **Game**) | always there |
 | take back a mistake | **Rewind:** switch it on, then **F8** or **Select+R3** | Game |
 | skip the waiting | **Fast-forward:** hold **Tab** or **Select+L1**, 1.5x to 5x | Game |
 | have shorter battles and talks | **Battle speed:** 2x to 4x. **Text speed:** Fast or Instant | Comfort |

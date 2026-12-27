@@ -31,6 +31,7 @@ public static class NativeConfig
     private static readonly IReadOnlyDictionary<string, string> PressedKeys = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["hotkeys.save_state_menu_pad"] = "save_states", ["hotkeys.fast_forward_pad"] = "fast_forward", ["hotkeys.rewind_pad"] = "rewind",
+        ["hotkeys.quick_save_pad"] = "quick_save", ["hotkeys.quick_load_pad"] = "quick_load",
     };
     internal const string PressedSection = "shortcuts", Pressed = "pressed", PressedNote = " (set in the game)";
 
