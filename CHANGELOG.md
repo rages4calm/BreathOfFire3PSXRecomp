@@ -1,5 +1,10 @@
 # Changes in each version
 
+## Next
+
+- **A disc that does not work is named.** Started from RecompLauncher or without the Companion, the game closed without a word when it got another disc, such as the British one (SLES-01304). Now it says which disc that is and which ones work.
+- **Mac, built from source** ([docs/MAC.md](docs/MAC.md), [#18](https://github.com/rages4calm/BreathOfFire3PSXRecomp/pull/18), thanks flikQ): the game builds and runs on Apple silicon.
+
 ## 1.1.0
 
 - **The night at the plant no longer freezes with Peco along.** With **Change the party: Anywhere** you could take Peco into the party before that night. The next morning needs Ryu, Momo and Nina; with anybody else everyone stopped in front of the cart ([#19](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/19), thanks xerotigercat-jpg). Now whoever the scene needs steps in by themselves, and so in other scenes that ask for certain people. A save made before that night just goes on.

@@ -1,10 +1,16 @@
 /* The Japanese, the French and the German disc have a program of their own beside this one. The Companion picks the right one; started any
  * other way (from RecompLauncher, a shortcut, a terminal) with such a disc, this program starts the other with the same words, waits for it
- * and ends the way it ended. */
+ * and ends the way it ended.
+ *
+ * --check-disc with --disc FILE only says whether this program can play that disc, and starts nothing: exit code 0 or 1. The Mac app
+ * asks this before it keeps a disc (tools/make_mac_app.sh). */
 #include "bof3_options.h"
 #include "bof3_where.h"
 
 #if !defined(BOF3_JAPAN) && !defined(BOF3_FRANCE) && !defined(BOF3_GERMANY) && !defined(__ANDROID__)
+#include "disc_identity.h"
+#include "psx_sdl.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -53,6 +59,34 @@ const char *program_for(fs::path disc) {
         if (start.find(file) != std::string::npos) return program;
     return nullptr;
 }
+
+[[noreturn]] void check(const fs::path &disc) {
+    bool plays = false;
+    try {
+        const auto id = PSXRecompV4::identify_disc(disc, "SLUS-00422", 0, false, false);
+        plays = id.opened && id.has_header && id.serial_matches && id.toc_opened;       /* the last: a .cue with all its files */
+        std::printf("%s: %s %s\n", plays ? "yes" : "no", id.detected_serial.c_str(), id.detail.c_str());
+    } catch (const std::exception &e) { std::printf("no: %s\n", e.what()); }
+    std::fflush(stdout);
+    std::_Exit(plays ? 0 : 1);
+}
+
+/* The toolkit refuses another disc after this, but shows a window only when started without --no-launcher. Without a word the player sees
+ * the game close: from RecompLauncher just "code 1". */
+void say_why(const fs::path &disc, const char *program) {
+    for (const char *quiet : {"--hidden-window", "--headless", "--headless-opengl"}) if (bof3_started_with(quiet)) return;
+    if (std::getenv("BOF3_NO_BOXES") || !bof3_started_with("--no-launcher")) return;
+    const auto id = PSXRecompV4::identify_disc(disc, "SLUS-00422", 0, false, false);
+    if (!id.opened || !id.has_header || id.serial_matches) return;      /* the first two get a window from the toolkit */
+    const auto &number = id.detected_serial;
+    std::string text;
+    if (program) text = "This disc needs the program " + std::string(program) + ", which is not beside the game. Please unpack the whole download again.";
+    else text = (number == "SLES-01304" ? "This is the British disc (SLES-01304). It does not work yet: it is another build of the game."
+                 : number.empty()       ? "This is not a disc the game can play."
+                                        : "This disc is " + number + ".") +
+        std::string("\n\nThe game needs one of these discs of Breath of Fire III:\nAmerican, SLUS-00422\nJapanese, SLPS-00990\nFrench, SLES-01319\nGerman, SLES-01320");
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Breath of Fire III: this disc does not work", text.c_str(), nullptr);
+}
 }  // namespace
 
 void bof3_other_disc() {
@@ -66,10 +100,11 @@ void bof3_other_disc() {
         for (int i = 1; i + 1 < count; ++i) if (!wcscmp(given[i], L"--disc")) disc = given[i + 1];
         wchar_t self[4096];
         const DWORD length = GetModuleFileNameW(nullptr, self, 4096);
+        if (bof3_started_with("--check-disc")) check(disc);
         if (disc.empty() || !length || length == 4096) return;
         const char *const name = program_for(disc);
         const fs::path other = fs::path(self).parent_path() / (std::string(name ? name : "") + ".exe");
-        if (!name || !fs::exists(other)) return;
+        if (!name || !fs::exists(other)) { say_why(disc, name); return; }
         std::vector<std::wstring> words{other.wstring()};
         for (int i = 1; i < count; ++i) words.emplace_back(given[i]);
         std::vector<const wchar_t *> list;
@@ -111,6 +146,7 @@ void bof3_other_disc() {
 #endif
         fs::path disc;
         for (size_t i = 1; i + 1 < words.size(); ++i) if (words[i] == "--disc") disc = words[i + 1];
+        if (bof3_started_with("--check-disc")) check(disc);
         if (disc.empty()) return;
         const char *const name = program_for(disc);
 #if defined(__APPLE__)
@@ -118,7 +154,7 @@ void bof3_other_disc() {
 #else
         const fs::path other = fs::read_symlink("/proc/self/exe").parent_path() / (name ? name : "");
 #endif
-        if (!name || !fs::exists(other)) return;
+        if (!name || !fs::exists(other)) { say_why(disc, name); return; }
         words[0] = other.string();
         std::vector<char *> list;
         for (auto &word : words) list.push_back(word.data());

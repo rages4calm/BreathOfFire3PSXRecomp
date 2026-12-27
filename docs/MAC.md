@@ -1,6 +1,6 @@
 # Mac
 
-The game builds and runs natively on Macs with Apple silicon. There is no download for it: you build it yourself from this repository and your own disc. The Companion does not run on the Mac; the settings in the game (**Esc**) have nearly everything it has.
+The game builds and runs natively on Macs with Apple silicon. There is no download for it: you build it yourself from this repository and your own disc. The Companion does not run on the Mac. The settings of the game itself are all in the game (**Esc**); what only the Companion does is missing: hacks and translations, HD pictures, backups of your saves, and updates.
 
 ## Build it
 
@@ -17,7 +17,7 @@ bash tools/make_mac_app.sh build/release
 
 The last line puts **Breath of Fire III** into Applications; name another folder after `build/release` to have it there instead. SDL3 is built into the program, and nothing of Homebrew is needed to play.
 
-The first start asks for your disc (the `.cue` with its `.bin` files, or a `.chd`) and copies it.
+The first start asks for your disc (the `.cue` with its `.bin` files, or a `.chd`) and copies it. With a disc that does not work it says so and asks again. To use another copy later, empty the folder `disc` named below.
 
 ## Where things are
 

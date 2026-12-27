@@ -28,27 +28,42 @@ cat > "$app/Contents/MacOS/start" <<'EOF'
 here="$(cd "$(dirname "$0")" && pwd)"
 home="${BOF3_HOME:-$HOME/Library/Application Support/Breath of Fire III}"
 mkdir -p "$home/disc" "$home/data"
-shopt -s nullglob nocaseglob
-find_disc() { discs=("$home"/disc/*.cue "$home"/disc/*.chd); }
-find_disc
-if [ ${#discs[@]} -eq 0 ]; then
+shopt -s nullglob nocaseglob nocasematch
+plays() { "$here/BreathOfFire3PSXRecomp" --check-disc --disc "$1" >/dev/null 2>&1; }
+say() { osascript -e 'on run words' -e 'activate' -e 'display alert (item 1 of words) message (item 2 of words)' -e 'end run' "$1" "$2" >/dev/null 2>&1; }
+find_disc() { disc=""; for f in "$1"/*.cue "$1"/*.chd; do plays "$f" && { disc="$f"; return; }; done; }
+
+# Copies the disc $1 into the folder $2: a .cue with every .bin it names, in the folders it names them in.
+copy_disc() {
+    cp "$1" "$2/" || return 1
+    case "$1" in *.cue) ;; *) return 0;; esac
+    while IFS= read -r f; do
+        case "/$f/" in //*|*/../*) return 1;; esac
+        mkdir -p "$2/$(dirname "$f")" && cp "$(dirname "$1")/$f" "$2/$f" || return 1
+    done < <(tr -d '\r' < "$1" | sed -nE -e 's/^[[:space:]]*FILE[[:space:]]+"([^"]+)".*/\1/p' -e 's/^[[:space:]]*FILE[[:space:]]+([^"[:space:]].*[^[:space:]])[[:space:]]+[[:alnum:]]+[[:space:]]*$/\1/p')
+}
+
+find_disc "$home/disc"
+while [ -z "$disc" ]; do
     picked="$(osascript -e 'activate' -e 'POSIX path of (choose file with prompt "Choose your Breath of Fire III (USA) disc: the .cue, or a .chd. It is copied into the game'"'"'s own folder." of type {"cue", "chd"})' 2>/dev/null)" || exit 0
-    new="$(mktemp -d "$home/disc.XXXXXX")"
-    ok=1; cp "$picked" "$new/" || ok=0
-    case "$picked" in *.[cC][uU][eE])
-        while IFS= read -r f; do cp "$(dirname "$picked")/$f" "$new/" || ok=0; done < <(tr -d '\r' < "$picked" | sed -nE 's/^[[:space:]]*FILE[[:space:]]+"([^"]+)".*/\1/p');;
-    esac
-    if [ $ok = 0 ]; then
-        rm -rf "$new"
-        osascript -e 'display alert "The disc could not be copied" message "A .cue needs the .bin files it names in the same folder."' >/dev/null
-        exit 1
+    if ! plays "$picked"; then
+        say "This disc does not work" "The game needs the American Breath of Fire III (SLUS-00422): a .chd, or the .cue with the .bin files it names beside it. Please choose another file."
+        continue
     fi
-    mv "$new"/* "$home/disc/"; rmdir "$new"
-    find_disc
-fi
+    new="$(mktemp -d "$home/disc.XXXXXX")" || exit 1
+    if copy_disc "$picked" "$new" && find_disc "$new" && [ -n "$disc" ]; then
+        # What is still there does not work, or there would be a disc. It is kept, for it can be the player's own.
+        old=("$home"/disc/*)
+        if [ ${#old[@]} -gt 0 ]; then aside="$(mktemp -d "$home/disc that did not work.XXXXXX")" && mv "${old[@]}" "$aside/"; fi
+        mv "$new"/* "$home/disc/"
+        find_disc "$home/disc"
+    fi
+    rm -rf "$new"
+    [ -n "$disc" ] || say "The disc could not be copied" "There may be too little space, or the .cue names files that are not beside it. Please try again."
+done
 export BOF3_LOG=1
 cd "$home"
-exec "$here/BreathOfFire3PSXRecomp" --no-launcher --disc "${discs[0]}" --data-dir "$home/data" "$@"
+exec "$here/BreathOfFire3PSXRecomp" --no-launcher --disc "$disc" --data-dir "$home/data" "$@"
 EOF
 chmod +x "$app/Contents/MacOS/start"
 
@@ -89,6 +104,8 @@ codesign --force --sign - "$app/Contents/MacOS/$exe"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 otool -L "$app/Contents/MacOS/$exe" | tail -n +2 | awk '{print $1}' | grep -vE '^(/usr/lib/|/System/)' && { echo "links a library that is not part of macOS"; exit 1; }
+rm -rf "$to/Breath of Fire III.app.new"
+mv "$app" "$to/Breath of Fire III.app.new"       # all of it is there before the old one goes
 rm -rf "$to/Breath of Fire III.app"
-mv "$app" "$to/"
+mv "$to/Breath of Fire III.app.new" "$to/Breath of Fire III.app"
 echo "$to/Breath of Fire III.app"
