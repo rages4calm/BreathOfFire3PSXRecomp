@@ -4,9 +4,13 @@
 
 **HD pictures, made from your own disc.** People, monsters, bosses, dragons, places and faces with four times the detail in each direction. Windows and Linux.
 
-- In the Companion, press **Make the HD pictures** on the page **Picture**. Your own graphics card enlarges the pictures of your disc, once: about 10 minutes on a fast card, longer on others, and about 2 GB. You can stop, and go on another time.
-- Then turn on **HD pictures** there or in the game (Esc). It is off by default, and the original look is always one switch away.
+- In the Companion, press **Make the HD pictures** on the page **Picture**. Your own graphics card enlarges the pictures of your disc, once: about 12 minutes on a fast card, longer on others, and a little over 2 GB. You can stop, and go on another time.
+- Then turn on **HD pictures** there or in the game (Esc). It is off by default. Once it is on, you can switch it off and on in the game at any time and compare.
 - No pictures come with the download. How it works and what stays as it was: [docs/HD.md](docs/HD.md).
+
+**The Companion no longer flickers when you change pages.** Found by a player on GitHub.
+
+- The new page now appears finished, and the list at the side marks it at once.
 
 ## 0.8.0
 

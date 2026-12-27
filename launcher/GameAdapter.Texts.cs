@@ -8,7 +8,7 @@ public sealed partial class GameAdapter : IGameTexts
     {
         DiscCheck.Any,
         "Make the HD pictures",
-        "Reads your disc and enlarges its pictures on your graphics card. Do this once. It keeps the graphics card busy, for about 10 minutes on a fast one and longer on others, and takes about 2 GB. You can stop it and go on another time.",
+        "Reads your disc and enlarges its pictures on your graphics card. Do this once. It keeps the graphics card busy, for about 12 minutes on a fast one and longer on others, and takes a little over 2 GB. You can stop it and go on another time.",
         "Delete the HD pictures",
         "Frees the room they take. You can make them again at any time.",
         "There are no HD pictures.",

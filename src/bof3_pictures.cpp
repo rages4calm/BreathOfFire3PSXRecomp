@@ -19,6 +19,11 @@ void bof3_pictures_step(void) {
     std::error_code ignored;
     const bool hd = !on && !collect && !std::strcmp(bof3_option_get("picture.hd"), "true") && std::filesystem::is_directory(std::filesystem::u8path(made) / "replacements", ignored);
     const std::string wish = pack + (collect ? "1" : hd ? "2" : "0");
+    /* HD off and on again: the pictures stay loaded and only the drawing changes, so the player can compare on the spot. */
+    if (shown == "off2" && (wish == "off0" || wish == "off2")) {
+        if (gpu_hd_textures_native_preview() == hd) gpu_hd_textures_toggle_preview();
+        return;
+    }
     if (wish == shown) return;
     shown = wish;
     const std::string folder = hd ? made : on || collect ? std::string(bof3_folder()) + "pictures/" + (on ? pack : "My pack") : "";

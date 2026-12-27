@@ -94,6 +94,16 @@ internal static class HdArt
         for (var i = 0; i < x.Length; i++) x[i] = (1 - share) * enlarged[i] + share * plain[i];
         var (columns, rows) = (Bicubic(w), Bicubic(h));
         float[] off = new float[w * h * 3], wide = new float[W * h * 3];
+        // The upscaler likes to draw light outlines around dark stones. Nothing gets much lighter than the lightest dot next to it.
+        var most = new float[w * h * 3];
+        for (var y = 0; y < h; y++)
+            for (var i = 0; i < w * 3; i++)
+            {
+                var light = 0;
+                for (var up = Math.Max(0, y - 1); up <= Math.Min(h - 1, y + 1); up++)
+                    for (var side = i % 3 + Math.Max(0, i / 3 - 1) * 3; side <= Math.Min(w - 1, i / 3 + 1) * 3 + 2; side += 3) light = Math.Max(light, original[up * w * 3 + side]);
+                most[y * w * 3 + i] = Math.Min(255, light * 1.15f + 6);
+            }
         for (var round = 0; round < 3; round++)
         {
             Array.Clear(off);
@@ -118,7 +128,7 @@ internal static class HdArt
                     float v = 0;
                     for (int n = 0, j = from * W * 3 + i; n < part.Length; n++, j += W * 3) v += part[n] * wide[j];
                     ref var pixel = ref x[py * W * 3 + i];
-                    pixel = Math.Clamp(pixel + v, 0, 255);
+                    pixel = Math.Clamp(pixel + v, 0, most[(py / 4 * w + i / 12) * 3 + i % 3]);
                 }
             }
         }

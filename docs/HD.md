@@ -8,15 +8,15 @@ People, monsters, bosses, dragons, places (with their moving water and lava) and
 
 1. In the Companion, open the page **Picture** and press **Make the HD pictures**.
 2. Wait. The bar shows how far it is. You can stop, and go on later where it stopped.
-3. Turn on **HD pictures**, on the same page or in the game (Esc). They show from the next place you enter.
+3. Turn on **HD pictures**, on the same page or in the game (Esc). They show from the next place you enter. After that you can switch them off and on in the game at any time and compare.
 
 You do this once. An update of the game keeps them.
 
 ## What you need
 
 - **A graphics card with Vulkan** and a recent driver. Almost every card of the last ten years has it. On Linux, the packages `libvulkan1` and `libgomp1` too (Fedora and Arch: `vulkan-loader`, and `libgomp` or `gcc-libs`); most systems have them.
-- **Room on the drive:** about 2 GB, and 3 GB while they are made.
-- **Time:** about 10 minutes on a fast card (an RTX 5070), and longer on others. The card is busy meanwhile, so don't play at the same time.
+- **Room on the drive:** a little over 2 GB, and 3 GB while they are made.
+- **Time:** about 12 minutes on a fast card (an RTX 5070), and longer on others. The card is busy meanwhile, so don't play at the same time.
 - **Your disc as `.cue` with its `.bin` files.** The Companion cannot look inside a `.chd`.
 - **The OpenGL renderer**, which is the standard one.
 
@@ -30,7 +30,7 @@ In the game they cost little: about 400 MB more memory, and on our PC no lower f
 
 ## If you don't like them
 
-Turn **HD pictures** off, and the original is back from the next place you enter. **Delete the HD pictures** frees the room. A [picture pack](PICTURES.md) you chose is always used instead.
+Turn **HD pictures** off, and the original is back at once. **Delete the HD pictures** frees the room. A [picture pack](PICTURES.md) you chose is always used instead.
 
 ## Your pictures are yours only
 

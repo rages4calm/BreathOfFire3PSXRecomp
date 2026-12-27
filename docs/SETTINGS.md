@@ -32,7 +32,7 @@ nearly always the original. **¹** only with the American disc: it needs that di
 | Close gaps | **Off** · On | Hides the tiny dark dots between walls and floors that show when the 3D world is drawn sharper than the PlayStation did. |
 | Glow | **Off** · A little · Some · A lot | Light from bright parts of the world spreads a little. Menus and letters stay sharp. |
 | Texture filter | **Original pixels** · Smooth · Smooth, ground only · Redrawn edges (xBR) | Smooths the pictures on the 3D world and the sprites. |
-| HD pictures | **Off** · On | People, monsters, places and faces with four times the detail, made from your own disc. They have to be made once, in the Companion: Picture, Make the HD pictures. Changes show from the next place you enter. A picture pack you chose is used instead. |
+| HD pictures | **Off** · On | People, monsters, places and faces with four times the detail, made from your own disc. They have to be made once, in the Companion: Picture, Make the HD pictures. Turned on while you play, they show from the next place you enter. A picture pack you chose is used instead. |
 | Dithering | **Original** · Fine · Off | The fine dot pattern the PlayStation used to hide colour steps. |
 | Movie filter | **Original pixels** · Smooth · Sharp · Bicubic | Smooths the movies, which are smaller than the screen. |
 
