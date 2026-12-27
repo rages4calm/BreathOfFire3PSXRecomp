@@ -151,6 +151,7 @@ void end() {
         const std::string say = ok ? "Back at your auto save, " + from : std::string("The auto save is damaged and does not load.") + (s_playing ? "" : " The game starts normally.");
         std::fprintf(stderr, "bof3: auto save %s: %s\n", ok ? "loaded" : "not loaded", say.c_str());
         s_practice = ok;
+        if (ok) s_playing = true;                      /* it can be in the middle of a conversation, long before the party walks again */
         host_osd_push(say.c_str(), 5000);
     }
     if (s_unpaused.exchange(false)) psx_host_pause_request(1);
