@@ -7,6 +7,9 @@
 
 The same three with --linux make the Linux zip, and with GENSQUASHFS and APPIMAGE_RUNTIME set the AppImage as well (tools/pack_linux.py).
 
+UPSCALER names a folder with Real-ESRGAN (ncnn, Vulkan), which the Companion makes the HD pictures with: windows/ and linux/ with the
+program, models/ with realesrgan-x4plus-anime, licenses/. Both programs come from github.com/xinntao/Real-ESRGAN, release v0.2.5.0.
+
 Only the files named here go in: the game, the launcher, the free OpenBIOS, licences. Nothing from a disc, no saves
 and nobody's settings; `check` refuses the folder if something does not belong. Needs the .NET 8 SDK (Linux: 10) and Pillow.
 """
@@ -38,6 +41,8 @@ OTHERS = {}                                        # the games of other countrie
 for country in ("japan", "france", "germany"):
     program = "BreathOfFire3" + country.capitalize()
     OTHERS[ROOT / "build" / (f"release-{country}" + "-linux" * LINUX)] = [program + ("" if LINUX else ".exe"), program + ".execution.json", f"game_{country}.toml"]
+MODEL = "hd/models/realesrgan-x4plus-anime"
+HD = (["hd/realesrgan-ncnn-vulkan"] if LINUX else ["hd/realesrgan-ncnn-vulkan.exe", "hd/vcomp140.dll"]) + [MODEL + ".bin", MODEL + ".param"]
 PLAYERS = {"settings.toml", "bof3.ini", "input.ini", "controller-mappings.txt", "keybinds.ini"}      # an update must not replace these
 DISC = {".cue", ".bin", ".chd", ".iso", ".img", ".mcd", ".mcr", ".srm", ".sav", ".pst", ".ppf", ".xdelta", ".ips",
         ".bps", ".emi", ".str", ".xa", ".c", ".pdb", ".log", ".psxrpl"}
@@ -118,7 +123,7 @@ def check(folder):
         if f.is_dir():
             continue
         rel = f.relative_to(folder).as_posix()
-        if (f.suffix.lower() in DISC and rel != "bios/openbios.bin") or f.name in PLAYERS or "saves/" in rel or rel.startswith("diagnostics/"):
+        if (f.suffix.lower() in DISC and rel not in ("bios/openbios.bin", MODEL + ".bin")) or f.name in PLAYERS or "saves/" in rel or rel.startswith("diagnostics/"):
             bad.append(f"{rel}: does not belong in a release")
         data = f.read_bytes()
         if any(p.search(data) for p in home) or any(w in data.lower() for w in wide):
@@ -127,7 +132,7 @@ def check(folder):
             bad.append(f"{rel}: has a login token in it")
         if b"dear imgui" in data.lower():        # the toolkit's own launcher; this project never ships it
             bad.append(f"{rel}: has recomp-ui in it")
-    for need in (*GAME, *(f for files in OTHERS.values() for f in files), LAUNCHER, "recomplauncher.json", "archipelago/bof3.apworld", "README.md", "LICENSE", "licenses/psxrecomp-LICENSE.txt"):
+    for need in (*GAME, *(f for files in OTHERS.values() for f in files), LAUNCHER, *HD, "recomplauncher.json", "archipelago/bof3.apworld", "README.md", "LICENSE", "licenses/psxrecomp-LICENSE.txt"):
         if not (folder / need).is_file():
             bad.append(f"{need}: missing")
     if bad:
@@ -169,6 +174,12 @@ def main():
     make_recomplauncher.main(stage / "recomplauncher.json")
     subprocess.run([sys.executable, "-B", str(ROOT / "tools/apworld/build_apworld.py"), "--out", str(stage / "archipelago/bof3.apworld")], check=True)
     licences(stage / "licenses")
+    upscaler = Path(os.environ.get("UPSCALER") or sys.exit("UPSCALER is not set: see the top of this file"))
+    (stage / "hd/models").mkdir(parents=True)
+    for f in HD:
+        shutil.copy2(upscaler / (f[3:] if f.startswith(MODEL) else Path("linux" if LINUX else "windows", f[3:])), stage / f)
+    for f in (upscaler / "licenses").iterdir():
+        shutil.copy2(f, stage / "licenses" / f.name)
     check(stage)
     made = [archive]
     archive.unlink(missing_ok=True)

@@ -80,7 +80,7 @@ def main(out):
             {"id": "own", "format": "ini", "file": [{"path": "{data}/bof3.ini"}]},
         ],
         "saves": ["{data}/saves", "{data}/stats.json", "{data}/speedrun"],
-        "folders": {name: [{"path": "{data}/" + name}] for name in ("saves", "logs", "pictures", "music")},
+        "folders": {name: [{"path": "{data}/" + name}] for name in ("saves", "logs", "pictures", "hd-pictures", "music")},
         "actions": [
             {"id": "saves", "label": "Open the folder with your saves", "open": "saves"},
             {"id": "pictures", "label": "Open the folder for picture packs", "open": "pictures"},

@@ -49,6 +49,10 @@ SCPH*
 *.mp3
 *.wav
 /textures/
+/pictures/
+# HD pictures: made on the player's PC from the disc, and the upscaler's program
+/hd-pictures/
+/hd/
 
 # Build trees and packaged output
 /build/

@@ -107,7 +107,7 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 |---|---|---|---|
 | Widescreen, sharp 3D, smooth motion, save states, rewind | ✅ | ✅ | ✅ |
 | Speed of text and battles, the page [Cheats](#cheats) | ✅ | ✅ | ✅ |
-| Fixes, Field Guide, mouse, music and picture packs, stats and timer | ✅ | ✅ | ✅ |
+| Fixes, Field Guide, mouse, HD pictures, music and picture packs, stats and timer | ✅ | ✅ | ✅ |
 | Read aloud and captions | ✅ | ✅ | ❌ |
 | The switches of the **Definitive** page, Randomizer, Archipelago | ✅ | ❌ | ❌ |
 | Clear descriptions, RetroAchievements | ✅ | ❌ | ❌ |
@@ -337,6 +337,10 @@ While Party health, AP, Max stats, Enemies or Add items and skills is changed, a
   needs is ever moved, so every seed can be finished ([docs/RANDOMIZER.md](docs/RANDOMIZER.md)).
 - **Archipelago:** play with friends across many games. The client is in the game and the launcher takes you into a room ([docs/ARCHIPELAGO.md](docs/ARCHIPELAGO.md)).
 
+### Sharper art, from your own disc
+
+- **HD pictures** ([docs/HD.md](docs/HD.md)): people, monsters, bosses, dragons, places and faces with four times the detail. The Companion makes them once on your own graphics card. Off by default, for Windows and Linux.
+
 ### Sound and reading
 
 - **Music packs** ([docs/MUSIC.md](docs/MUSIC.md)) and **picture packs** ([docs/PICTURES.md](docs/PICTURES.md)) made by players. None is included.
@@ -462,7 +466,7 @@ a copy** does the opposite. Save states from emulators don't work.
 
 **In 32:9 or 48:9 a map ends in one colour at the side.** That is where the original map ends. There is nothing behind it on the disc.
 
-**The characters still have big pixels.** They are pictures, not 3D, so they stay as they were drawn. **Texture filter** softens them, and a [picture pack](docs/PICTURES.md) can replace them.
+**The characters still have big pixels.** They are pictures, not 3D. On Windows and Linux, make the [HD pictures](docs/HD.md) once: people, monsters and places get four times the detail. **Texture filter** only softens them, and a [picture pack](docs/PICTURES.md) can replace them.
 
 **Smooth motion goes only to 60?** Yes, for now, also on faster screens.
 
@@ -501,7 +505,7 @@ where you were and paste it. Folder names, room and slot names are taken out, an
 ## All documents
 
 [Every setting](docs/SETTINGS.md) · [Cheats](docs/CHEATS.md) · [Linux](docs/LINUX.md) · [Android](docs/ANDROID.md) · [Randomizer](docs/RANDOMIZER.md) · [Archipelago](docs/ARCHIPELAGO.md) ·
-[RetroAchievements](docs/RETROACHIEVEMENTS.md) · [Stats and timer](docs/STATS.md) · [Read aloud](docs/READ_ALOUD.md) · [Music packs](docs/MUSIC.md) · [Picture packs](docs/PICTURES.md) ·
+[RetroAchievements](docs/RETROACHIEVEMENTS.md) · [Stats and timer](docs/STATS.md) · [Read aloud](docs/READ_ALOUD.md) · [HD pictures](docs/HD.md) · [Music packs](docs/MUSIC.md) · [Picture packs](docs/PICTURES.md) ·
 [Changes in each version](CHANGELOG.md)
 
 ## Building (developers, Windows)
@@ -530,6 +534,7 @@ The Japanese, the French and the German game are programs of their own from the 
 - Breath of Fire III: Definitive Edition by TheGreatBen, with Faster Learning by RoSoDude: the changes on the Definitive page, rebuilt from their numbers. No file of the hack is included
 - [rcheevos](https://github.com/RetroAchievements/rcheevos) by the RetroAchievements team: checking achievements
 - [dr_libs](https://github.com/mackron/dr_libs) by David Reid and [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett: reading the sound files of music packs
+- [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) by Xintao Wang and others, with [ncnn](https://github.com/Tencent/ncnn) by Tencent: enlarging the pictures for HD pictures
 - [font8x8](https://github.com/d7samurai/font8x8): the public-domain letters of the in-game settings menu
 - [Archipelago](https://archipelago.gg) and its contributors: the multiworld randomizer
 - [g8x0](https://github.com/g8x0): fixes for Archipelago, the speedrun timer and the problem report
