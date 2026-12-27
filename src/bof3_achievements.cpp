@@ -147,6 +147,8 @@ bool start() {
     const char *system = "Windows";
 #elif defined(__ANDROID__)
     const char *system = "Android";
+#elif defined(__APPLE__)
+    const char *system = "macOS";
 #else
     const char *system = "Linux";
 #endif

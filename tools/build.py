@@ -87,6 +87,8 @@ def main():
                    "-DPython3_EXECUTABLE=" + Path(sys.executable).as_posix())
         if a.region:
             options += (f"-DPSX_TITLE_MANIFEST=title_{a.region}.toml",)
+        if sys.platform == "darwin":        # nothing of Homebrew in the program
+            options += ("-DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON", "-DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON", "-DCMAKE_OSX_DEPLOYMENT_TARGET=13.3")
         if a.linux:
             options += ("-DCMAKE_TOOLCHAIN_FILE=" + (ROOT / "cmake/linux_x64_toolchain.cmake").as_posix(),
                         *(f"-D{name}={os.environ[name]}" for name in ("PKG_CONFIG_EXECUTABLE", "WAYLAND_SCANNER") if name in os.environ))

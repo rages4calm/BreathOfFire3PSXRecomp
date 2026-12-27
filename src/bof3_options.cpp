@@ -18,6 +18,10 @@
 #include <string>
 #include <vector>
 
+#if defined(__APPLE__)
+#include <crt_externs.h>
+#include <sstream>
+#endif
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -166,7 +170,13 @@ std::string player_folder() {
 #if defined(__ANDROID__)
     if (const char *folder = std::getenv("BOF3_DATA_DIR")) asked = folder;       /* FolderFirst.java, before the game is loaded */
 #endif
+#if defined(__APPLE__)               /* no /proc there */
+    std::string words;
+    for (int i = 0; i < *_NSGetArgc(); ++i) words.append((*_NSGetArgv())[i]).push_back('\0');
+    std::istringstream line(words);
+#else
     std::ifstream line("/proc/self/cmdline", std::ios::binary);
+#endif
     for (std::string word; std::getline(line, word, '\0');)
         if (word == "--data-dir" && std::getline(line, word, '\0')) asked = fs::u8path(beside) / word;
 #endif
@@ -274,7 +284,13 @@ int bof3_started_with(const char *word) {
     for (int i = 1; i < __argc; ++i)
         if (__wargv ? std::filesystem::path(__wargv[i]) == word : !std::strcmp(__argv[i], word)) return 1;
 #else
+#if defined(__APPLE__)               /* no /proc there */
+    std::string words;
+    for (int i = 0; i < *_NSGetArgc(); ++i) words.append((*_NSGetArgv())[i]).push_back('\0');
+    std::istringstream line(words);
+#else
     std::ifstream line("/proc/self/cmdline", std::ios::binary);
+#endif
     for (std::string each; std::getline(line, each, '\0');)
         if (each == word) return 1;
 #endif
