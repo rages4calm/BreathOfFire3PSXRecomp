@@ -27,7 +27,7 @@ In the game they cost little: about 400 MB more memory, and on our PC no lower f
 ## What stays as it was
 
 - Movies.
-- For a moment, whatever the game is just fading in or out of colour.
+- Whatever the game is just darkening or fading. Many spells darken the place and the people for a few seconds: for that long they show the original pictures, and then the HD ones again.
 - With a hack or a translation: whatever it drew itself. Everything it left alone is HD.
 
 ## If you don't like them
