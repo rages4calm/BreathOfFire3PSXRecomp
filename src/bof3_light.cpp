@@ -35,12 +35,14 @@ extern "C" void gl_renderer_set_pgxp_depth(int on);
 
 namespace {
 
-constexpr uint32_t kMap = us(0x80104000), kCamera = us(0x801492E8), kArea = us(0x80143F00), kFlags = us(0x80144E88), kSceneMode = us(0x8014933B), kBuffer = us(0x80143D44);
+constexpr uint32_t kMap = us(0x80104000), kCamera = us(0x801492E8), kArea = us(0x80143F00), kFlags = us(0x80144E88), kSceneMode = us(0x8014933B), kWorldMap = us(0x80143F02), kBuffer = us(0x80143D44);
 
 struct Corner { float x, y, up, u, v; };
+constexpr int kOpen = 256;
 struct Mesh {
     std::vector<Corner> corners;                       /* triangles */
     std::vector<uint8_t> atlas;                        /* where a picture is solid */
+    std::vector<uint8_t> open;                         /* trees and open sky, kOpen by kOpen (open_air) */
     int side = 0;
     float to_sun[12] = {};                             /* a place on the map -> across, down and far in the sun's picture, 0 to 1 */
 };
@@ -61,6 +63,54 @@ Vec sun() {
     if (asked) std::sscanf(asked, "%lf,%lf", &turn, &low);
     turn *= 3.14159265 / 180; low *= 3.14159265 / 180;
     return {std::cos(turn) * std::cos(low), std::sin(turn) * std::cos(low), -std::sin(low)};
+}
+
+/* Places under the open sky by day. Everywhere else, in caves, houses, factories and at night, there is no sun. */
+constexpr uint8_t kOutside[] = {
+    0, 3, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 23, 29, 33, 35, 36, 37, 38, 42, 43, 45, 46, 47, 48, 49, 50, 51, 54, 55, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66,
+    67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 82, 87, 88, 91, 92, 93, 94, 95, 96, 97, 99, 100, 101, 104, 105, 110, 113, 114, 115, 116, 121, 122, 123, 124, 125, 126, 127, 128, 130,
+    131, 132, 133, 134, 138, 139, 143, 144, 145, 146, 150, 151, 152, 155, 156, 172, 187, 191, 193, 195, 196};
+
+/* Two bytes for every cell. First: how close together the trees stand; where there are many, a roof of leaves above the
+ * picture throws its shade. Second: 255 under the open sky. The rooms of a town lie on the map of the town, apart from its
+ * ground: a part that is much smaller than the largest is a room. */
+std::vector<uint8_t> open_air(const Bof3Scene &scene, int w, int h) {
+    std::vector<uint8_t> out((size_t)kOpen * kOpen * 2, 0);
+    const uint32_t area = psx_mod_read_half(kArea);
+    if (std::find(std::begin(kOutside), std::end(kOutside), area) == std::end(kOutside)) return out;
+    std::vector<int> part((size_t)kOpen * kOpen, 0), size{0};
+    for (const Bof3Piece &p : scene.pieces) part[(size_t)p.y * kOpen + p.x] = -1;
+    for (int start = 0; start < kOpen * h; ++start) {
+        if (part[(size_t)start] != -1) continue;
+        const int number = (int)size.size();
+        std::vector<int> next{start};
+        part[(size_t)start] = number;
+        size.push_back(0);
+        while (!next.empty()) {
+            const int x = next.back() % kOpen, y = next.back() / kOpen;
+            next.pop_back();
+            ++size.back();
+            for (int v = std::max(0, y - 1); v <= std::min(h - 1, y + 1); ++v) for (int u = std::max(0, x - 1); u <= std::min(w - 1, x + 1); ++u)
+                if (int &c = part[(size_t)v * kOpen + u]; c == -1) { c = number; next.push_back(v * kOpen + u); }
+        }
+    }
+    const int large = *std::max_element(size.begin(), size.end());
+    std::vector<float> trees((size_t)kOpen * kOpen, 0.0f);
+    constexpr int kReach = 13;
+    float by[2 * kReach + 1], all = 0;
+    for (int i = -kReach; i <= kReach; ++i) all += by[i + kReach] = std::exp(-i * i / 56.0f);
+    if (!(psx_mod_read_byte(kWorldMap) & 1))
+        for (const Bof3Piece &p : scene.pieces)
+            if (p.plant) for (int v = std::max(-kReach, -(int)p.y); v <= std::min(kReach, kOpen - 1 - p.y); ++v) for (int u = std::max(-kReach, -(int)p.x); u <= std::min(kReach, kOpen - 1 - p.x); ++u)
+                trees[(size_t)(p.y + v) * kOpen + (size_t)(p.x + u)] += by[v + kReach] * by[u + kReach] / (all * all);
+    for (size_t i = 0; i < part.size(); ++i) {
+        const float t = std::clamp((trees[i] - 0.015f) / 0.040f, 0.0f, 1.0f);
+        out[2 * i] = (uint8_t)std::lround(255 * t * t * (3 - 2 * t));
+        if (size[(size_t)part[i]] * 3 < large) continue;
+        const int x = (int)i % kOpen, y = (int)i / kOpen;       /* and a cell around it: corners stand out */
+        for (int v = std::max(0, y - 1); v <= std::min(kOpen - 1, y + 1); ++v) for (int u = std::max(0, x - 1); u <= std::min(kOpen - 1, x + 1); ++u) out[2 * ((size_t)v * kOpen + (size_t)u) + 1] = 255;
+    }
+    return out;
 }
 
 Mesh make() {
@@ -110,6 +160,7 @@ Mesh make() {
         }
         for (int i : {0, 1, 2, 1, 3, 2}) m.corners.push_back(c[i]);
     }
+    m.open = open_air(scene, w, h);
     if (std::getenv("BOF3_LIGHT_LOG")) { int n = 0; for (const auto &p : scene.pieces) n += p.plant; std::printf("light: %zu pieces, %d plants, %zu textures, side %d\n", scene.pieces.size(), n, scene.textures.size(), m.side); std::fflush(stdout);
         if (FILE *f = std::fopen("light_atlas.pgm", "wb")) { std::fprintf(f, "P5 %d %d 255\n", m.side, m.side); std::fwrite(m.atlas.data(), 1, m.atlas.size(), f); std::fclose(f); }
         if (FILE *f = std::fopen("light_mesh.txt", "w")) { for (const Corner &c : m.corners) std::fprintf(f, "%g %g %g %g %g\n", c.x, c.y, c.up, c.u, c.v); std::fclose(f); }
@@ -140,7 +191,7 @@ Mesh make() {
 #define DECLARE(type, name) type p_##name = nullptr;
 GL_FUNCTIONS(DECLARE)
 
-struct Gl { GLuint program = 0, vao = 0, buffer = 0, frame = 0, depth = 0, atlas = 0; GLint to_sun = -1; unsigned drawn = 0, context = 0; bool failed = false; int side = 4096; } s_gl;
+struct Gl { GLuint program = 0, vao = 0, buffer = 0, frame = 0, depth = 0, atlas = 0, open = 0; GLint to_sun = -1; unsigned drawn = 0, context = 0; bool failed = false; int side = 4096; } s_gl;
 
 void prepare() {
     bool ok = true;
@@ -158,13 +209,18 @@ void prepare() {
     p_glLinkProgram(s_gl.program);
     s_gl.to_sun = p_glGetUniformLocation(s_gl.program, "s");
     p_glGenVertexArrays(1, &s_gl.vao); p_glGenBuffers(1, &s_gl.buffer); p_glGenFramebuffers(1, &s_gl.frame);
-    glGenTextures(1, &s_gl.depth); glGenTextures(1, &s_gl.atlas);
+    glGenTextures(1, &s_gl.depth); glGenTextures(1, &s_gl.atlas); glGenTextures(1, &s_gl.open);
 }
 
 void draw_sun(const Mesh &m) {
     glBindTexture(GL_TEXTURE_2D, s_gl.atlas);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1); glPixelStorei(GL_UNPACK_ROW_LENGTH, 0); p_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, m.side, m.side, 0, GL_RED, GL_UNSIGNED_BYTE, m.atlas.data());
+    glBindTexture(GL_TEXTURE_2D, s_gl.open);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RG8, kOpen, kOpen, 0, GL_RG, GL_UNSIGNED_BYTE, m.open.data());
+    for (const GLenum way : {GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER}) glTexParameteri(GL_TEXTURE_2D, way, GL_LINEAR);
+    for (const GLenum way : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T}) glTexParameteri(GL_TEXTURE_2D, way, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, s_gl.atlas);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     p_glBindVertexArray(s_gl.vao); p_glBindBuffer(GL_ARRAY_BUFFER, s_gl.buffer);
@@ -198,7 +254,8 @@ void draw_sun(const Mesh &m) {
 }
 
 unsigned sun_picture(const char *name, int, int, void *) {
-    if (std::strcmp(name, "sun") || s_gl.failed) return 0;
+    const bool open = !std::strcmp(name, "open");
+    if ((!open && std::strcmp(name, "sun")) || s_gl.failed) return 0;
     if (const unsigned now = psx_host_gl_context_number(); now != s_gl.context) { s_gl = {}; s_gl.context = now; }
     std::lock_guard<std::mutex> hold(s_lock);
     if (s_mesh.corners.empty()) return 0;
@@ -210,7 +267,7 @@ unsigned sun_picture(const char *name, int, int, void *) {
         draw_sun(s_mesh);
         s_gl.drawn = s_made;
     }
-    return s_gl.depth;
+    return open ? s_gl.open : s_gl.depth;
 }
 
 /* ---- the camera of this picture ---- */

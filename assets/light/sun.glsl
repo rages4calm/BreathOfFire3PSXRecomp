@@ -20,7 +20,8 @@ void main() {
     float sx = abs(gr - gl) < tol ? 0.5 * (gr + gl) : abs(gr) < abs(gl) ? gr : gl, sy = abs(gb - gt) < tol ? 0.5 * (gb + gt) : abs(gb) < abs(gt) ? gb : gt;
     vec3 n = normalize(cross(place(v_uv + wy, 1.0 / (i0 + sy)) - p, place(v_uv + wx, 1.0 / (i0 + sx)) - p));
     float level = min(abs(r0 - sz), abs(l0 - sz));
-    float flat_ = step(level, 0.05) * smoothstep(0.30, 0.18, abs(n.z));   /* trees and characters: upright pictures that face the camera */
+    float flat_ = step(level, 1.0) * smoothstep(0.30, 0.18, abs(n.z));   /* trees and characters: upright pictures that face the camera */
+    vec2 sky_ = texture(u_open, (p.xy + 64.0) / 32768.0).rg;        /* trees near, open sky */
     float per = 1.0 / length(u_shade2.xyz), a = noise(gl_FragCoord.xy) * 6.2831853;
 
     /* leaves move a little */
@@ -28,11 +29,11 @@ void main() {
     q.xy += 5.0 * vec2(sin(u_time * 0.9 + p.x * 0.011 + p.y * 0.007), cos(u_time * 0.7 + p.y * 0.013));
     vec3 s = to_sun(q);
     vec2 wide = vec2(length(u_shade0.xyz), length(u_shade1.xyz)) * mix(6.0, 26.0, flat_);
-    float light = 0.0;
+    float light = 0.0, near = mix(22.0, 9.0, clamp(dot(n, -u_sun.xyz) * 1.4, 0.0, 1.0));      /* a slanting piece needs more room before it shades itself */
     for (int i = 0; i < 24; ++i) {
         float r = sqrt((float(i) + 0.5) / 24.0), t = float(i) * 2.3999632 + a;
         float behind = (s.z - texture(u_sunmap, s.xy + r * wide * vec2(cos(t), sin(t))).r) * per;
-        light += mix(max(step(behind, 26.0), smoothstep(1150.0, 1500.0, behind)), max(exp(-max(behind - 6.0, 0.0) * 0.012), smoothstep(1150.0, 1500.0, behind)), flat_);
+        light += mix(max(step(behind, near), smoothstep(1150.0, 1500.0, behind)), max(exp(-max(behind - 6.0, 0.0) * 0.012), smoothstep(1150.0, 1500.0, behind)), flat_);
     }
     light /= 24.0;
     /* characters are not in the sun's picture: each stands as an upright card that is turned to the sun, in the shape it has on the screen */
@@ -67,9 +68,9 @@ void main() {
         leaf += amp * mix(mix(h4.x, h4.y, f0.x), mix(h4.z, h4.w, f0.x), f0.y);
         amp *= 0.55; g = mat2(1.6, 1.2, -1.2, 1.6) * g + 7.3;
     }
-    light *= mix(0.22, 1.0, smoothstep(0.42, 0.54, leaf));
+    light *= mix(1.0, mix(0.22, 1.0, smoothstep(0.42, 0.54, leaf)), sky_.r);
     float nl = mix(clamp(dot(n, -u_sun.xyz) * 1.25, 0.0, 1.0), 0.82, flat_);
-    light *= mix(0.35, 1.0, nl);
+    light = max(light * mix(0.35, 1.0, nl), 0.14 * flat_);          /* people in the shade stay easy to see */
 
     /* where two things meet it is darker */
     float dark = 0.0, reach = 70.0, uvr = reach / (sz * u_proj.x);
@@ -101,9 +102,11 @@ void main() {
     if (float(VIEW) == 5.0) { o = vec4(vec3(air), 1.0); return; }
     vec3 l = pow(c, vec3(2.2));
     vec3 sun = vec3(1.85, 1.38, 0.80), sky = vec3(0.17, 0.25, 0.43);
+    vec3 inside = l * mix(1.0, dark, 0.75);      /* no sun here: only darker in the corners */
     l *= sky * dark + sun * light * mix(1.0, dark, 0.5);
-    l += vec3(1.0, 0.84, 0.56) * 0.020 * air * air;
+    l += vec3(1.0, 0.84, 0.56) * 0.014 * air * air * smoothstep(0.02, 0.30, max(c.r, max(c.g, c.b)));      /* the black rim of a map stays black */
     l *= 1.12;
     l = l * (1.0 + l * 0.10) / (1.0 + 0.38 * l);
+    l = mix(inside, l, sky_.g);
     o = vec4(pow(clamp(l, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
 }
