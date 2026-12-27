@@ -33,7 +33,10 @@ else()
     set(MBEDCRYPTO_LIBRARY mbedcrypto CACHE STRING "" FORCE)
     set(HAVE_MBEDTLS_DES_CRYPT_ECB 1 CACHE INTERNAL "")   # not built yet when curl would test for it
     set(CURL_CA_BUNDLE none CACHE STRING "" FORCE)
-    if(ANDROID)
+    if(APPLE)                                     # one file there, not a folder
+        set(CURL_CA_BUNDLE /etc/ssl/cert.pem CACHE STRING "" FORCE)
+        set(CURL_CA_PATH none CACHE STRING "" FORCE)
+    elseif(ANDROID)
         set(CURL_CA_PATH /system/etc/security/cacerts CACHE STRING "" FORCE)
     else()
         set(CURL_CA_PATH /etc/ssl/certs CACHE STRING "" FORCE)

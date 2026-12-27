@@ -41,6 +41,12 @@
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#elif defined(__APPLE__)
+#include <csignal>
+#include <crt_externs.h>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #endif
 
 namespace {
@@ -293,6 +299,33 @@ void speaker() {
     }
     lock.unlock();
     if (spoke) tell("", {});
+}
+#elif defined(__APPLE__)
+/* The Mac's own voice, through its say command. A new text, or the end of the game, stops the one before. */
+void speaker() {
+    const char *driver = std::getenv("SDL_AUDIODRIVER");
+    const bool quiet = driver && !std::strcmp(driver, "dummy");
+    pid_t child = 0;
+    std::unique_lock<std::mutex> lock(s_lock);
+    for (;;) {
+        s_wake.wait(lock, [] { return s_quit || !s_queue.empty(); });
+        std::string text;
+        if (!s_quit) { text = std::move(s_queue.front()); s_queue.pop_front(); }
+        const bool quit = s_quit;
+        const Settings settings = s_settings;
+        lock.unlock();
+        if (child) { kill(child, SIGTERM); waitpid(child, nullptr, 0); child = 0; }
+        if (quit) return;
+        if (!text.empty() && !quiet) {
+            const std::string rate = std::to_string(175 + settings.rate * 12);
+            char volume[32];
+            std::snprintf(volume, sizeof volume, "[[volm %.2f]] ", settings.volume / 100.0);
+            text.insert(0, volume);
+            const char *argv[] = {"/usr/bin/say", "-r", rate.c_str(), "--", text.c_str(), nullptr};
+            if (posix_spawn(&child, argv[0], nullptr, nullptr, const_cast<char *const *>(argv), *_NSGetEnviron())) child = 0;
+        }
+        lock.lock();
+    }
 }
 #else
 void speaker() {}

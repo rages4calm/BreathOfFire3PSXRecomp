@@ -36,8 +36,10 @@ set_property(SOURCE src/bof3_options.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${
 
 # SDL3.dll for the launcher. The game has SDL3 inside its own program, so the launcher's Controller page would find no
 # SDL3 and list no controller. This puts that same SDL3 into a DLL beside the game.
-get_target_property(_sdl3 SDL3::SDL3-static IMPORTED_LOCATION)
-if(NOT _sdl3)
+if(WIN32)
+    get_target_property(_sdl3 SDL3::SDL3-static IMPORTED_LOCATION)
+endif()
+if(WIN32 AND NOT _sdl3)
     get_target_property(_sdl3 SDL3::SDL3-static IMPORTED_LOCATION_RELEASE)
 endif()
 if(WIN32 AND _sdl3 AND NOT TARGET SDL3::SDL3-shared)

@@ -88,7 +88,7 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 | **Windows 10 and 11** (64-bit) | **Yes** | [Quick start](#quick-start) |
 | **Linux** (64-bit), Steam Deck | **Yes, new** | It starts on six distributions in our tests, and players have it running. A Steam Deck has not been tried yet: [docs/LINUX.md](docs/LINUX.md) |
 | **Android 8 or newer** (64-bit ARM) | **Yes, new: please test** | Players have it running on their phones; we ourselves can only try it in an emulator: [speed, settings, mods, languages](#android) |
-| **Mac** | **No** | |
+| **Mac** (Apple silicon) | **Build it yourself** | No download, and no Companion: [docs/MAC.md](docs/MAC.md) |
 | **Widescreen** 16:9, 21:9, 32:9, 48:9 | **Yes** | Page **Picture** |
 | **Definitive Edition's changes**, one by one | **Yes, built in** | 14 switches on the page **Definitive** |
 | **Whole hacks**, such as Definitive Edition 1.5 or Path of a Goddess 2.0 | **Yes** | Your own download, on **Hacks & languages** |
@@ -413,7 +413,7 @@ interpreter, and the console's picture and sound chips are recreated in software
 
 **The sound crackles.** Choose a longer **Sound delay** on the page **Sound**.
 
-**Is there a version for Android, Mac or Steam Deck?** Android: yes, with touch controls: [what to know first](#android). The Linux version is for the Steam Deck too, but nobody has tried it on one yet. There is none for Mac.
+**Is there a version for Android, Mac or Steam Deck?** Android: yes, with touch controls: [what to know first](#android). The Linux version is for the Steam Deck too, but nobody has tried it on one yet. For the Mac there is no download, but you can [build it yourself](docs/MAC.md).
 
 **How do I update?** Companion, **Updates**. Or unzip the new version over the old one. Saves and settings stay. On Android, download the new APK from the [releases page](https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/latest) and install it over the old one; the app up to 1.0.0 does not find updates by itself.
 
@@ -510,7 +510,7 @@ where you were and paste it. Folder names, room and slot names are taken out, an
 
 ## All documents
 
-[Every setting](docs/SETTINGS.md) · [Cheats](docs/CHEATS.md) · [Linux](docs/LINUX.md) · [Android](docs/ANDROID.md) · [Randomizer](docs/RANDOMIZER.md) · [Archipelago](docs/ARCHIPELAGO.md) ·
+[Every setting](docs/SETTINGS.md) · [Cheats](docs/CHEATS.md) · [Linux](docs/LINUX.md) · [Mac](docs/MAC.md) · [Android](docs/ANDROID.md) · [Randomizer](docs/RANDOMIZER.md) · [Archipelago](docs/ARCHIPELAGO.md) ·
 [RetroAchievements](docs/RETROACHIEVEMENTS.md) · [Stats and timer](docs/STATS.md) · [Read aloud](docs/READ_ALOUD.md) · [New graphics](docs/GRAPHICS.md) · [HD pictures](docs/HD.md) · [Music packs](docs/MUSIC.md) · [Picture packs](docs/PICTURES.md) ·
 [Changes in each version](CHANGELOG.md)
 

@@ -23,6 +23,9 @@
 #else
 #include <unistd.h>
 #endif
+#if defined(__APPLE__)
+#include <crt_externs.h>
+#endif
 
 namespace {
 namespace fs = std::filesystem;
@@ -100,13 +103,21 @@ void bof3_other_disc() {
         std::_Exit((int)result);
 #else
         std::vector<std::string> words;
+#if defined(__APPLE__)               /* no /proc there */
+        for (int i = 0; i < *_NSGetArgc(); ++i) words.push_back((*_NSGetArgv())[i]);
+#else
         std::ifstream line("/proc/self/cmdline", std::ios::binary);
         for (std::string word; std::getline(line, word, '\0');) words.push_back(word);
+#endif
         fs::path disc;
         for (size_t i = 1; i + 1 < words.size(); ++i) if (words[i] == "--disc") disc = words[i + 1];
         if (disc.empty()) return;
         const char *const name = program_for(disc);
+#if defined(__APPLE__)
+        const fs::path other = fs::u8path(bof3_program_folder()) / (name ? name : "");
+#else
         const fs::path other = fs::read_symlink("/proc/self/exe").parent_path() / (name ? name : "");
+#endif
         if (!name || !fs::exists(other)) return;
         words[0] = other.string();
         std::vector<char *> list;
