@@ -1,6 +1,8 @@
 /* Written by tools/make_region_map.py: an address of the American game, and where the same lies in the German one. */
 {0x80010000, 0x80010000},
 {0x80010004, 0x80010004},
+{0x80033800, 0x80033800},
+{0x80037800, 0x80037800},
 {0x80096B7C, 0x80096B7C},
 {0x80096CC8, 0x80096CC8},
 {0x80097844, 0x80097844},
