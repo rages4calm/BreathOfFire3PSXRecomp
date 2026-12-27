@@ -66,7 +66,7 @@ public sealed class HdPictures
                 stop.ThrowIfCancellationRequested();
                 progress?.Report(new(TrF($"{done} of {names.Length} parts of the game. You can stop and go on later."), (double)done / names.Length));
                 var units = new List<Unit>();
-                for (long dots = 0; at < left.Length && dots < 3_000_000;)
+                for (long dots = 0; at < left.Length && dots < 3_000_000 && units.Count < 16;)
                 {
                     var some = left.Skip(at).Take(2).AsParallel().AsOrdered().WithDegreeOfParallelism(Threads).Select(name => HdSource.Read(files, name, this)).ToArray();
                     at += some.Length;

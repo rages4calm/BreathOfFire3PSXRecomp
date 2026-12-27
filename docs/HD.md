@@ -1,6 +1,6 @@
 # HD pictures
 
-People, monsters, bosses, dragons, places (with their moving water and lava), faces, menus, letters and the title screen with four times the detail in each direction. They are made on your own PC from your own disc: no pictures come with the game, and none are downloaded.
+People, monsters, bosses, dragons, places (with their moving water and lava, and the things that stand about in them), faces, spells, menus, letters and the title screen with four times the detail in each direction. They are made on your own PC from your own disc: no pictures come with the game, and none are downloaded.
 
 **For Windows and Linux.** The app for Android does not have it.
 
@@ -12,7 +12,7 @@ People, monsters, bosses, dragons, places (with their moving water and lava), fa
 
 You do this once. An update of the game keeps them.
 
-**Made them with version 0.9.0?** Press **Make the HD pictures** once more. Only the new ones are made: the menus, the letters and the title screen, in a few minutes.
+**Made them with version 0.9.0?** Press **Make the HD pictures** once more. Only the new ones are made, in a few minutes: the menus, the letters, the title screen, the spells and the sparks of every hit, things that stand about on the maps, and the bosses that glow.
 
 ## What you need
 
@@ -26,8 +26,8 @@ In the game they cost little: about 400 MB more memory, and on our PC no lower f
 
 ## What stays as it was
 
-- Movies, and the effects of spells.
-- Some small things that move, such as mine carts and crystals, and the fishing game.
+- Movies.
+- For a moment, whatever the game is just fading in or out of colour.
 - With a hack or a translation: whatever it drew itself. Everything it left alone is HD.
 
 ## If you don't like them

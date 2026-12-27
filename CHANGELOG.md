@@ -10,7 +10,7 @@
 - **Wind in the trees.** Trees and bushes sway a little. Works with the original pictures too, and on Android.
 - The first three are for Windows and Linux. The grass, the water and the sunlight need **Steady 3D** and a good graphics card.
 
-**HD pictures: now the menus, the letters and the title screen too.** They were still made of large dots.
+**HD pictures: now the menus, the letters, the title screen and the spells too,** the sparks of every hit, and what was missing on the maps: carts, wheels, machines and other things that stand about, and the bosses that glow (Myria, Garr, Amalgam).
 
 - Did you make the HD pictures with 0.9.0? Press **Make the HD pictures** once more. Only the new ones are made, in a few minutes.
 

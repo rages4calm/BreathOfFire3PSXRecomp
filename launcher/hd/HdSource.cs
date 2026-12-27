@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 /// <summary>Finds the pictures in the game's files, and cuts the enlarged ones into the pieces the game loads, under the names the toolkit looks for.</summary>
 internal static class HdSource
 {
-    private const string Faces = "BIN/ETC/STATUS.EMI", Screens = "Screen ";
+    private const string Faces = "BIN/ETC/STATUS.EMI", Screens = "Screen ", Things = "Things of ", Spells = "Effects of ", Fights = "BIN/BATTLE/BATTLE.EMI", Sparks = "BIN/BATTLE/BATL_SE.EMI";
 
     /// <summary>What there is to do, faces and party first: a run that is stopped early then has what is seen most.</summary>
     public static IEnumerable<string> Units(HdDisc disc) => disc.Names
@@ -12,17 +12,25 @@ internal static class HdSource
         .Where(name => !Regex.IsMatch(name, @"/DRG\d\d_0[1-9]"))                  // the same dragons again, for another place in memory
         .OrderBy(name => name == Faces ? 0 : name.StartsWith("BIN/PLCHAR", StringComparison.Ordinal) ? 1 : name.StartsWith("BIN/BPLCHAR", StringComparison.Ordinal) ? 2 : 3).ThenBy(name => name, StringComparer.Ordinal)
         .SelectMany(name => name.StartsWith("BIN/BPLCHAR/DRG", StringComparison.Ordinal) ? Enumerable.Range(0, 8).Select(set => $"{name}#{set}") : new[] { name })
-        .SelectMany(name => name == Faces ? new[] { name }.Concat(Sheets.Select((_, i) => $"{Screens}{i + 1}")) : new[] { name });
+        .SelectMany(name => name == Faces ? new[] { name }.Concat(Sheets.Select((_, i) => $"{Screens}{i + 1}"))
+            : name.Contains("/AREA", StringComparison.Ordinal) ? new[] { name, Things + name }.Concat(Enumerable.Range(0, Pulses.Where(each => each.Place == Place(name)).Sum(each => each.Steps.Length)).Select(step => $"{Things}{name}#{step}")) : new[] { name })
+        .Concat(disc.Names.Where(name => name == Sparks || Regex.IsMatch(name, @"^BIN/BMAGIC/[A-Z0-9_]+\.EMI$")).OrderBy(name => name, StringComparer.Ordinal).Select(name => Spells + name));
+
+    private static int Place(string name) => name.IndexOf("/AREA", StringComparison.Ordinal) is var at and > 0 ? int.Parse(name.AsSpan(at + 5, 3)) : -1;
 
     public static HdPictures.Unit Read(HdDisc disc, string name, HdPictures pack)
     {
         var unit = new HdPictures.Unit(name, new(), new());
         if (name.StartsWith(Screens, StringComparison.Ordinal)) { Screen(disc, Sheets[int.Parse(name[Screens.Length..]) - 1], unit, pack); return unit; }
+        if (name.StartsWith(Spells, StringComparison.Ordinal)) { Effects(disc, name[Spells.Length..], unit, pack); return unit; }
+        // Added after 0.9.0, and a part of their own: who has the pictures already then only waits for these.
+        var things = name.StartsWith(Things, StringComparison.Ordinal);
+        if (things) name = name[Things.Length..];
         var (file, set) = name.IndexOf('#') is var at and > 0 ? (name[..at], name[at + 1] - '0') : (name, -1);
         var parts = HdDisc.Parts(disc.Get(file)!);
         if (name == Faces) Portraits(parts, unit, pack);
         else if (name.Contains("CHAR/", StringComparison.Ordinal)) Party(parts, set, unit, pack);
-        else { var area = new Area(parts); People(area, unit, pack); Ground(area, unit, pack, name.Contains("/AREA", StringComparison.Ordinal) ? int.Parse(name.Substring(name.IndexOf("/AREA", StringComparison.Ordinal) + 5, 3)) : -1); }
+        else { var area = new Area(parts); if (!things || set >= 0) People(area, unit, pack, things ? Place(name) : -1, set); if (set < 0) Ground(area, unit, pack, Place(name), things); }
         return unit;
     }
 
@@ -35,7 +43,8 @@ internal static class HdSource
     private sealed class Area
     {
         public readonly ushort[] Memory = new ushort[1024 * 512], Colours = new ushort[32 * 256];
-        public readonly byte[]? Map, Figures, Cast;
+        public readonly byte[]? Map, Figures, Cast, Program;
+        public readonly uint ProgramAt;
 
         public Area(List<HdDisc.Part> parts)
         {
@@ -46,6 +55,7 @@ internal static class HdSource
                 else if (address == 0x80104000) Map = data;
                 else if (address == 0x800d3800) Figures = data;
                 else if (address == 0x800e3800) Cast = data;
+                else if (address is >= 0x801e0000 and < 0x80200000) (Program, ProgramAt) = (data, address);
         }
 
         /// <summary>Where in the colours a part belongs, or -1. The Japanese game keeps them 0x8000 lower.</summary>
@@ -87,6 +97,7 @@ internal static class HdSource
         public required byte[] Dots;                                        // one byte a dot
         public required int Width, Height, PieceWidth, PieceHeight;
         public required ushort[] Colours;
+        public int Bits = 8;
         public required Func<int, int, byte[]> Source;                      // the words of a piece, as the game loads it
         public readonly List<(byte[] Rgba, int Width, int Height, int[] Body, int[] Edge)> Frames = new();
         public readonly Dictionary<(int, int), string[]> Names = new();
@@ -108,9 +119,9 @@ internal static class HdSource
             if (Names.TryGetValue(piece, out var names)) return names;
             var seen = Colours.Select(c => c > 0 ? (ushort)(c | 0x8000) : c).ToArray();
             string source = Xxh3.Name(Source(piece.X, piece.Y)), own = Xxh3.Name(Bytes(Colours)), see = Xxh3.Name(Bytes(seen));
-            var end = $"-{PieceWidth / 2}x{PieceHeight}-0-0-{PieceWidth}x{PieceHeight}-P0-{Colours.Length - 1}.png";
+            var end = $"-{PieceWidth * Bits / 16}x{PieceHeight}-0-0-{PieceWidth}x{PieceHeight}-P0-{Colours.Length - 1}.png";
             // Drawn solid, drawn see-through as a whole, and drawn with only the marked colours see-through.
-            return Names[piece] = new[] { $"texupload-P8-{source}-{own}{end}", $"texupload-P8-{source}-{see}{end}", $"texupload-STP8-{source}-{see}{end}", $"texupload-STP8-{source}-{own}{end}" };
+            return Names[piece] = new[] { $"texupload-P{Bits}-{source}-{own}{end}", $"texupload-P{Bits}-{source}-{see}{end}", $"texupload-STP{Bits}-{source}-{see}{end}", $"texupload-STP{Bits}-{source}-{own}{end}" };
         }
     }
 
@@ -284,7 +295,8 @@ internal static class HdSource
     }
 
     /// <summary>Everybody who stands in an area, and the monsters met there.</summary>
-    private static void People(Area area, HdPictures.Unit unit, HdPictures pack)
+    /// <param name="pulse">A place's number: then only the figures there whose colours keep moving, after so many <paramref name="step"/>s.</param>
+    private static void People(Area area, HdPictures.Unit unit, HdPictures pack, int pulse, int step)
     {
         if (area.Figures is not { } data || area.Cast is not { } cast) return;
         var dots = new byte[2048 * 512];
@@ -298,22 +310,56 @@ internal static class HdSource
             if (colours * size + size > area.Colours.Length) continue;
             var palette = area.Colours.AsSpan(colours * size, size).ToArray();
             if (palette.All(c => c == 0)) continue;
-            var key = Xxh3.Name(Bytes(palette));
-            if (!groups.TryGetValue(key, out var group))
-                groups[key] = group = new() { Dots = dots, Width = 2048, Height = 512, PieceWidth = 64, PieceHeight = 32, Colours = palette, Source = (x, y) => area.Words(x * 32, y * 32, 32, 32) };
-            try
+            foreach (var now in pulse < 0 ? new[] { palette } : Pulse(palette, pulse, kind, colours, step))
             {
-                var start = I32(data, 4 * bank);
-                var seen = new HashSet<int>();
-                for (int slot = 0, slots = U16(data, start) / 2; slot < slots; slot++)
-                {
-                    var list = start + U16(data, start + 2 * slot);
-                    if (data[list + 1] <= 64 && seen.Add(list)) Frames(group, data, list, page % 16 * 128, page / 16 * 256 + down, seen, pack);
-                }
+                var key = Xxh3.Name(Bytes(now));
+                if (!groups.TryGetValue(key, out var group))
+                    groups[key] = group = new() { Dots = dots, Width = 2048, Height = 512, PieceWidth = 64, PieceHeight = 32, Colours = now, Source = (x, y) => area.Words(x * 32, y * 32, 32, 32) };
+                Lists(group, data, bank, page % 16 * 128, page / 16 * 256 + down, pack);
             }
-            catch (Exception error) when (error is IndexOutOfRangeException or ArgumentOutOfRangeException) { }     // a list that is no list: those figures stay as they are
         }
         foreach (var group in groups.Values) Hand(group, unit, pack);
+    }
+
+    /// <summary>
+    /// Five figures glow: every few frames the game copies other colours of theirs over some of them. Each row: the place, the kind
+    /// and number of the figure's colours, and the copies in their order (to, from, how many). Together they are Amalgam, Garr with
+    /// his power let go, Myria in her room and before the last fight, and Myria in that fight.
+    /// </summary>
+    private static readonly (int Place, int Kind, int Colours, (int To, int From, int Count)[] Steps)[] Pulses =
+    {
+        (28, 1, 17, Glow(24, 32, 7, 12).Prepend((1, 132, 30)).Append((1, 102, 30)).ToArray()),
+        (85, 4, 33, Glow(33, 42, 9, 9)), (174, 4, 34, Glow(8, 32, 7, 9)), (198, 4, 35, Glow(8, 32, 7, 9)), (198, 4, 35, Glow(8, 33, 7, 7)),
+        (198, 1, 16, new[] { (120, 208, 8), (120, 168, 8), (120, 216, 8), (120, 160, 8) }),
+    };
+    private static (int To, int From, int Count)[] Glow(int to, int from, int count, int steps) => Enumerable.Range(0, steps).Select(i => (to, from + i * count, count)).ToArray();
+
+    private static IEnumerable<ushort[]> Pulse(ushort[] palette, int place, int kind, int colours, int wanted)
+    {
+        foreach (var each in Pulses.Where(each => each.Place == place))
+        {
+            var now = (ushort[])palette.Clone();
+            foreach (var (to, from, count) in each.Steps)
+            {
+                if (each.Kind == kind && each.Colours == colours) { Array.Copy(now, from, now, to, count); if (wanted == 0) yield return now; }
+                if (--wanted < 0) yield break;
+            }
+        }
+    }
+
+    private static void Lists(Group group, byte[] data, int bank, int left, int top, HdPictures pack)
+    {
+        try
+        {
+            var start = I32(data, 4 * bank);
+            var seen = new HashSet<int>();
+            for (int slot = 0, slots = U16(data, start) / 2; slot < slots; slot++)
+            {
+                var list = start + U16(data, start + 2 * slot);
+                if (data[list + 1] <= 64 && seen.Add(list)) Frames(group, data, list, left, top, seen, pack);
+            }
+        }
+        catch (Exception error) when (error is IndexOutOfRangeException or ArgumentOutOfRangeException) { }     // a list that is no list: those figures stay as they are
     }
 
     private static void Frames(Group group, byte[] data, int list, int left, int top, HashSet<int> seen, HdPictures pack)
@@ -406,12 +452,108 @@ internal static class HdSource
         return new() { Dots = dots, Width = 256, Height = height, PieceWidth = 256, PieceHeight = height, Colours = palette, Source = (_, _) => dots };
     }
 
+    // ---- spells and blows ----
+
+    /// <summary>
+    /// A spell's colours as they are, and as most spells change them before they use them: all marked as see-through,
+    /// the first one too, left as it was, or emptied.
+    /// </summary>
+    private static IEnumerable<ushort[]> Forms(ushort[] own)
+    {
+        ushort[] marked = own.Select(c => (ushort)(c | 0x8000)).ToArray();
+        ushort[] With(ushort first, ushort[] rest) { var all = (ushort[])rest.Clone(); all[0] = first; return all; }
+        return new[] { own, With(0, own), With(0, marked), With(own[0], marked), marked }.DistinctBy(all => Xxh3.Name(Bytes(all)));
+    }
+
+    /// <summary>
+    /// A spell brings one or two sheets and their colours: whole pictures such as water and fire, and often a list of frames put
+    /// together from pieces, like a figure. A sheet 128 words wide has 256 colours, a narrower one 16, of which the first three rows are used.
+    /// </summary>
+    private static void Effects(HdDisc disc, string file, HdPictures.Unit unit, HdPictures pack)
+    {
+        if (disc.Get("BIN/ETC/FIRST.EMI") is not { } first || disc.Get(file) is not { } own) return;
+        List<HdDisc.Part> common = HdDisc.Parts(first), parts = HdDisc.Parts(own);
+        var sheets = parts.Where(part => part.Type == 3).ToArray();
+        if (sheets.Length == 0) return;
+        var blows = file == Sparks;
+        // The sparks of a blow: their sheet is in one file, their frames and colours in another.
+        if (blows && disc.Get(Fights) is { } fights) parts = HdDisc.Parts(fights).Where(part => part.Type == 0).Concat(parts).ToList();
+        var area = new Area(common.Where(part => blows || part.Type == 0).Concat(parts).ToList());
+        var frames = parts.FirstOrDefault(part => part.Type == 0 && part.Address == (blows ? 0x800f0800 : 0x800c3800))?.Data;
+        Group Pieces(bool few, ushort[] colours)
+        {
+            int each = few ? 4 : 2, wide = 1024 * each;
+            var dots = new byte[wide * 512];
+            for (var i = 0; i < dots.Length; i++) dots[i] = (byte)(area.Memory[i / each] >> (16 / each * (i % each)) & (few ? 15 : 255));
+            return new() { Dots = dots, Width = wide, Height = 512, PieceWidth = 32 * each, PieceHeight = 32, Bits = few ? 4 : 8, Colours = colours, Source = (x, y) => area.Words(x * 32, y * 32, 32, 32) };
+        }
+        if (blows)
+        {
+            if (frames is null) return;
+            foreach (var row in Rows(432, 8)) { var blow = Pieces(true, area.Colours.AsSpan(row * 16, 16).ToArray()); Lists(blow, frames, 0, 832 * 4, 256, pack); Hand(blow, unit, pack); }
+            var state = Pieces(true, area.Colours.AsSpan(255 * 16, 16).ToArray());                                  // what shows that somebody is poisoned, asleep...
+            Lists(state, frames, 1, 320 * 4, 240, pack);
+            Hand(state, unit, pack);
+            return;
+        }
+        var rows = parts.Where(part => part.Type == 0).Select(part => Area.ColoursAt(part.Address)).Where(at => at >= 0).Select(at => at / 32).Distinct().ToArray();
+        if (rows.Length == 0) return;
+        static (int X, int Y, int Wide, int High) Lies(HdDisc.Part part)
+        {
+            int across = Math.Max(1, (int)(part.Address >> 8 & 63)), count = part.Data.Length / 2048;
+            return ((int)(part.Address >> 24 & 63) * 32, (int)(part.Address >> 16 & 31) * 32, Math.Min(across, count) * 32, (count + across - 1) / across * 32);
+        }
+        int[] Sets(bool few) => few ? rows.SelectMany(row => Rows(row, 3)).ToArray() : rows;
+        if (frames is not null)
+        {
+            var main = sheets.Select(Lies).OrderBy(each => each.X == 832 ? 0 : 1).First();
+            var few = main.Wide < 128;
+            foreach (var row in Sets(few))
+            {
+                var plain = area.Colours.AsSpan(row * 16, few ? 16 : 256).ToArray();
+                if (plain.Distinct().Count() < 3) continue;
+                var known = new HashSet<string>();
+                foreach (var colours in Forms(plain))
+                {
+                    if (colours[0] != 0 && plain[0] == 0 || !known.Add(Xxh3.Name(Bytes(colours)))) continue;
+                    known.Add(Xxh3.Name(Bytes(colours.Select(c => c > 0 ? (ushort)(c | 0x8000) : c).ToArray())));     // comes with it
+                    var group = Pieces(few, colours);
+                    for (var bank = 0; bank < I32(frames, 0) / 4; bank++) Lists(group, frames, bank, main.X * (few ? 4 : 2), 256, pack);
+                    Hand(group, unit, pack);
+                }
+            }
+        }
+        // The rest of the sheets, once the frames are in place: what those have made stays.
+        for (var i = 0; i < sheets.Length; i++)
+        {
+            var (x, y, wide, high) = Lies(sheets[i]);
+            var few = wide < 128;
+            var later = sheets.Skip(i + 1).Select(Lies).ToArray();
+            Sheet(area, new(file, x, y, wide, high, few, few && x == 896 ? Windows.Concat(Sets(few)).ToArray() : Sets(few)), unit, pack,
+                (bx, by) => !later.Any(over => x + bx >= over.X && x + bx < over.X + over.Wide && y + by >= over.Y && y + by < over.Y + over.High), forms: true);
+        }
+        var steps = unit.Finish.ToArray();                                  // one after the other: the frames first
+        unit.Finish.Clear();
+        unit.Finish.Add(() => { foreach (var step in steps) step(); });
+    }
+
     // ---- places ----
 
     private static readonly int[] Tops = { 0, 63, 0, 63, 0, 31, 32, 63, 80, 143, 32, 63, 80, 143, 0, 63, 0, 31 }, Bottoms = { 31, 32, 31, 32, 15, 16, 47, 48, 111, 112, 47, 48, 111, 112, 31, 32, 15, 16 },
         Lefts = { 0, 0, 64, 80, 0, 64, 80, 0, 64 }, Rights = { 63, 63, 95, 95, 79, 95, 143, 63, 95 }, TreeColours = { 0, 0, 0, 0, 14, 0, 11, 0, 0 };
 
     /// <summary>Which parts of the four pages with floors and walls a map uses, and in which colours. Also those only shown later in the story.</summary>
+    private static void Mark(Dictionary<(int, int, bool), Page> used, (int, int, bool) key, int left, int top, int right, int bottom)
+    {
+        if (!used.TryGetValue(key, out var page)) used[key] = page = new(new bool[65536], new byte[65536]);
+        for (var v = top; v <= bottom; v++)
+            for (var u = left; u <= right; u++)
+            {
+                page.Used[v * 256 + u] = true;
+                page.Rims[v * 256 + u] |= (byte)((u == left ? 1 : 0) | (u == right ? 2 : 0) | (v == top ? 4 : 0) | (v == bottom ? 8 : 0));
+            }
+    }
+
     private static Dictionary<(int Bank, int Colours, bool Few), Page> Used(byte[] m)
     {
         var used = new Dictionary<(int, int, bool), Page>();
@@ -419,14 +561,7 @@ internal static class HdSource
         int W = m[0], H = m[1], N = W * H, grid = Head(0) * 4, tiles = (grid + 2 * N + 3) & ~3, end = Math.Min(Head(1) * 4, m.Length);
         void Use((int, int, bool) key, params (int U, int V)[] q)
         {
-            if (!used.TryGetValue(key, out var page)) used[key] = page = new(new bool[65536], new byte[65536]);
-            int left = Math.Max(0, q.Min(p => p.U)), right = Math.Min(255, q.Max(p => p.U)), top = Math.Max(0, q.Min(p => p.V)), bottom = Math.Min(255, q.Max(p => p.V));
-            for (var v = top; v <= bottom; v++)
-                for (var u = left; u <= right; u++)
-                {
-                    page.Used[v * 256 + u] = true;
-                    page.Rims[v * 256 + u] |= (byte)((u == left ? 1 : 0) | (u == right ? 2 : 0) | (v == top ? 4 : 0) | (v == bottom ? 8 : 0));
-                }
+            Mark(used, key, Math.Max(0, q.Min(p => p.U)), Math.Max(0, q.Min(p => p.V)), Math.Min(255, q.Max(p => p.U)), Math.Min(255, q.Max(p => p.V)));
         }
         void Tile(uint d)
         {
@@ -535,11 +670,11 @@ internal static class HdSource
         return big;
     }
 
-    private static void Ground(Area area, HdPictures.Unit unit, HdPictures pack, int number)
+    private static void Ground(Area area, HdPictures.Unit unit, HdPictures pack, int number, bool things)
     {
         if (area.Map is not { } map) return;
         Dictionary<(int Bank, int Colours, bool Few), Page> all;
-        try { all = Used(map); } catch (Exception error) when (error is IndexOutOfRangeException or ArgumentException) { return; }
+        try { all = things ? Objects(area) : Used(map); } catch (Exception error) when (error is IndexOutOfRangeException or ArgumentException) { return; }
         var seen = new HashSet<string>();
         var planned = new Dictionary<string, byte[]>();
         foreach (var (now, moved) in Moments(area, map, number))
@@ -612,6 +747,32 @@ internal static class HdSource
             }
             pack.Save("texupload-" + name, picture, wide * 4, 128, dotsHere);
         }
+    }
+
+    /// <summary>
+    /// What stands about in a place and is no part of its map: carts, wheels, machines. The place's program has a list of them. Each is a
+    /// row of flat pieces of 40 bytes: colours, four corners, a direction, and where on the sheet it lies.
+    /// </summary>
+    private static Dictionary<(int Bank, int Colours, bool Few), Page> Objects(Area area)
+    {
+        var used = new Dictionary<(int, int, bool), Page>();
+        void Use(int colours, int left, int top, int right, int bottom) => Mark(used, (3, colours, true), left, top, right, bottom);
+        Use(10, 224, 48, 255, 79);                                          // the dust when something breaks
+        Mark(used, (0, 0, false), 0, 0, 15, 15);                            // the first tile: its number is 0, which elsewhere means none
+        if (area.Program is not { } d) return used;
+        for (var o = 0; o + 8 <= d.Length; o += 4)
+        {
+            long count = d[o], at = (uint)I32(d, o + 4) - (long)area.ProgramAt;
+            if (count == 0 || at < 0 || (at & 1) != 0 || at + count * 40 > d.Length) continue;
+            var rows = Enumerable.Range(0, (int)count).Select(i => (int)at + i * 40).ToArray();
+            if (rows.Any(row => U16(d, row) > 15) || rows.All(row => d.AsSpan(row + 32, 8).IndexOfAnyExcept((byte)0) < 0)) continue;
+            foreach (var row in rows)
+            {
+                int[] u = { d[row + 32], d[row + 34], d[row + 36], d[row + 38] }, v = { d[row + 33], d[row + 35], d[row + 37], d[row + 39] };
+                Use(U16(d, row), u.Min(), v.Min(), u.Max(), v.Max());
+            }
+        }
+        return used;
     }
 
     /// <summary>Stands for "when the place's own program says so".</summary>
@@ -770,7 +931,7 @@ internal static class HdSource
             new(0, 168, 256, 40, 8, 8, Lie.Alone), new(120, 208, 136, 8, 8, 8, Lie.Alone), new(56, 232, 192, 16, 16, 16, Lie.Alone), new(56, 248, 200, 8, 8, 8, Lie.Alone),
         },
         (896, 256) when sheet.File.Contains("BATE", StringComparison.Ordinal) => Single(MenuParts).Concat(new Zone[] { new(240, 0, 16, 208, 8, 8, Lie.Close), new(120, 144, 120, 64, 8, 8, Lie.Close), new(0, 192, 120, 24, 8, 8, Lie.Close), new(120, 208, 128, 48, 16, 16, Lie.Close), new(0, 0, 240, 192, 40, 48, Lie.Close) }).ToArray(),
-        (832, 256) when sheet is { Few: true, High: 256 } => Single(BattleParts).Concat(new Zone[] { new(0, 0, 256, 128, 32, 16, Lie.Close), new(0, 128, 256, 40, 8, 8, Lie.Close) }).ToArray(),
+        (832, 256) when sheet is { Few: true, High: 256, File: Fights } => Single(BattleParts).Concat(new Zone[] { new(0, 0, 256, 128, 32, 16, Lie.Close), new(0, 128, 256, 40, 8, 8, Lie.Close) }).ToArray(),
         _ => Array.Empty<Zone>(),
     };
 
@@ -837,24 +998,39 @@ internal static class HdSource
         var common = HdDisc.Parts(first);
         if (sheet is { X: 960, Y: 256, File: "BIN/ETC/FIRST.EMI" } && !common.Any(part => part.Type == 0 && part.Address == 0x8002b800)) return;
         var area = new Area(common.Where(part => part.Type == 0).Concat(sheet.Also is not null && disc.Get(sheet.Also) is { } also ? HdDisc.Parts(also).Where(part => part.Type == 0) : Array.Empty<HdDisc.Part>()).Concat(HdDisc.Parts(own)).ToList());
+        Sheet(area, sheet, unit, pack, (_, _) => true);
+    }
+
+    private static bool Whole(byte[] dots) => dots.Length > 0 && dots.AsSpan().IndexOfAnyExcept((byte)255) < 0;
+
+    /// <param name="mine">Whether the piece there (in words and rows of the sheet) still is this sheet's.</param>
+    private static void Sheet(Area area, ScreenSheet sheet, HdPictures.Unit unit, HdPictures pack, Func<int, int, bool> mine, bool forms = false)
+    {
         int each = sheet.Few ? 4 : 2, width = sheet.Wide * each, high = sheet.High, size = sheet.Few ? 16 : 256;
         var dots = new byte[width * high];
         for (var y = 0; y < high; y++) for (var x = 0; x < width; x++) dots[y * width + x] = (byte)(area.Memory[(sheet.Y + y) * 1024 + sheet.X + x / each] >> (16 / each * (x % each)) & (size - 1));
         var seen = new HashSet<string>();
-        foreach (var rows in sheet.Beside ? new[] { sheet.Colours } : sheet.Colours.Select(row => new[] { row }))
+        // Colours that only differ in being see-through need to be enlarged once.
+        var looks = sheet.Beside ? new[] { (Beside: sheet.Colours.Select(row => area.Colours.AsSpan(row * 16, size).ToArray()).ToArray(), Forms: Array.Empty<ushort[]>()) }
+            : sheet.Colours.SelectMany(row => (forms ? Forms(area.Colours.AsSpan(row * 16, size).ToArray()) : new[] { area.Colours.AsSpan(row * 16, size).ToArray() }).GroupBy(all => string.Join(' ', all.Select(c => c == 0 ? 0 : c | 0x8000)))
+                .Select(same => (Beside: new[] { same.First() }, Forms: same.Skip(1).ToArray())));
+        foreach (var (palettes, others) in looks)
         {
-            var palettes = rows.Select(row => area.Colours.AsSpan(row * 16, size).ToArray()).ToArray();
             var part = width / palettes.Length;
             if (palettes.All(palette => palette.Distinct().Count() < 3) || !seen.Add(string.Concat(palettes.Select(palette => Xxh3.Name(Bytes(palette)))))) continue;
             ushort Of(int x, int y) => palettes[x / part][dots[y * width + x]];
-            var pieces = new List<(int X, int Y, string Name)>();
+            var pieces = new List<(int X, int Y, (string Name, ushort[] Colours)[] Pictures)>();
             for (var y = 0; y < high; y += 32)
                 for (var x = 0; x < width; x += 32 * each)
                 {
+                    if (!mine(x / each, y)) continue;
                     var some = false;
                     for (var j = 0; j < 32 && !some; j++) for (var i = 0; i < 32 * each && !some; i++) some = Of(x + i, y + j) != 0;
-                    var name = $"P{(sheet.Few ? 4 : 8)}-{Xxh3.Name(area.Words(sheet.X + x / each, sheet.Y + y, 32, 32))}-{Xxh3.Name(Bytes(palettes[x / part]))}-32x32-0-0-{32 * each}x32-P0-{size - 1}.png";
-                    if (some && pack.Enlarged("texupload-" + name).Length == 0) pieces.Add((x, y, name));
+                    if (!some) continue;
+                    var source = Xxh3.Name(area.Words(sheet.X + x / each, sheet.Y + y, 32, 32));
+                    var pictures = others.Prepend(palettes[x / part]).Select(colours => (Name: $"P{(sheet.Few ? 4 : 8)}-{source}-{Xxh3.Name(Bytes(colours))}-32x32-0-0-{32 * each}x32-P0-{size - 1}.png", Colours: colours))
+                        .Where(picture => !Whole(pack.Enlarged("texupload-" + picture.Name))).ToArray();
+                    if (pictures.Length > 0) pieces.Add((x, y, pictures));
                 }
             if (pieces.Count == 0) continue;
             var rgba = new byte[width * high * 4];
@@ -869,9 +1045,8 @@ internal static class HdSource
             {
                 var inside = HdArt.Outline(solid, width, high);
                 ByPiece(grid, apart, big, rgba, solid, inside, width, high);
-                foreach (var (px, py, name) in pieces)
+                foreach (var (px, py, pictures) in pieces)
                 {
-                    var palette = palettes[px / part];
                     int w = 32 * each * 4;
                     var picture = new byte[w * 128 * 4];
                     for (var y = 0; y < 128; y++)
@@ -881,14 +1056,15 @@ internal static class HdSource
                             Array.Copy(big, from * 3, picture, to, 3);
                             picture[to + 3] = (byte)(inside[from] ? 255 : 0);
                         }
-                    if (palette.Any(c => c >= 0x8000))
-                    {
-                        var some = (byte[])picture.Clone();
-                        SeeThrough(some, 32 * each, 32, (x, y) => dots[(py + y) * width + px + x], palette);
-                        pack.Save("texupload-ST" + name, some, w, 128);
-                        pack.Save("texupload-" + name, picture, w, 128);
-                    }
-                    else pack.Save("texupload-ST" + name, picture, w, 128, twin: "texupload-" + name);
+                    foreach (var (name, palette) in pictures)
+                        if (palette.Any(c => c >= 0x8000))
+                        {
+                            var some = (byte[])picture.Clone();
+                            SeeThrough(some, 32 * each, 32, (x, y) => dots[(py + y) * width + px + x], palette);
+                            pack.Save("texupload-ST" + name, some, w, 128);
+                            pack.Save("texupload-" + name, picture, w, 128);
+                        }
+                        else pack.Save("texupload-ST" + name, picture, w, 128, twin: "texupload-" + name);
                 }
                 big = Array.Empty<byte>();
             });
