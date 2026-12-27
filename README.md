@@ -414,7 +414,7 @@ interpreter, and the console's picture and sound chips are recreated in software
 
 **Is there a version for Android, Mac or Steam Deck?** Android: yes, with touch controls: [what to know first](#android). The Linux version is for the Steam Deck too, but nobody has tried it on one yet. There is none for Mac.
 
-**How do I update?** Companion, **Updates**. Or unzip the new version over the old one. Saves and settings stay.
+**How do I update?** Companion, **Updates**. Or unzip the new version over the old one. Saves and settings stay. On Android, download the new APK from the [releases page](https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/latest) and install it over the old one; the app up to 1.0.0 does not find updates by itself.
 
 **How do I remove it?** Delete the folder. The launcher keeps its own choices and your save backups in `%LOCALAPPDATA%\CompanionGames\breath-of-fire-3`.
 

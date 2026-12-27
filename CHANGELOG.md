@@ -1,5 +1,9 @@
 # Changes in each version
 
+## Next version
+
+- **Android: the page Updates finds new versions.** It never looked before and said there was none ([#17](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/17), thanks amnher). It now shows what is new, and one button downloads the APK in your browser; install it over the old app and your saves stay. The apps up to 1.0.0 cannot find this version: install it by hand once.
+
 ## 1.0.0
 
 **New graphics: the maps as if they had been made today.** Each of these is a switch of its own on the page **Picture**, in the Companion and in the game (Esc). All are off until you turn them on, so the original look stays the standard. How they work: [docs/GRAPHICS.md](docs/GRAPHICS.md).

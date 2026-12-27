@@ -884,12 +884,20 @@ try
         var release = Path.Combine(root, "release", "breathoffire3-0.2.0");
         Fill(release, "0.2.0");
         var adapter = Adapter(old, "update-data");
-        foreach (var system in new[] { "windows-x64", "linux-x64" })
+        foreach (var system in new[] { "windows-x64", "linux-x64", "android-arm64" })
         {
-            var name = $"breathoffire3-0.2.0-{system}.zip";
+            var name = $"breathoffire3-0.2.0-{system}" + (system.StartsWith("android") ? ".apk" : ".zip");
             var feed = JsonSerializer.Serialize(new[] { new { tag_name = "v0.2.0", name = "0.2.0", body = "", draft = false, prerelease = false, html_url = "https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/tag/v0.2.0",
                 assets = new[] { new { name, size = 1000, browser_download_url = $"https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/download/v0.2.0/{name}", state = "uploaded" } } } });
-            Check(UpdateFeed.PickLatest(feed, adapter.UpdateSource, system)?.Version.ToString() == "0.2.0", "a release is found by its zip name: " + name);
+            Check(UpdateFeed.PickLatest(feed, adapter.UpdateSource, system)?.Version.ToString() == "0.2.0", "a release is found by its file name: " + name);
+        }
+        // With BOF3_LIVE_UPDATES=1: what the Android app of version 0.5.0 finds on the real release page.
+        if (Environment.GetEnvironmentVariable("BOF3_LIVE_UPDATES") == "1")
+        {
+            using var service = new UpdateService(new InstallAt(adapter, old, "0.5.0", Path.Combine(root, "live-data")), null, "android-arm64");
+            var found = service.CheckAsync().GetAwaiter().GetResult();
+            Console.WriteLine($"live: {found.Latest?.Version} {(found.Latest is { } live ? service.DownloadAddress(live) : null)}");
+            Check(found.IsNewer && service.DownloadAddress(found.Latest!).AbsolutePath.EndsWith("-android-arm64.apk"), "the Android app finds the newest release");
         }
         const string Asset = "breathoffire3-0.2.0-windows-x64.zip";
         var zip = Path.Combine(root, Asset);

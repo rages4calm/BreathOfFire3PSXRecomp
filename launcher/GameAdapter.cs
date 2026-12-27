@@ -355,10 +355,11 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
     }
 
-    // ---------------------------------------------------------------- updates: GitHub releases of this repository, one zip per platform
+    // ---------------------------------------------------------------- updates: GitHub releases of this repository, one zip per platform and the .apk
 
     public UpdateSource UpdateSource { get; } = new("rages4calm", "BreathOfFire3PSXRecomp",
-        new Dictionary<string, string> { ["windows-x64"] = "breathoffire3-{version}-windows-x64.zip", ["linux-x64"] = "breathoffire3-{version}-linux-x64.zip" },
+        new Dictionary<string, string> { ["windows-x64"] = "breathoffire3-{version}-windows-x64.zip", ["linux-x64"] = "breathoffire3-{version}-linux-x64.zip",
+            ["android-arm64"] = "breathoffire3-{version}-android-arm64.apk" },
         OperatingSystem.IsWindows() ? "Breath of Fire III Companion.exe" : "Breath of Fire III Companion");
     public string UpdateDataDirectory => Path.Combine(DataRoot, GameId);
     /// <summary>An update links the HD pictures into the new version instead of copying their two gigabytes. Files here are only ever replaced, never written in place.</summary>

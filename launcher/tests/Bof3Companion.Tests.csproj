@@ -24,10 +24,10 @@
     <EmbeddedResource Include="../scene.jpg" LogicalName="scene.jpg" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Companion.Launcher.Core" Version="[0.27.0]" />
-    <PackageReference Include="Companion.Launcher.Windows" Version="[0.27.0]" />
-    <PackageReference Include="Companion.Launcher.Input" Version="[0.27.0]" />
-    <PackageReference Include="Companion.Launcher.Updates" Version="[0.27.0]" />
-    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.27.0]" />
+    <PackageReference Include="Companion.Launcher.Core" Version="[0.29.0]" />
+    <PackageReference Include="Companion.Launcher.Windows" Version="[0.29.0]" />
+    <PackageReference Include="Companion.Launcher.Input" Version="[0.29.0]" />
+    <PackageReference Include="Companion.Launcher.Updates" Version="[0.29.0]" />
+    <PackageReference Include="Companion.Launcher.RetroAchievements" Version="[0.29.0]" />
   </ItemGroup>
 </Project>

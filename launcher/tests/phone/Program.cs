@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Companion.Launcher.Avalonia;
 using Companion.Launcher.Core;
+using Companion.Launcher.Updates;
 
 // The whole way of a phone player: choose the disc, press Play, open every page, change every setting there is, use the tools.
 internal static class Program
@@ -163,6 +164,19 @@ internal static class Program
             Press("tool-run:report");
             Check(shared.Contains("made up for the test") && shared.Contains("a test phone"), "the problem report holds the last error");
             Check(shared.Contains("OpenGL ES 3.0 is not available") && !shared.Contains("secret.example"), "and what the game wrote, without the room");
+            // With BOF3_LIVE_UPDATES=1: the page Updates as the app of version 0.5.0 shows it, from the real release page.
+            if (Environment.GetEnvironmentVariable("BOF3_LIVE_UPDATES") == "1")
+            {
+                window.Close();
+                window = new Window { Width = 412, Height = 915, Content = view = new CompanionView(new LauncherController(Adapter()), launches, new UpdateService(new Old(adapter), null, "android-arm64")) };
+                window.Show(); Pump();
+                view.Navigate("updates"); Pump();
+                if (Find("update-check") is { IsEnabled: true }) Press("update-check");
+                Check(Until(() => Find("update-download") is not null || Find("update-page") is not null, 30), "the phone's app offers the newest release");
+                Look("updates");
+                foreach (var button in window.GetVisualDescendants().OfType<Button>().Where(button => button.Name?.StartsWith("update-") == true)) Console.WriteLine($"button {button.Name}: {button.Content}");
+                Check(Tangled(window).Count() == 0, "and its words fit");
+            }
             Console.WriteLine($"All {checks} phone checks passed.");
             return 0;
         }
@@ -211,4 +225,13 @@ internal static class Program
     }
 
     private static void Pump() { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); }
+}
+
+/// <summary>The adapter as an app of version 0.5.0 has it.</summary>
+internal sealed class Old(GameAdapter game) : IUpdatableGame
+{
+    public UpdateSource UpdateSource => game.UpdateSource;
+    public string CurrentVersion => "0.5.0";
+    public string InstallDirectory => ((IUpdatableGame)game).InstallDirectory;
+    public string UpdateDataDirectory => game.UpdateDataDirectory;
 }
