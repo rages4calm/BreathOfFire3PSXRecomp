@@ -77,7 +77,7 @@ nearly always the original. **¹** only with the American disc: it needs that di
 | New equipment shows | **The new value** · The change | In shops and when changing equipment: what attack, defence and agility would become, or how much they go up or down. |
 | Descriptions ¹ | **Original** · Clear | What the menus say about items, equipment and abilities. Clear says what they do in numbers, in our own words. English only. |
 | Running | **Hold the button** · Always · Always, twice as fast | Always runs without holding the button; holding it walks instead. The game's own Auto run setting does the same. |
-| Change the party | **World map** · Anywhere | Where the menu lets you swap party members. The game itself only allows it on the world map. |
+| Change the party | **World map** · Anywhere | Where the menu lets you swap party members. The game itself only allows it on the world map. Where the story needs somebody who is not along, they step in by themselves. |
 | Warp | **Off** · On | On the world map, the first page of the in-game settings (Esc) can take you to a town you have been to. No magic needed. It is closed where the story needs you to stay. |
 | Bag in order | **Off** · On | Sorts the bag whenever the menu, a shop or a battle opens: weapons and armour strongest first, the rest by kind. |
 | Masters | **Visit them** · From the menu | From the menu adds a page to the settings menu in the game, where anyone can study with a master you have met and learn what they teach. |

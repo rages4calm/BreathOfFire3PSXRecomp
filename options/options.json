@@ -160,7 +160,7 @@
       "help": "Always runs without holding the button; holding it walks instead. The game's own Auto run setting does the same.",
       "choices": [["button", "Hold the button"], ["always", "Always"], ["fast", "Always, twice as fast"]] },
     { "id": "comfort.party", "page": "comfort", "label": "Change the party", "kind": "choice", "store": "game", "default": "map",
-      "help": "Where the menu lets you swap party members. The game itself only allows it on the world map.",
+      "help": "Where the menu lets you swap party members. The game itself only allows it on the world map. Where the story needs somebody who is not along, they step in by themselves.",
       "choices": [["map", "World map"], ["anywhere", "Anywhere"]] },
     { "id": "comfort.warp", "page": "comfort", "label": "Warp", "kind": "bool", "store": "game", "default": "false",
       "help": "On the world map, the first page of the in-game settings (Esc) can take you to a town you have been to. No magic needed. It is closed where the story needs you to stay." },

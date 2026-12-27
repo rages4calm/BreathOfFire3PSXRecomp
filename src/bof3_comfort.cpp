@@ -60,6 +60,12 @@ constexpr uint32_t kPartyChanged = us(0x80148661), kRequest = us(0x80143BB0);
 constexpr uint32_t kBuildParty = us(0x801C1400), kLoadPalettes = us(0x801C1630), kSelectScript = us(0x8014D6B8);
 constexpr uint32_t kMembers = us(0x80145E90), kMemberSize = 0x140, kPartySize = us(0x80146254), kSelf = 0x1F800044;
 
+constexpr uint32_t kSetupParty = us(0x801BE1B0);           /* Scene_SetupParty(list): everyone gets their part in the scene */
+constexpr uint32_t kLoadParty = us(0x80166E88);            /* EMI_PartyLoadArchives(who, who, who, 0) */
+constexpr uint32_t kSpareRoom = us(0x8018B41C);            /* 52 bytes between two sound variables that nothing uses */
+constexpr uint32_t kAreaLoads = us(0x8017F974), kPartyLists = 0x14, kPartySets = us(0x80181B34), kPartySetCount = 19;
+constexpr uint32_t kOrder = us(0x80144F5A), kSlots = us(0x80181B10);        /* the party on the map and then in battle; whose record */
+
 constexpr uint32_t kWalkSpeed = us(0x801B0C88);            /* Party_UpdateWalkSpeed: before every step of the leader */
 constexpr uint32_t kSave = us(0x801448D8), kAutoRun = kSave + 0x7E, kBag = kSave + 0x774, kBagCounts = kSave + 0x974;
 constexpr uint32_t kGiveExp = us(0x801DD59C), kGetsExp = us(0x801DD704);    /* Battle_GivePartyExp and what it asks */
@@ -414,6 +420,89 @@ int set_mode(CPUState *cpu) {
     return 0;
 }
 
+/* A scene has a list of the people it needs. With somebody else along nobody gets a part, and it waits for ever: the morning
+ * after the dump, at the plant, with Peco in place of Momo or Nina. The game relies on the party only changing on the world
+ * map, which such scenes keep shut. With "Change the party: Anywhere" it can be another one, so whoever is missing takes the
+ * place of somebody the scene does not ask for. Always on: a save made with that party has to go on without the option too. */
+int setup_party(CPUState *cpu) {
+    enum { ANYBODY = 0x80, NOBODY = 0xFF, LAST_CHAPTER = 15 };
+    if (psx_mod_read_word(kSetupParty) != code(0x801BE1B0, 0, 0x3C028014) ||
+        psx_mod_read_word(kSetupParty + 8) != code(0x801BE1B0, 2, 0x27BDFFA8))
+        return 0;                                          /* something else is loaded there */
+    if (cpu->gpr[31] == kSpareRoom + 5 * 4) {              /* the second time, see below: their files are there now */
+        const uint8_t request = psx_mod_read_byte(kRequest);
+        const uint32_t self = psx_mod_read_word(kSelf);
+        psx_mod_write_byte(kRequest, 6);                   /* as in a shop: everybody stays where they stand */
+        psx_mod_call_guest(cpu, kBuildParty, cpu->gpr[31], 0, 0, 0, 0);
+        psx_mod_write_byte(kRequest, request);
+        psx_mod_write_word(kSelf, self);
+        return 0;
+    }
+    const auto real = [](uint32_t at) { return at >= 0x80010000 && at < 0x80200000; };
+    const uint32_t scene = cpu->gpr[4] & 0xFF, area = psx_mod_read_word(kAreaLoads + psx_mod_read_half(kArea) * 4);
+    if (!real(area) || (psx_mod_read_byte(kSave) == LAST_CHAPTER && scene >= 5 && scene < 8)) return 0;    /* tries 5 to 8 in turn */
+    const uint32_t lists = psx_mod_read_word(area + kPartyLists), list = real(lists) ? psx_mod_read_word(lists + scene * 4) : 0;
+    if (!real(list)) return 0;
+    const uint32_t size = psx_mod_read_byte(kPartySize), head = psx_mod_read_byte(list);
+    if ((head & 0xC0) || (head & 15) != size || size > 3) return 0;
+    uint8_t party[3] = {NOBODY, NOBODY, NOBODY};
+    for (uint32_t i = 0; i < size; ++i) party[i] = psx_mod_read_byte(kOrder + i);
+    const auto needs = [&](uint8_t who) {
+        for (uint32_t i = 0; i < size; ++i)
+            if (psx_mod_read_byte(list + 1 + i) == who) return true;
+        return false;
+    };
+    bool changed = false;
+    for (uint32_t i = 0; i < size; ++i) {
+        const uint8_t who = psx_mod_read_byte(list + 1 + i);
+        if (who == ANYBODY || std::find(party, party + size, who) != party + size) continue;
+        if (who > 11 || !(psx_mod_read_byte(kCharacters + psx_mod_read_byte(kSlots + who) * kCharacterSize + 7) & 1)) return 0;
+        uint8_t *leaves = std::find_if(party, party + size, [&](uint8_t one) { return !needs(one); });
+        if (leaves == party + size) return 0;
+        *leaves = who;
+        changed = true;
+    }
+    if (!changed) return 0;
+    /* The disc has a file for each three that can walk together. */
+    uint8_t sorted[3] = {party[0], party[1], party[2]};
+    std::sort(sorted, sorted + 3);
+    bool known = false;
+    for (uint32_t set = 0; set < kPartySetCount && !known; ++set) {
+        known = true;
+        for (uint32_t i = 0; i < size; ++i) {
+            bool in = false;
+            for (uint32_t k = 0; k < 3; ++k) in |= psx_mod_read_byte(kPartySets + set * 3 + k) == sorted[i];
+            known &= in;
+        }
+    }
+    if (!known) return 0;
+    /* Loading waits for the disc, and after a wait the game goes on in its own code, never in ours. So it gets a small piece of
+     * that, in room it has no use for: load them, then ask for this scene again. The rest is done up there. */
+    const uint32_t piece[] = {0x0C000000 | (kLoadParty >> 2 & 0x3FFFFFF), 0,               /* jal kLoadParty */
+                              0x8FA40014,                                                  /* lw a0, 20(sp) */
+                              0x0C000000 | (kSetupParty >> 2 & 0x3FFFFFF), 0,              /* jal kSetupParty */
+                              0x8FBF0010, 0, 0x03E00008, 0x27BD0020};                      /* lw ra, 16(sp); jr ra; sp += 32 */
+    bool empty = true, there = true;
+    for (uint32_t i = 0; i < std::size(piece); ++i) {
+        const uint32_t word = psx_mod_read_word(kSpareRoom + i * 4);
+        empty &= word == 0;
+        there &= word == piece[i];
+    }
+    if (!empty && !there) return 0;
+    for (uint32_t i = 0; i < std::size(piece); ++i) psx_mod_write_code_word(kSpareRoom + i * 4, piece[i]);
+    for (uint32_t i = 0; i < size; ++i) {
+        psx_mod_write_byte(kOrder + i, party[i]);
+        psx_mod_write_byte(kOrder + 3 + i, party[i]);
+    }
+    cpu->gpr[29] -= 32;
+    psx_mod_write_word(cpu->gpr[29] + 16, cpu->gpr[31]);
+    psx_mod_write_word(cpu->gpr[29] + 20, scene);
+    for (int i = 0; i < 3; ++i) cpu->gpr[4 + i] = party[i];
+    cpu->gpr[7] = 0;
+    cpu->gpr[31] = cpu->pc = kSpareRoom;
+    return 1;
+}
+
 struct Register {
     Register() {
         func_override_add("bof3.comfort.battle", kVSync, vsync, FO_CREDIT_SELF);
@@ -431,6 +520,7 @@ struct Register {
         func_override_add("bof3.comfort.party.button", kCommandRow, party_command, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.party.menu", kMenuReturn, menu_return, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.party.dress", kSetMode, set_mode, FO_CREDIT_SELF);
+        func_override_add("bof3.comfort.party.scene", kSetupParty, setup_party, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.run", kWalkSpeed, walk_speed, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.share", kGiveExp, give_exp, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.rewards", kExpSplit, exp_split, FO_CREDIT_SELF);

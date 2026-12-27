@@ -1,5 +1,9 @@
 # Changes in each version
 
+## Next
+
+- **The night at the plant no longer freezes with Peco along.** With **Change the party: Anywhere** you could take Peco into the party before that night. The next morning needs Ryu, Momo and Nina; with anybody else everyone stopped in front of the cart ([#19](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/19), thanks xerotigercat-jpg). Now whoever a scene needs steps in by themselves, in this one and in every other scene that asks for certain people. A save made before that night just goes on.
+
 ## 1.0.1
 
 - **The map shows cupboards and drawers before you search them.** They have a green mark of their own, which turns grey once they are empty; until now the mark only came afterwards ([#6](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/6), thanks SuperNabas). The list beside the map counts them on a line of their own.
