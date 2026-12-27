@@ -24,6 +24,8 @@ public final class GameActivity extends SDLActivity {
     static native void nativePause(boolean paused);
     static native void nativeBelow(boolean below);
     static native String nativeNoMenu();
+    private static native void nativeAway(boolean away);
+    private static native void nativeSaved(int longest);
 
     /** What the Companion gets back when the player chose "Restart the game": it starts the same game again. */
     static final int RESTART = 7;
@@ -223,7 +225,10 @@ public final class GameActivity extends SDLActivity {
         if (overlay != null) overlay.releaseAll();
     }
 
-    @Override protected void onPause() { if (overlay != null) overlay.releaseAll(); super.onPause(); }
+    /** The auto save (src/bof3_auto.cpp) begins here, while the game still runs. SDL stops the game in onStop, so that waits for the file. */
+    @Override protected void onPause() { if (overlay != null) { overlay.releaseAll(); nativeAway(true); } super.onPause(); }
+    @Override protected void onStop() { if (overlay != null) nativeSaved(1500); super.onStop(); }
+    @Override protected void onResume() { if (overlay != null) nativeAway(false); super.onResume(); }
 
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); }
 

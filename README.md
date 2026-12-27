@@ -309,6 +309,7 @@ While Party health, AP, Max stats, Enemies or Add items and skills is changed, a
 ### Saving and time
 
 - **Twelve save states** with pictures, anywhere, made to keep working when you update the game. The game's own saves on the memory card work as always and are the ones to keep for long.
+- **Auto save** when you close the game, and straight back there at the next start, if you want it (off until you choose it).
 - **Rewind** and **fast-forward** (1.5x to 5x).
 - **Speedrun timer** with splits at every boss, and **lifetime numbers** for each save ([docs/STATS.md](docs/STATS.md)).
 - **Your saves are backed up** by the launcher before each session.

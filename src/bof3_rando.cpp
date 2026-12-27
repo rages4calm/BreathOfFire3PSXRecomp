@@ -4,6 +4,7 @@
 #include "bof3_where.h"
 #include "bof3_rando.h"
 #include "bof3_ap.h"
+#include "bof3_auto.h"
 #include "bof3_guide.h"
 #include "bof3_masters.h"
 #include "bof3_options.h"
@@ -228,6 +229,7 @@ void check_save_folder() {
     psx_start_refusal_set("foreign_saves", title, text);
     std::fprintf(stderr, "[rando] %s\n[rando] saves in \"%s\", wanted \"%s\"\n", text, taken.c_str(), our_folder().c_str());
     if (std::getenv("BOF3_NO_BOXES") == nullptr) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, title, text, nullptr);
+    bof3_auto_stop();
     SDL_Event quit{};
     quit.type = SDL_QUIT;
     SDL_PushEvent(&quit);

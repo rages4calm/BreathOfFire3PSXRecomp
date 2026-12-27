@@ -25,6 +25,7 @@
 #include "bof3_playtest.h"
 #include "bof3_press.h"
 #include "bof3_ap.h"
+#include "bof3_auto.h"
 #include "bof3_rando.h"
 #include "bof3_where.h"
 #include "bof3_touch.h"
@@ -71,7 +72,7 @@ struct Row {
     Bof3Pupil pupil;
     int pick = -1;                      /* the master shown for a pupil, not yet chosen */
 };
-enum Doing { DO_CLOSE = 1, DO_SLOTS, DO_RESTART, DO_QUIT, DO_WARP, DO_BACK, DO_TOWN = 100, DO_GIVE = 1000 };    /* DO_GIVE and the kind: a list of things to add */
+enum Doing { DO_CLOSE = 1, DO_SLOTS, DO_RESTART, DO_QUIT, DO_WARP, DO_BACK, DO_AUTO, DO_TOWN = 100, DO_GIVE = 1000 };    /* DO_GIVE and the kind: a list of things to add */
 
 struct Menu {
     std::mutex mutex;
@@ -246,10 +247,16 @@ void build() {
                 ? "Not at this point of the story: the towns behind you are closed for now." : "Takes the party to a town it has been to.", here && towns);
         }
         action(DO_SLOTS, "Save states", "Keep a moment and come back to it. The game's own saves at the diary are separate.");
+        if (const std::time_t t = (std::time_t)bof3_auto_when()) {
+            char text[64] = "";
+            if (const std::tm *local = std::localtime(&t)) std::strftime(text, sizeof text, "%d %b %Y  %H:%M", local);
+            action(DO_AUTO, "Auto save", "Goes back to where the last auto save was made.");
+            m.rows.back().value = text;
+        }
         action(DO_RESTART, "Restart the game", m.restart
             ? "Some of your changes start working after a restart. Save first: the game starts from the title."
             : "Starts again from the title. Save first.");
-        action(DO_QUIT, "Quit", "Closes the game. Save first.");
+        action(DO_QUIT, "Quit", bof3_auto_ready() ? "Makes an auto save and closes the game." : "Closes the game. Save first.");
     } else if (m.page == masters_page()) {
         for (const Bof3Pupil &p : bof3_masters_ready() ? bof3_pupils() : std::vector<Bof3Pupil>()) {
             Row r; r.kind = Row::PUPIL; r.pupil = p; r.pick = p.master; r.label = p.name;
@@ -854,9 +861,10 @@ void act(Act a) {
             const bool yes = m.answer != 0;
             m.question.clear();
             if (!yes) return;
-            if (m.asked_kind == DO_QUIT) { show(false); m.host->request_exit(PSX_MENU_EXIT_QUIT); }
+            if (m.asked_kind == DO_QUIT) { show(false); if (!bof3_auto_quit()) m.host->request_exit(PSX_MENU_EXIT_QUIT); }
             else if (m.asked_kind == DO_RESTART) {
                 show(false);
+                bof3_auto_restart();
                 if (m.host->session_set) m.host->session_set(PSX_MENU_SESSION_RESTART_GAME, 1);
                 m.host->request_exit(PSX_MENU_EXIT_RELAUNCH);
             } else if (m.asked_kind == ASK_MASTER) {
@@ -865,6 +873,7 @@ void act(Act a) {
                 build();
             } else if (m.asked_kind == ASK_SIGN_OUT) { bof3_achievements_sign_out(); build(); }
             else if (m.asked_kind == ASK_LOAD) { if (m.host->state_load(m.asked_slot)) show(false); else m.note = "Could not load."; }
+            else if (m.asked_kind == DO_AUTO) { if (bof3_auto_load()) show(false); else m.note = "Could not load."; }
             else if (m.asked_kind == ASK_SAVE) { if (m.host->state_save(m.asked_slot)) show(false); else m.note = "Could not save."; }
         }
         return;
@@ -928,7 +937,11 @@ void act(Act a) {
         else if (r.number == DO_CLOSE) show(false);
         else if (r.number == DO_SLOTS) go_page(slots_page());
         else if (r.number == DO_RESTART) ask("Restart the game? What you have not saved is lost.", DO_RESTART);
-        else if (r.number == DO_QUIT) ask("Quit the game? What you have not saved is lost.", DO_QUIT);
+        else if (r.number == DO_QUIT) ask(bof3_auto_ready() ? "Quit the game? It makes an auto save first." : "Quit the game? What you have not saved is lost.", DO_QUIT);
+        else if (r.number == DO_AUTO) {
+            if (std::string no = bof3_auto_refused(); !no.empty()) m.note = no;
+            else ask("Go back to the auto save? What you did since your last save is lost.", DO_AUTO);
+        }
         break;
     }
     case SAVE:
@@ -1188,6 +1201,8 @@ bool shortcuts_step() {
 
 int take_event(const SDL_Event *e) {
     if (!m.host) return 0;
+    if (e->type == SDL_QUIT) return bof3_auto_quit();
+    if (bof3_auto_busy() && (e->type == SDL_KEYDOWN || e->type == PAD_DOWN)) return 1;        /* another save or load now would go to its folder */
 #if defined(PSX_SDL3)
     if (e->type == SDL_EVENT_WINDOW_FOCUS_LOST || e->type == SDL_EVENT_DID_ENTER_BACKGROUND || e->type == SDL_EVENT_JOYSTICK_REMOVED || e->type == SDL_EVENT_GAMEPAD_REMOVED) forget();
 #endif
@@ -1620,7 +1635,7 @@ void on_detach(void *) {
     bof3_voice_close();
     bof3_achievements_close();
 }
-int is_open(void *) { return m.open; }
+int is_open(void *) { return m.open && !bof3_auto_busy(); }     /* the pause ends for the moment an auto save takes */
 void set_open(void *, int open) { std::lock_guard<std::mutex> lock(m.mutex); if (m.host) show(open != 0); }
 
 #if !defined(PSX_NO_DEBUG_TOOLS)

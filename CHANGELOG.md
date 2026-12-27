@@ -4,6 +4,10 @@
 
 - **The night at the plant no longer freezes with Peco along.** With **Change the party: Anywhere** you could take Peco into the party before that night. The next morning needs Ryu, Momo and Nina; with anybody else everyone stopped in front of the cart ([#19](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/19), thanks xerotigercat-jpg). Now whoever a scene needs steps in by themselves, in this one and in every other scene that asks for certain people. A save made before that night just goes on.
 
+- **Auto save, and straight back to it.** **Auto save** on the page **Game** makes a save state when you close the game ([#13](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/13)); on Android also when you leave the app. **Save and resume** goes back there as well when you start the game again. It has a place of its own, so your slots, the quick save and the game's own saves stay as they are, and each hack, seed and Archipelago room has its own. Off until you choose it.
+  - If you saved at a diary after the auto save, or the auto save does not load, the game starts normally and says so. **Auto save** in the settings menu (Esc) goes back to it by hand.
+  - **Restart the game** in the same menu brings you to the title screen. Going back to an auto save makes a speedrun practice, as every save state does.
+
 ## 1.0.1
 
 - **The map shows cupboards and drawers before you search them.** They have a green mark of their own, which turns grey once they are empty; until now the mark only came afterwards ([#6](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/6), thanks SuperNabas). The list beside the map counts them on a line of their own.

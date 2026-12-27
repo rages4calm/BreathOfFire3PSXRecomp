@@ -13,6 +13,7 @@
 #include "bof3_quick.h"
 #include "bof3_rando.h"
 #include "bof3_ap.h"
+#include "bof3_auto.h"
 #include "func_override.h"
 #include "mod_plugins.h"
 #include "cpu_state.h"
@@ -177,6 +178,7 @@ int vsync(CPUState *cpu) {
     bof3_definitive_step();
     bof3_cheats_step(cpu);
     bof3_rando_step();
+    bof3_auto_step();                                  /* after the look at the save folder */
     bof3_ap_step();
     bof3_notices_step();
     bof3_lifetime_step();
