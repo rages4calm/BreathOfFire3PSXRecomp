@@ -161,13 +161,17 @@ More in [docs/LINUX.md](docs/LINUX.md).
 ## The original and this, at the same spot
 
 <p align="center">
+  <img src="docs/images/new-graphics.jpg" alt="A village and the harbor of Rhapala: the original pictures on the left, the new graphics and HD pictures on the right" width="98%">
+  <br><b>New in 1.0.0:</b> <a href="docs/GRAPHICS.md">new trees, grass, water and sunlight</a>, and <a href="docs/HD.md">HD pictures</a>. Each is a switch, and off until you turn it on. Windows and Linux.
+</p>
+<p align="center">
   <img src="docs/images/original-and-enhanced.jpg" alt="The world map near Wyndia: the original picture on the left, 16:9 with sharp 3D on the right" width="98%">
 </p>
 <p align="center">
   <img src="docs/images/original-and-enhanced-2.jpg" alt="A path on Mount Zublo: the original picture on the left, 16:9 with sharp 3D on the right" width="98%">
 </p>
 
-The characters keep their original pixels. The world behind them is drawn sharper, and at the sides you see more of the real map, never a stretched or mirrored one.
+Without them it looks like the two pictures below the first: the characters keep their original pixels. The world behind them is drawn sharper, and at the sides you see more of the real map, never a stretched or mirrored one.
 
 ## The in-game menu: press Esc
 
