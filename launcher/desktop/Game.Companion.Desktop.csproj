@@ -18,7 +18,7 @@
     <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../..'))=/src</PathMap>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../*.cs" Exclude="../Program.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Compile Include="../*.cs;../hd/*.cs" Exclude="../Program.cs" Link="Shared/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../options/options.json" LogicalName="options.json" />
     <EmbeddedResource Include="../languages/*.json" LogicalName="languages/%(Filename).json" />
     <EmbeddedResource Include="../../game.toml" LogicalName="game.toml" />

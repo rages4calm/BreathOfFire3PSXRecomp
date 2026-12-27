@@ -1,9 +1,10 @@
-/* Picture packs. The toolkit finds and draws the new pictures; this tells it which folder to take them from. */
+/* Picture packs, and the HD pictures the Companion makes from the player's disc. The toolkit finds and draws the new pictures; this tells it which folder to take them from. */
 #include "bof3_options.h"
 #include "gpu_hd_textures.h"
 
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <string>
 
 void bof3_pictures_step(void) {
@@ -13,11 +14,15 @@ void bof3_pictures_step(void) {
     seen = bof3_options_generation;
     const std::string pack = bof3_option_get("packs.pictures");
     const bool on = pack != "off", collect = !std::strcmp(bof3_option_get("packs.collect"), "true");
-    const std::string wish = pack + (collect ? "1" : "0");
+    /* The Companion makes these (launcher/hd). A pack the player chose, and collecting, come first. */
+    const std::string made = std::string(bof3_folder()) + "hd-pictures";
+    std::error_code ignored;
+    const bool hd = !on && !collect && !std::strcmp(bof3_option_get("picture.hd"), "true") && std::filesystem::is_directory(std::filesystem::u8path(made) / "replacements", ignored);
+    const std::string wish = pack + (collect ? "1" : hd ? "2" : "0");
     if (wish == shown) return;
     shown = wish;
-    const std::string folder = on || collect ? std::string(bof3_folder()) + "pictures/" + (on ? pack : "My pack") : "";
+    const std::string folder = hd ? made : on || collect ? std::string(bof3_folder()) + "pictures/" + (on ? pack : "My pack") : "";
     char error[256] = "";
-    if (!gpu_hd_textures_configure(folder.c_str(), on, collect, error, sizeof error))
-        std::fprintf(stderr, "bof3: picture pack \"%s\": %s\n", pack.c_str(), error);
+    if (!gpu_hd_textures_configure(folder.c_str(), on || hd, collect, error, sizeof error))
+        std::fprintf(stderr, "bof3: picture pack \"%s\": %s\n", hd ? "HD" : pack.c_str(), error);
 }

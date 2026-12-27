@@ -556,6 +556,23 @@
   "The password is wrong, or the room needs one and none is set. Enter the room's password in the Password row.": "A senha está errada, ou a sala pede uma e nenhuma foi definida. Digite a senha da sala na linha Senha.",
   "On: press Play to join the room.": "Ligado: aperte Jogar para entrar na sala.",
   "Off: turn it On on this page, then press Play.": "Desligado: ligue nesta página e depois aperte Jogar.",
-  "Breath of Fire III (USA), (Japan), (France) or (Germany)": "Breath of Fire III (USA), (Japan), (France) ou (Germany)"
+  "Breath of Fire III (USA), (Japan), (France) or (Germany)": "Breath of Fire III (USA), (Japan), (France) ou (Germany)",
+  "HD pictures": "Imagens em HD",
+  "People, monsters, places and faces with four times the detail, made from your own disc. They have to be made once, in the Companion: Picture, Make the HD pictures. Changes show from the next place you enter. A picture pack you chose is used instead.": "Pessoas, monstros, lugares e rostos com quatro vezes mais detalhes, feitos a partir do seu próprio disco. Precisam ser criados uma vez, no Companion: Imagem, Criar as imagens em HD. As mudanças aparecem a partir do próximo lugar em que você entrar. Se você escolheu um pacote de imagens, ele é usado no lugar.",
+  "Make the HD pictures": "Criar as imagens em HD",
+  "Reads your disc and enlarges its pictures on your graphics card. Do this once. It keeps the graphics card busy, for about 10 minutes on a fast one and longer on others, and takes about 2 GB. You can stop it and go on another time.": "Lê o seu disco e amplia as imagens dele na sua placa de vídeo. Faça isso uma vez. A placa de vídeo fica ocupada por cerca de 10 minutos se for rápida, e por mais tempo nas outras, e as imagens ocupam cerca de 2 GB. Você pode parar e continuar outra hora.",
+  "Delete the HD pictures": "Apagar as imagens em HD",
+  "Frees the room they take. You can make them again at any time.": "Libera o espaço que elas ocupam. Você pode criá-las de novo quando quiser.",
+  "There are no HD pictures.": "Não há imagens em HD.",
+  "The HD pictures are deleted.": "As imagens em HD foram apagadas.",
+  "The folder \"hd\" is missing from the game folder. Unpack the download again.": "A pasta \"hd\" não está na pasta do jogo. Descompacte o download de novo.",
+  "The launcher cannot look inside a .chd. For the HD pictures, choose your disc as .cue with its .bin files on the Disc page.": "O launcher não consegue ler um .chd por dentro. Para as imagens em HD, escolha o seu disco como .cue com os arquivos .bin na página Disco.",
+  "There is not enough room on this drive. The HD pictures need about 3 GB while they are made.": "Não há espaço suficiente nesta unidade. As imagens em HD precisam de cerca de 3 GB enquanto são criadas.",
+  "The HD pictures are ready. Switch HD pictures on to see them.": "As imagens em HD estão prontas. Ligue Imagens em HD para vê-las.",
+  "{0} of {1} parts of the game. You can stop and go on later.": "{0} de {1} partes do jogo. Você pode parar e continuar depois.",
+  "The upscaler did not start.": "O ampliador de imagens não abriu.",
+  "This Linux is missing something the upscaler needs. Install libvulkan1 and libgomp1 (Fedora and Arch: vulkan-loader and libgomp or gcc-libs), then try again.": "Falta neste Linux algo de que o ampliador precisa. Instale libvulkan1 e libgomp1 (Fedora e Arch: vulkan-loader e libgomp ou gcc-libs) e tente de novo.",
+  "The upscaler found no graphics card it can use. It needs one with Vulkan and its newest driver.": "O ampliador não encontrou uma placa de vídeo que possa usar. Ele precisa de uma com Vulkan e o driver mais novo.",
+  "The upscaler stopped with an error. It needs a graphics card with Vulkan and its newest driver.": "O ampliador parou com um erro. Ele precisa de uma placa de vídeo com Vulkan e o driver mais novo."
  }
 }

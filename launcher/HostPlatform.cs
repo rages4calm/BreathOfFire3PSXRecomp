@@ -23,7 +23,7 @@ public static class HostPlatform
     public static Func<string?>? GameLog { get; set; }
 
     /// <summary>Tools that need a folder window, or an Archipelago install, which only a computer has.</summary>
-    private static readonly HashSet<string> DesktopTools = new() { "ap-next", "ap-install", "ap-yaml", "packs.open" };
+    private static readonly HashSet<string> DesktopTools = new() { "ap-next", "ap-install", "ap-yaml", "packs.open", "hd.make", "hd.remove" };
     /// <summary>Rows only the player YAML needs, which a computer writes.</summary>
     private static readonly HashSet<string> DesktopRows = new() { GameAdapter.FolderId, ArchipelagoTools.StoryItemsId, ArchipelagoTools.ProgressionId };
 

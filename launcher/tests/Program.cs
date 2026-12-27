@@ -683,6 +683,23 @@ try
         GameAdapter.OpenFolder = path => opened = path;
         Check((await adapter.Tools.Single(tool => tool.Id == "packs.open").RunForResultAsync(new LauncherToolContext(profile, controller.Snapshot.Values, null, null, default)))!.Succeeded && opened == folder, "the folder is opened");
 
+        // ---- HD pictures: names, files and the ways it can be refused; the pictures themselves need a real disc
+        Check(Xxh3.Name(Enumerable.Range(0, 32).Select(i => (byte)i).ToArray()) == "3523581fe96e4c05" && Xxh3.Name(Enumerable.Range(0, 64).Select(i => (byte)i).ToArray()) == "6187eb9089b0ed55" && Xxh3.Name(new byte[200]) == "8f8c9188233578c2", "short names are those of the toolkit");
+        Check(new[] { (512, "f6fe51471f2fa1ec"), (2048, "848d24cc268f7498"), (20001, "504f3236f8b57263") }.All(each => Xxh3.Name(Enumerable.Range(0, each.Item1).Select(i => (byte)(i * 7)).ToArray()) == each.Item2), "long ones too");
+        var dots = Enumerable.Range(0, 7 * 5 * 3).Select(i => (byte)(i * 41)).ToArray();
+        var back = Png.Read(Png.Write(dots, 7, 5, 3));
+        Check(back.Width == 7 && back.Height == 5 && back.Pixels.SequenceEqual(dots), "a picture comes back as it was written");
+        var flat = new HdJob(Enumerable.Range(0, 6 * 6 * 4).Select(i => (byte)(i % 4 == 3 ? 255 : 90)).ToArray(), 6, 6, _ => { });
+        var ready = HdArt.Prepare(flat);
+        Check(ready is { Width: 8, Height: 8 } && HdArt.Keep(flat, new byte[32 * 32 * 3], ready.Rgb, 8, 8) is { Length: 24 * 24 * 3 } kept && kept.All(value => Math.Abs(value - 90) <= 1), "the upscaler cannot change a colour");
+        async Task<LauncherToolResult> Hd(string id) => (await adapter.Tools.Single(tool => tool.Id == id).RunForResultAsync(new LauncherToolContext(profile, controller.Snapshot.Values, null, null, default)))!;
+        Check((await Hd("hd.make")).Message.Contains("\"hd\" is missing") && (await Hd("hd.remove")).Message == "There are no HD pictures.", "no upscaler and no pictures");
+        Directory.CreateDirectory(Path.Combine(folder, "hd"));
+        File.WriteAllText(Path.Combine(folder, "hd", "realesrgan-ncnn-vulkan.exe"), "not a program");
+        Check(!(await Hd("hd.make")).Succeeded && !Directory.Exists(Path.Combine(folder, "hd-pictures")), "without a disc nothing is begun");
+        Directory.CreateDirectory(Path.Combine(folder, "hd-pictures", "replacements"));
+        Check((await Hd("hd.remove")).Succeeded && !Directory.Exists(Path.Combine(folder, "hd-pictures")), "the pictures are deleted");
+
         // ---- the problem report
         Directory.CreateDirectory(Path.Combine(folder, "logs"));
         File.WriteAllText(Path.Combine(folder, "logs", "game.log"), $"loading {folder.Replace('\\', '/')}/game.toml\n"
@@ -730,7 +747,7 @@ try
         var context = new LauncherToolContext(profile, adapter.ReadSettings(profile).Values, null, null, default);
         LauncherTool Tool(string id) => adapter.Tools.Single(tool => tool.Id == id);
         var card = Path.Combine(folder, "saves", "card1.mcd");
-        Check(adapter.Tools.Count == 10 && Tool("card.1.import").Description.StartsWith("There is no card yet") && !(await Tool("card.1.export").RunForResultAsync(context))!.Succeeded, "no card yet");
+        Check(adapter.Tools.Count == 12 && Tool("card.1.import").Description.StartsWith("There is no card yet") && !(await Tool("card.1.export").RunForResultAsync(context))!.Succeeded, "no card yet");
         Directory.CreateDirectory(Path.GetDirectoryName(card)!);
         var old = PlayStationMemoryCard.Blank().ToBytes();
         old[5 * 8192] = 7;   // something to recognise it by
