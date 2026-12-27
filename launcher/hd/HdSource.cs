@@ -4,18 +4,20 @@ using System.Text.RegularExpressions;
 /// <summary>Finds the pictures in the game's files, and cuts the enlarged ones into the pieces the game loads, under the names the toolkit looks for.</summary>
 internal static class HdSource
 {
-    private const string Faces = "BIN/ETC/STATUS.EMI";
+    private const string Faces = "BIN/ETC/STATUS.EMI", Screens = "Screen ";
 
     /// <summary>What there is to do, faces and party first: a run that is stopped early then has what is seen most.</summary>
     public static IEnumerable<string> Units(HdDisc disc) => disc.Names
         .Where(name => name == Faces || Regex.IsMatch(name, @"^BIN/(PLCHAR|BPLCHAR|WORLD\d\d)/[A-Z0-9_]+\.EMI$"))
         .Where(name => !Regex.IsMatch(name, @"/DRG\d\d_0[1-9]"))                  // the same dragons again, for another place in memory
         .OrderBy(name => name == Faces ? 0 : name.StartsWith("BIN/PLCHAR", StringComparison.Ordinal) ? 1 : name.StartsWith("BIN/BPLCHAR", StringComparison.Ordinal) ? 2 : 3).ThenBy(name => name, StringComparer.Ordinal)
-        .SelectMany(name => name.StartsWith("BIN/BPLCHAR/DRG", StringComparison.Ordinal) ? Enumerable.Range(0, 8).Select(set => $"{name}#{set}") : new[] { name });
+        .SelectMany(name => name.StartsWith("BIN/BPLCHAR/DRG", StringComparison.Ordinal) ? Enumerable.Range(0, 8).Select(set => $"{name}#{set}") : new[] { name })
+        .SelectMany(name => name == Faces ? new[] { name }.Concat(Sheets.Select((_, i) => $"{Screens}{i + 1}")) : new[] { name });
 
     public static HdPictures.Unit Read(HdDisc disc, string name, HdPictures pack)
     {
         var unit = new HdPictures.Unit(name, new(), new());
+        if (name.StartsWith(Screens, StringComparison.Ordinal)) { Screen(disc, Sheets[int.Parse(name[Screens.Length..]) - 1], unit, pack); return unit; }
         var (file, set) = name.IndexOf('#') is var at and > 0 ? (name[..at], name[at + 1] - '0') : (name, -1);
         var parts = HdDisc.Parts(disc.Get(file)!);
         if (name == Faces) Portraits(parts, unit, pack);
@@ -711,6 +713,185 @@ internal static class HdSource
                 for (var k = 0; k < 3; k++) if ((c >> (5 * k) & 31) is var part and > 0) mixed |= Math.Clamp(part + by[k], least, 31) << (5 * k);
                 to[row * 256 + i] = (ushort)mixed;
             }
+        }
+    }
+
+    // ---- menus, letters, the title ----
+
+    /// <summary>
+    /// A sheet of the menus: its file, where the game puts it, its size in words and rows, and the rows of 16 colours it is drawn
+    /// with. In a sheet of 256 colours each is the first row of 16. Several of those with <c>Beside</c> belong to parts that lie side by side.
+    /// </summary>
+    private sealed record ScreenSheet(string File, int X, int Y, int Wide, int High, bool Few, int[] Colours, bool Beside = false, string? Also = null);
+
+    private static int[] Rows(int from, int count) => Enumerable.Range(from, count).ToArray();
+    /// <summary>The colours of windows, icons and wood; without those of the faces, which are done on their own.</summary>
+    private static int[] Windows => Rows(8, 4).Concat(Rows(16, 32).Where(row => !Heads.Any(head => head.Y * 16 + head.X / 16 == row))).ToArray();
+    private static ScreenSheet[] Sheets => new ScreenSheet[]
+    {
+        new("BIN/ETC/FIRST.EMI", 960, 0, 64, 256, true, Rows(0, 18)),                       // the letters
+        new("BIN/ETC/FIRST.EMI", 960, 256, 64, 256, true, Rows(0, 8)),                      // the Japanese ones
+        new("BIN/ETC/FIRST.EMI", 256, 480, 64, 32, true, Rows(0, 48)),
+        new("BIN/ETC/FIRST.EMI", 320, 0, 64, 256, true, Rows(0, 48)),
+        new("BIN/ETC/BATE.EMI", 896, 256, 64, 256, true, Windows),
+        new("BIN/BATTLE/BATTLE.EMI", 832, 256, 64, 256, true, Windows),
+        new("BIN/ETC/COMMU02.EMI", 896, 256, 64, 256, true, Windows.Concat(Rows(248, 2)).ToArray()),
+        new("BIN/BATTLE/BATL_DRA.EMI", 832, 256, 64, 96, true, Rows(416, 16)),
+        new("BIN/BATTLE/BATL_DRA.EMI", 896, 256, 64, 256, false, new[] { 416, 432 }),
+        new("BIN/BATTLE/BATL_OVR.EMI", 832, 256, 128, 256, false, new[] { 416 }),
+        new("BIN/ETC/START.EMI", 896, 0, 64, 256, true, Rows(48, 16).Concat(Rows(176, 16)).ToArray(), Also: "BIN/ETC/DEMO.EMI"),
+        new("BIN/ETC/FIRST.EMI", 832, 256, 128, 256, false, new[] { 416 }),
+        new("BIN/ETC/DEMO.EMI", 576, 256, 128, 256, false, new[] { 64, 176 }),
+        new("BIN/ETC/DEMO.EMI", 704, 256, 128, 256, false, new[] { 80 }),
+        new("BIN/ETC/DEMO.EMI", 832, 256, 128, 256, false, new[] { 96 }),
+        new("BIN/ETC/DEMO.EMI", 320, 0, 512, 192, false, new[] { 112, 128, 144, 160 }, Beside: true),
+        new("BIN/SCENARIO/SCENA17.EMI", 832, 256, 128, 256, false, new[] { 208, 224 }),
+        new("BIN/SCENARIO/SCENA17.EMI", 960, 256, 64, 256, true, Rows(208, 32)),
+    };
+
+    private enum Lie { Close, Alone, Endless }
+
+    /// <summary>A part of a sheet cut into pieces of one size. Close: enlarged with what lies beside it. Alone: each as if nothing did. Endless: laid side by side without end.</summary>
+    private sealed record Zone(int X, int Y, int Wide, int High, int CellWide, int CellHigh, Lie How);
+
+    /// <summary>The parts of windows as the game draws them (left, top, width, height), of the two sheets that hold them.</summary>
+    private static readonly (int, int, int, int)[] MenuParts = { (248, 112, 8, 56), (120, 144, 24, 16), (144, 144, 8, 16), (152, 144, 8, 56), (160, 144, 8, 8), (160, 152, 8, 8), (168, 152, 8, 8), (120, 160, 24, 40), (144, 160, 8, 8), (160, 160, 8, 8), (144, 168, 8, 16), (160, 168, 8, 8), (160, 176, 8, 8), (168, 176, 8, 8), (144, 184, 8, 8), (160, 184, 8, 16), (168, 184, 8, 16), (0, 192, 8, 8), (8, 192, 8, 8), (16, 192, 8, 8), (24, 192, 32, 16), (56, 192, 48, 16), (112, 192, 8, 16), (144, 192, 8, 8), (0, 200, 8, 8), (16, 200, 8, 8), (0, 208, 8, 8), (8, 208, 8, 8), (16, 208, 8, 8), (24, 208, 8, 8), (32, 208, 8, 8), (40, 208, 8, 8), (48, 208, 48, 16), (96, 208, 8, 8), (104, 208, 8, 8), (112, 208, 8, 8) };
+    private static readonly (int, int, int, int)[] BattleParts = { (32, 128, 8, 24), (56, 128, 8, 24), (64, 128, 16, 24), (80, 128, 8, 24), (88, 128, 8, 24), (96, 128, 24, 24), (136, 128, 8, 24), (144, 128, 16, 24), (160, 128, 16, 16), (176, 128, 16, 24), (160, 144, 16, 8), (0, 152, 8, 8), (16, 152, 8, 8), (48, 152, 8, 16), (56, 152, 8, 16), (64, 152, 8, 16), (72, 152, 8, 16), (80, 152, 8, 16), (88, 152, 8, 7), (0, 160, 8, 8), (8, 160, 8, 8), (16, 160, 8, 8) };
+
+    private static IEnumerable<Zone> Single((int X, int Y, int Wide, int High)[] pieces) => pieces.Select(at => new Zone(at.X, at.Y, at.Wide, at.High, at.Wide, at.High, Lie.Alone));
+
+    /// <summary>Letters and the parts of windows lie on a sheet without a gap. The first zone that fits counts; elsewhere there are single pictures with room around them.</summary>
+    private static Zone[] Grid(ScreenSheet sheet) => (sheet.X, sheet.Y) switch
+    {
+        (960, 0) => new Zone[]
+        {
+            new(0, 240, 16, 16, 16, 16, Lie.Endless), new(240, 48, 16, 16, 16, 16, Lie.Close),
+            new(0, 0, 256, 24, 8, 8, Lie.Alone), new(0, 24, 252, 48, 12, 12, Lie.Alone), new(0, 72, 248, 48, 8, 12, Lie.Alone), new(0, 120, 256, 32, 8, 8, Lie.Alone), new(0, 156, 252, 12, 12, 12, Lie.Alone),
+            new(0, 168, 256, 40, 8, 8, Lie.Alone), new(120, 208, 136, 8, 8, 8, Lie.Alone), new(56, 232, 192, 16, 16, 16, Lie.Alone), new(56, 248, 200, 8, 8, 8, Lie.Alone),
+        },
+        (896, 256) when sheet.File.Contains("BATE", StringComparison.Ordinal) => Single(MenuParts).Concat(new Zone[] { new(240, 0, 16, 208, 8, 8, Lie.Close), new(120, 144, 120, 64, 8, 8, Lie.Close), new(0, 192, 120, 24, 8, 8, Lie.Close), new(120, 208, 128, 48, 16, 16, Lie.Close), new(0, 0, 240, 192, 40, 48, Lie.Close) }).ToArray(),
+        (832, 256) when sheet is { Few: true, High: 256 } => Single(BattleParts).Concat(new Zone[] { new(0, 0, 256, 128, 32, 16, Lie.Close), new(0, 128, 256, 40, 8, 8, Lie.Close) }).ToArray(),
+        _ => Array.Empty<Zone>(),
+    };
+
+    /// <summary>Dots around a piece that is enlarged alone, the same as those at its rim: what is straight stays straight.</summary>
+    private const int Room = 4;
+
+    /// <summary>The zone with its pieces moved apart, or laid three by three when it goes on without end.</summary>
+    private static HdJob Apart(Zone zone, byte[] rgba, int width, Action<byte[]> done)
+    {
+        var room = zone.How == Lie.Endless ? zone.CellWide : Room;
+        int w = zone.CellWide + 2 * room, h = zone.CellHigh + 2 * room, wide = zone.Wide / zone.CellWide * w, high = zone.High / zone.CellHigh * h;
+        int From(int at, int size) => zone.How == Lie.Endless ? (at - room + size) % size : Math.Clamp(at - room, 0, size - 1);
+        var many = new byte[wide * high * 4];
+        for (var y = 0; y < high; y++)
+            for (var x = 0; x < wide; x++)
+                Array.Copy(rgba, ((zone.Y + y / h * zone.CellHigh + From(y % h, zone.CellHigh)) * width + zone.X + x / w * zone.CellWide + From(x % w, zone.CellWide)) * 4, many, (y * wide + x) * 4, 4);
+        return new(many, wide, high, done);
+    }
+
+    /// <summary>Puts each piece back in its place, with an outline of its own. Those enlarged beside others get only colours at their rim that are there inside them.</summary>
+    private static void ByPiece(Zone[] grid, byte[][] apart, byte[] big, byte[] rgba, bool[] solid, bool[] inside, int width, int high)
+    {
+        var done = new bool[width * high];
+        for (var n = 0; n < grid.Length; n++)
+        {
+            var zone = grid[n];
+            int w = zone.CellWide, h = zone.CellHigh, room = zone.How == Lie.Endless ? w : Room, wide = zone.Wide / w * (w + 2 * room) * 4;
+            for (var row = 0; row < zone.High / h; row++)
+                for (var column = 0; column < zone.Wide / w; column++)
+                {
+                    int cx = zone.X + column * w, cy = zone.Y + row * h;
+                    if (done[cy * width + cx]) continue;
+                    var shape = new bool[(w + 4) * (h + 4)];
+                    for (var y = 0; y < h + 4; y++) for (var x = 0; x < w + 4; x++) shape[y * (w + 4) + x] = solid[(cy + Math.Clamp(y - 2, 0, h - 1)) * width + cx + Math.Clamp(x - 2, 0, w - 1)];
+                    var outline = HdArt.Outline(shape, w + 4, h + 4);
+                    for (var y = 0; y < h; y++)
+                        for (var x = 0; x < w; x++)
+                        {
+                            if (done[(cy + y) * width + cx + x]) continue;
+                            done[(cy + y) * width + cx + x] = true;
+                            var rim = zone.How == Lie.Close && (x == 0 || y == 0 || x == w - 1 || y == h - 1);
+                            for (var k = 0; k < 3; k++)
+                            {
+                                int least = 255, most = 0;
+                                if (rim) for (var j = Math.Max(0, y - 1); j <= Math.Min(h - 1, y + 1); j++) for (var i = Math.Max(0, x - 1); i <= Math.Min(w - 1, x + 1); i++) if ((cy + j) * width + cx + i is var at && solid[at]) { int c = rgba[at * 4 + k]; least = Math.Min(least, c); most = Math.Max(most, c); }
+                                for (var j = 0; j < 4; j++)
+                                    for (var i = 0; i < 4; i++)
+                                    {
+                                        var to = ((cy + y) * 4 + j) * width * 4 + (cx + x) * 4 + i;
+                                        if (k == 0) inside[to] = outline[((y + 2) * 4 + j) * (w + 4) * 4 + (x + 2) * 4 + i];
+                                        if (zone.How != Lie.Close) big[to * 3 + k] = apart[n][(((row * (h + 2 * room) + room + y) * 4 + j) * wide + (column * (w + 2 * room) + room + x) * 4 + i) * 3 + k];
+                                        else if (least <= most) big[to * 3 + k] = (byte)Math.Clamp((int)big[to * 3 + k], least, most);
+                                    }
+                            }
+                        }
+                }
+        }
+    }
+
+    private static void Screen(HdDisc disc, ScreenSheet sheet, HdPictures.Unit unit, HdPictures pack)
+    {
+        // The colours of the first file stay in place while the others are loaded.
+        if (disc.Get("BIN/ETC/FIRST.EMI") is not { } first || disc.Get(sheet.File) is not { } own) return;
+        var common = HdDisc.Parts(first);
+        if (sheet is { X: 960, Y: 256, File: "BIN/ETC/FIRST.EMI" } && !common.Any(part => part.Type == 0 && part.Address == 0x8002b800)) return;
+        var area = new Area(common.Where(part => part.Type == 0).Concat(sheet.Also is not null && disc.Get(sheet.Also) is { } also ? HdDisc.Parts(also).Where(part => part.Type == 0) : Array.Empty<HdDisc.Part>()).Concat(HdDisc.Parts(own)).ToList());
+        int each = sheet.Few ? 4 : 2, width = sheet.Wide * each, high = sheet.High, size = sheet.Few ? 16 : 256;
+        var dots = new byte[width * high];
+        for (var y = 0; y < high; y++) for (var x = 0; x < width; x++) dots[y * width + x] = (byte)(area.Memory[(sheet.Y + y) * 1024 + sheet.X + x / each] >> (16 / each * (x % each)) & (size - 1));
+        var seen = new HashSet<string>();
+        foreach (var rows in sheet.Beside ? new[] { sheet.Colours } : sheet.Colours.Select(row => new[] { row }))
+        {
+            var palettes = rows.Select(row => area.Colours.AsSpan(row * 16, size).ToArray()).ToArray();
+            var part = width / palettes.Length;
+            if (palettes.All(palette => palette.Distinct().Count() < 3) || !seen.Add(string.Concat(palettes.Select(palette => Xxh3.Name(Bytes(palette)))))) continue;
+            ushort Of(int x, int y) => palettes[x / part][dots[y * width + x]];
+            var pieces = new List<(int X, int Y, string Name)>();
+            for (var y = 0; y < high; y += 32)
+                for (var x = 0; x < width; x += 32 * each)
+                {
+                    var some = false;
+                    for (var j = 0; j < 32 && !some; j++) for (var i = 0; i < 32 * each && !some; i++) some = Of(x + i, y + j) != 0;
+                    var name = $"P{(sheet.Few ? 4 : 8)}-{Xxh3.Name(area.Words(sheet.X + x / each, sheet.Y + y, 32, 32))}-{Xxh3.Name(Bytes(palettes[x / part]))}-32x32-0-0-{32 * each}x32-P0-{size - 1}.png";
+                    if (some && pack.Enlarged("texupload-" + name).Length == 0) pieces.Add((x, y, name));
+                }
+            if (pieces.Count == 0) continue;
+            var rgba = new byte[width * high * 4];
+            var solid = new bool[width * high];
+            for (var y = 0; y < high; y++) for (var x = 0; x < width; x++) { var at = y * width + x; Colour(Of(x, y), rgba, at * 4); solid[at] = Of(x, y) != 0; rgba[at * 4 + 3] = (byte)(solid[at] ? 255 : 0); }
+            byte[] big = Array.Empty<byte>();
+            unit.Jobs.Add(new(rgba, width, high, done => big = done));
+            var grid = Grid(sheet);
+            var apart = new byte[grid.Length][];
+            for (var n = 0; n < grid.Length; n++) if (grid[n].How != Lie.Close) { var at = n; unit.Jobs.Add(Apart(grid[n], rgba, width, done => apart[at] = done)); }
+            unit.Finish.Add(() =>
+            {
+                var inside = HdArt.Outline(solid, width, high);
+                ByPiece(grid, apart, big, rgba, solid, inside, width, high);
+                foreach (var (px, py, name) in pieces)
+                {
+                    var palette = palettes[px / part];
+                    int w = 32 * each * 4;
+                    var picture = new byte[w * 128 * 4];
+                    for (var y = 0; y < 128; y++)
+                        for (var x = 0; x < w; x++)
+                        {
+                            int from = (py * 4 + y) * width * 4 + px * 4 + x, to = (y * w + x) * 4;
+                            Array.Copy(big, from * 3, picture, to, 3);
+                            picture[to + 3] = (byte)(inside[from] ? 255 : 0);
+                        }
+                    if (palette.Any(c => c >= 0x8000))
+                    {
+                        var some = (byte[])picture.Clone();
+                        SeeThrough(some, 32 * each, 32, (x, y) => dots[(py + y) * width + px + x], palette);
+                        pack.Save("texupload-ST" + name, some, w, 128);
+                        pack.Save("texupload-" + name, picture, w, 128);
+                    }
+                    else pack.Save("texupload-ST" + name, picture, w, 128, twin: "texupload-" + name);
+                }
+                big = Array.Empty<byte>();
+            });
         }
     }
 

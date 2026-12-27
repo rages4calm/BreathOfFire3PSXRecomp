@@ -11,7 +11,7 @@ public sealed partial class GameAdapter
     private IEnumerable<LauncherTool> HdTools()
     {
         var page = options.Find(HdId)!.Row.Section;
-        yield return new("hd.make", "Make the HD pictures", "Reads your disc and enlarges its pictures on your graphics card. Do this once. It keeps the graphics card busy, for about 12 minutes on a fast one and longer on others, and takes a little over 2 GB. You can stop it and go on another time.", MakeHd, Section: page) { After = HdId };
+        yield return new("hd.make", "Make the HD pictures", "Reads your disc and enlarges its pictures on your graphics card. Do this once. It keeps the graphics card busy, for about 12 minutes on a fast one and longer on others, and takes about 2.5 GB. You can stop it and go on another time. After an update that brings more HD pictures, press it once more: only the new ones are made.", MakeHd, Section: page) { After = HdId };
         yield return new("hd.remove", "Delete the HD pictures", "Frees the room they take. You can make them again at any time.", context =>
         {
             var pictures = new HdPictures(CurrentFolder(context.Profile));

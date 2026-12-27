@@ -63,6 +63,7 @@ int bof3_pictures_50(void);
 
 /* The folder the program is in, with a slash at the end. */
 const char *bof3_folder(void);
+const char *bof3_program_folder(void);       /* where the program itself is; ends with a slash */
 /* Whether this word is on the command line. */
 int bof3_started_with(const char *word);
 /* Hands a Japanese or French disc over to the program made for it, and then does not come back. */

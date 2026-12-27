@@ -1,6 +1,6 @@
 # HD pictures
 
-People, monsters, bosses, dragons, places (with their moving water and lava) and faces with four times the detail in each direction. They are made on your own PC from your own disc: no pictures come with the game, and none are downloaded.
+People, monsters, bosses, dragons, places (with their moving water and lava), faces, menus, letters and the title screen with four times the detail in each direction. They are made on your own PC from your own disc: no pictures come with the game, and none are downloaded.
 
 **For Windows and Linux.** The app for Android does not have it.
 
@@ -12,10 +12,12 @@ People, monsters, bosses, dragons, places (with their moving water and lava) and
 
 You do this once. An update of the game keeps them.
 
+**Made them with version 0.9.0?** Press **Make the HD pictures** once more. Only the new ones are made: the menus, the letters and the title screen, in a few minutes.
+
 ## What you need
 
 - **A graphics card with Vulkan** and a recent driver. Almost every card of the last ten years has it. On Linux, the packages `libvulkan1` and `libgomp1` too (Fedora and Arch: `vulkan-loader`, and `libgomp` or `gcc-libs`); most systems have them.
-- **Room on the drive:** a little over 2 GB, and 3 GB while they are made.
+- **Room on the drive:** about 2.5 GB, and 3 GB while they are made.
 - **Time:** about 12 minutes on a fast card (an RTX 5070), and longer on others. The card is busy meanwhile, so don't play at the same time.
 - **Your disc as `.cue` with its `.bin` files.** The Companion cannot look inside a `.chd`.
 - **The OpenGL renderer**, which is the standard one.
@@ -24,7 +26,7 @@ In the game they cost little: about 400 MB more memory, and on our PC no lower f
 
 ## What stays as it was
 
-- Menus, letters, the title screen, movies, and the effects of spells.
+- Movies, and the effects of spells.
 - Some small things that move, such as mine carts and crystals, and the fishing game.
 - With a hack or a translation: whatever it drew itself. Everything it left alone is HD.
 

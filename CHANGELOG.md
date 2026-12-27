@@ -1,5 +1,21 @@
 # Changes in each version
 
+## 1.0.0
+
+**New graphics: the maps as if they had been made today.** Each of these is a switch of its own on the page **Picture**, in the Companion and in the game (Esc). All are off until you turn them on, so the original look stays the standard. How they work: [docs/GRAPHICS.md](docs/GRAPHICS.md).
+
+- **New trees and plants.** Every tree, bush, palm, pine and cactus of the maps, modelled anew for this port in Blender, in the colours of the originals. They come with the game: nothing to make first.
+- **Living grass and water.** Blades of grass stand up and bend in the wind, waves run over the sea and the ponds, sand and earth have grain.
+- **Sunlight and shadows.** Houses, trees and people throw real shadows under the open sky, and corners are darker.
+- **Wind in the trees.** Trees and bushes sway a little. Works with the original pictures too, and on Android.
+- The first three are for Windows and Linux. The grass, the water and the sunlight need **Steady 3D** and a good graphics card.
+
+**HD pictures: now the menus, the letters and the title screen too.** They were still made of large dots.
+
+- Did you make the HD pictures with 0.9.0? Press **Make the HD pictures** once more. Only the new ones are made, in a few minutes.
+
+**Smooth motion and HD pictures work together.** With HD pictures on, Smooth motion showed no pictures in between. Now it does.
+
 ## 0.9.0
 
 **HD pictures, made from your own disc.** People, monsters, bosses, dragons, places and faces with four times the detail in each direction. Windows and Linux.

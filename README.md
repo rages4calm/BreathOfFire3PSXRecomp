@@ -337,9 +337,10 @@ While Party health, AP, Max stats, Enemies or Add items and skills is changed, a
   needs is ever moved, so every seed can be finished ([docs/RANDOMIZER.md](docs/RANDOMIZER.md)).
 - **Archipelago:** play with friends across many games. The client is in the game and the launcher takes you into a room ([docs/ARCHIPELAGO.md](docs/ARCHIPELAGO.md)).
 
-### Sharper art, from your own disc
+### New and sharper graphics
 
-- **HD pictures** ([docs/HD.md](docs/HD.md)): people, monsters, bosses, dragons, places and faces with four times the detail. The Companion makes them once on your own graphics card. Off by default, for Windows and Linux.
+- **New graphics** ([docs/GRAPHICS.md](docs/GRAPHICS.md)): trees and plants modelled anew, grass that bends in the wind, moving water, sunlight with real shadows. Four switches, all off by default, Windows and Linux (the wind on Android too).
+- **HD pictures** ([docs/HD.md](docs/HD.md)): people, monsters, bosses, dragons, places, faces, menus and letters with four times the detail. The Companion makes them once on your own graphics card. Off by default, for Windows and Linux.
 
 ### Sound and reading
 
@@ -505,7 +506,7 @@ where you were and paste it. Folder names, room and slot names are taken out, an
 ## All documents
 
 [Every setting](docs/SETTINGS.md) · [Cheats](docs/CHEATS.md) · [Linux](docs/LINUX.md) · [Android](docs/ANDROID.md) · [Randomizer](docs/RANDOMIZER.md) · [Archipelago](docs/ARCHIPELAGO.md) ·
-[RetroAchievements](docs/RETROACHIEVEMENTS.md) · [Stats and timer](docs/STATS.md) · [Read aloud](docs/READ_ALOUD.md) · [HD pictures](docs/HD.md) · [Music packs](docs/MUSIC.md) · [Picture packs](docs/PICTURES.md) ·
+[RetroAchievements](docs/RETROACHIEVEMENTS.md) · [Stats and timer](docs/STATS.md) · [Read aloud](docs/READ_ALOUD.md) · [New graphics](docs/GRAPHICS.md) · [HD pictures](docs/HD.md) · [Music packs](docs/MUSIC.md) · [Picture packs](docs/PICTURES.md) ·
 [Changes in each version](CHANGELOG.md)
 
 ## Building (developers, Windows)

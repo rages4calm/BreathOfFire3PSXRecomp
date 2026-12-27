@@ -43,6 +43,7 @@ for country in ("japan", "france", "germany"):
     OTHERS[ROOT / "build" / (f"release-{country}" + "-linux" * LINUX)] = [program + ("" if LINUX else ".exe"), program + ".execution.json", f"game_{country}.toml"]
 MODEL = "hd/models/realesrgan-x4plus-anime"
 HD = (["hd/realesrgan-ncnn-vulkan"] if LINUX else ["hd/realesrgan-ncnn-vulkan.exe", "hd/vcomp140.dll"]) + [MODEL + ".bin", MODEL + ".param"]
+PLANT = "plants/replacements/" + min(f.name for f in (ROOT / "assets/plants/replacements").iterdir())
 PLAYERS = {"settings.toml", "bof3.ini", "input.ini", "controller-mappings.txt", "keybinds.ini"}      # an update must not replace these
 DISC = {".cue", ".bin", ".chd", ".iso", ".img", ".mcd", ".mcr", ".srm", ".sav", ".pst", ".ppf", ".xdelta", ".ips",
         ".bps", ".emi", ".str", ".xa", ".c", ".pdb", ".log", ".psxrpl"}
@@ -132,7 +133,7 @@ def check(folder):
             bad.append(f"{rel}: has a login token in it")
         if b"dear imgui" in data.lower():        # the toolkit's own launcher; this project never ships it
             bad.append(f"{rel}: has recomp-ui in it")
-    for need in (*GAME, *(f for files in OTHERS.values() for f in files), LAUNCHER, *HD, "recomplauncher.json", "archipelago/bof3.apworld", "README.md", "LICENSE", "licenses/psxrecomp-LICENSE.txt"):
+    for need in (*GAME, *(f for files in OTHERS.values() for f in files), LAUNCHER, *HD, PLANT, "recomplauncher.json", "archipelago/bof3.apworld", "README.md", "LICENSE", "licenses/psxrecomp-LICENSE.txt"):
         if not (folder / need).is_file():
             bad.append(f"{need}: missing")
     if bad:
@@ -154,6 +155,7 @@ def main():
         shutil.copy2(build / f, stage / f)
     (stage / "assets").mkdir()                     # the picture of the game's window; the toolkit looks for this name
     Image.open(ROOT / "assets/bof3.ico").convert("RGBA").save(stage / "assets/psxrecomp.png")
+    shutil.copytree(ROOT / "assets/plants", stage / "plants")        # src/bof3_pictures.cpp
     if LINUX:
         subprocess.run(["llvm-strip", "--strip-all", str(stage / EXE), *(str(stage / files[0]) for files in OTHERS.values())], check=True)
         project, extra = "launcher/desktop/Game.Companion.Desktop.csproj", ["-r", "linux-x64", "--self-contained", "-p:PublishSingleFile=true"]

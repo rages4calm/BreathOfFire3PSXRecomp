@@ -143,16 +143,20 @@ bool write_locked() {
 /* Where the player's files are: the folder named with --data-dir or by the launcher that started the game, else beside the
  * program (the toolkit's docs/DATA_FOLDER.md). The toolkit settles this at the start of main(); the first settings are
  * written before that, so it is settled here with the same function, which main() then finds done. */
-std::string player_folder() {
-    namespace fs = std::filesystem;
+std::string program_folder() {
 #if defined(PSX_SDL3)
     const char *base = SDL_GetBasePath();
-    const std::string beside = base ? base : "";
+    return base ? base : "";
 #else
     char *base = SDL_GetBasePath();
     const std::string beside = base ? base : "";
     SDL_free(base);
+    return beside;
 #endif
+}
+std::string player_folder() {
+    namespace fs = std::filesystem;
+    const std::string beside = program_folder();
     fs::path asked;
 #ifdef _WIN32
     for (int i = 1; i + 1 < __argc; ++i)
@@ -279,6 +283,11 @@ int bof3_started_with(const char *word) {
 
 const char *bof3_folder(void) {
     static const std::string folder = player_folder();
+    return folder.c_str();
+}
+
+const char *bof3_program_folder(void) {
+    static const std::string folder = program_folder();
     return folder.c_str();
 }
 
