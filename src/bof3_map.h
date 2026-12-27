@@ -5,7 +5,7 @@
 #include <vector>
 
 struct Bof3Found { int all = 0, had = 0; };
-struct Bof3MapText { std::string name; Bof3Found chests, bags, spots; int doors = 0, open = 0; bool world = false, here = false, empty = true, soon = false; };      /* soon: once the party walks here */
+struct Bof3MapText { std::string name; Bof3Found chests, bags, cupboards, spots; int doors = 0, open = 0; bool world = false, here = false, empty = true, soon = false; };      /* soon: once the party walks here */
 
 void bof3_map_step();                   /* from the vertical sync */
 void bof3_map_close();                  /* write what is new */

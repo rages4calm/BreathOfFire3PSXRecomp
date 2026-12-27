@@ -2,6 +2,7 @@
 
 ## Next version
 
+- **The map shows cupboards and drawers before you search them.** They have a green mark of their own, which turns grey once they are empty; until now the mark only came afterwards ([#6](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/6), thanks SuperNabas). The list beside the map counts them on a line of their own.
 - **Android: the page Updates finds new versions.** It never looked before and said there was none ([#17](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/17), thanks amnher). It now shows what is new, and one button downloads the APK in your browser; install it over the old app and your saves stay. The apps up to 1.0.0 cannot find this version: install it by hand once.
 
 ## 1.0.0

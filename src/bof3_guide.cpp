@@ -214,7 +214,7 @@ std::vector<Bof3GuideRow> bof3_guide_rows(int list) {
     if (list == PLACES)
         for (const int area : been) {
             const Bof3MapText t = bof3_map_text(area);
-            const int all = t.chests.all + t.bags.all + t.spots.all, had = t.chests.had + t.bags.had + t.spots.had;
+            const int all = t.chests.all + t.bags.all + t.cupboards.all + t.spots.all, had = t.chests.had + t.bags.had + t.cupboards.had + t.spots.had;
             rows.push_back({t.name, !all ? "" : had == all ? "all found" : std::to_string(all - had) + " left", "Shows its map.", true, kGuidePlace + area});
         }
     if (list != FIRST) return rows;

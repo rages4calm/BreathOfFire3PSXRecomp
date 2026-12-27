@@ -34,7 +34,7 @@ constexpr uint32_t kSave = us(0x801448D8), kSpotFlags = kSave + 0x6EC, kChestFla
 constexpr int FIELD = 2, kAreas = 200, kAlways = 0xFF, kNowhere = 0xFFFF;
 
 struct Door { uint8_t x, y; uint16_t to; uint8_t to_x, to_y; };
-struct Thing { uint8_t x, y, flag, kind; bool open() const { return kind == BOF3_CHEST || kind == BOF3_BAG; } };       /* open: in plain sight */
+struct Thing { uint8_t x, y, flag, kind; bool open() const { return kind != BOF3_UNSEEN; } };       /* open: in plain sight */
 struct Place {
     int area = -1, w = 0, h = 0;
     bool world = false, changed = false;
@@ -331,7 +331,7 @@ Bof3MapText bof3_map_text(int area) {
     if (area == -2 && s_chosen < 0 && !present()) { t.soon = !no_map(psx_mod_read_half(kArea)); return t; }
     if (p.area < 0) return t;
     t.name = bof3_map_name(p.area); t.world = p.world; t.here = p.area == s_here.area && present(); t.empty = false;
-    for (const Thing &g : p.things) { Bof3Found &f = g.kind == BOF3_CHEST ? t.chests : g.kind == BOF3_BAG ? t.bags : t.spots; ++f.all; f.had += taken(g); }
+    for (const Thing &g : p.things) { Bof3Found &f = g.kind == BOF3_CHEST ? t.chests : g.kind == BOF3_BAG ? t.bags : g.kind == BOF3_CUPBOARD ? t.cupboards : t.spots; ++f.all; f.had += taken(g); }
     return t;
 }
 
@@ -402,7 +402,7 @@ void bof3_map_draw(std::vector<uint32_t> &px, int w, int h, int size, bool close
             for (int i = 0; i < across; ++i) {
                 const char c = rows[j][i];
                 if (c == ' ') continue;
-                const uint32_t to = c == '#' ? rgb(14, 10, 14) : c == 'g' ? rgb(255, 204, 72) : c == 'b' ? rgb(158, 96, 28) : c == 'w' ? rgb(255, 255, 255) : c == 's' ? rgb(150, 142, 130) : c == 'r' ? rgb(226, 58, 58) : c == 'o' ? rgb(255, 150, 60) : c == 't' ? rgb(214, 160, 100) : rgb(96, 180, 246);
+                const uint32_t to = c == '#' ? rgb(14, 10, 14) : c == 'g' ? rgb(255, 204, 72) : c == 'b' ? rgb(158, 96, 28) : c == 'w' ? rgb(255, 255, 255) : c == 's' ? rgb(150, 142, 130) : c == 'r' ? rgb(226, 58, 58) : c == 'o' ? rgb(255, 150, 60) : c == 't' ? rgb(214, 160, 100) : c == 'm' ? rgb(120, 214, 120) : rgb(96, 180, 246);
                 box(cx + (2 * i - across) * size / 2, cy + (2 * j - down) * size / 2, size, size, to);
             }
     };
@@ -416,16 +416,19 @@ void bof3_map_draw(std::vector<uint32_t> &px, int w, int h, int size, bool close
     static const char *const kOpen[] = {"#########", "#s#####s#", "#s#####s#", "#sssssss#", "#s#####s#", "#sssssss#", "#########"};
     static const char *const kFull[] = {"  ###  ", " #t#t# ", "  #g#  ", " #ttt# ", "#ttwtt#", "#ttttt#", " ##### "},
                       *const kGone[] = {"  ###  ", " #s#s# ", "  ###  ", " #   # ", "#     #", "#     #", " ##### "};
+    static const char *const kDrawers[] = {"#######", "#mmmmm#", "#mmwmm#", "#######", "#mmwmm#", "#mmmmm#", "#######"},
+                      *const kEmpty[] = {"#######", "#sssss#", "#ss#ss#", "#######", "#ss#ss#", "#sssss#", "#######"};
     static const char *const kFound[] = {"###", "#s#", "###"};
     static const char *const kParty[] = {"  ###  ", " #www# ", "#wrrrw#", "#wrrrw#", "#wrrrw#", " #www# ", "  ###  "};
     for (const Door &d : p.doors)
         if (seen(p, d.x, d.y)) { spot(d.x, d.y); mark(sx, sy, (d.to == p.area ? seen(p, d.to_x, d.to_y) : d.to < kAreas && s_been[d.to]) ? kKnown : kNew, 7, 7); }
     for (const Thing &t : p.things) {
         const bool had = taken(t);
-        if (!seen(p, t.x, t.y) || (!t.open() && !had)) continue;       /* a hiding place is shown once it was found */
+        if (!seen(p, t.x, t.y) || (!t.open() && !had)) continue;       /* what the game itself keeps out of sight is shown once it was found */
         spot(t.x, t.y);
         if (t.kind == BOF3_CHEST) mark(sx, sy, had ? kOpen : kShut, 9, 7);
         else if (t.kind == BOF3_BAG) mark(sx, sy, had ? kGone : kFull, 7, 7);
+        else if (t.kind == BOF3_CUPBOARD) mark(sx, sy, had ? kEmpty : kDrawers, 7, 7);
         else mark(sx, sy, kFound, 3, 3);
     }
     if (here) { spot(s_x, s_y); mark(sx, sy, kParty, 7, 7); }
