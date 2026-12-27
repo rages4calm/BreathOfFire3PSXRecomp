@@ -8,6 +8,7 @@
 #include "bof3_where.h"
 #include "bof3_smooth.h"
 #include "bof3_light.h"
+#include "bof3_plants.h"
 #include "func_override.h"
 #include "mod_plugins.h"
 #include "cpu_state.h"
@@ -26,6 +27,7 @@ constexpr uint32_t kPrims = us(0x8012D880);                /* g_AreaCellPrims[10
 constexpr uint32_t kGameMode = us(0x80143B90), kArea = us(0x80143F00), kBuffer = us(0x80143D44);
 constexpr int kCellCount = 56 * 28, kPrimCount = 1024, kPrimSize = 40;
 /* g_AreaCellDrawHandlers: what draws the trees, signs and machines of a map; each gets its record. */
+constexpr uint32_t kPlant = us(0x8015642C);
 constexpr uint32_t kThings[] = {us(0x80156000), us(0x8015642C), us(0x8015684C), us(0x801569B8), us(0x80156C18), us(0x80156E00),
                                 us(0x8015707C), us(0x80157358), us(0x80157644), us(0x801576A0), us(0x801579A8), us(0x80157CE4), us(0x8015864C)};
 enum : uint64_t { TILE = 1ull << 60, WALL_EAST = 2ull << 60, WALL_SOUTH = 3ull << 60, PIECE = 4ull << 60, OWN = 5ull << 60, PART = 6ull << 60 };
@@ -105,7 +107,7 @@ void stand(CPUState *cpu) {
 }
 
 int add_prim(CPUState *cpu) {
-    if (bof3_light_on()) stand(cpu);
+    if (bof3_light_needed()) stand(cpu);
     if (!psx_mod_draw_interpolation_active()) return 0;
     if (writing(cpu->gpr[31]) || !moving(psx_mod_read_half(kGameMode))) return 0;
     const uint32_t from = cpu->gpr[31], first = psx_mod_read_word(kCursor);
@@ -137,6 +139,15 @@ int draw_thing(CPUState *cpu) {
     return 1;
 }
 
+/* Trees and other plants, with the wind and the new pictures (bof3_plants.cpp). */
+int draw_plant(CPUState *cpu) {
+    if (!bof3_plants_on()) return draw_thing(cpu);
+    const uint32_t before = bof3_plants_begin(cpu->gpr[4]);
+    if (!draw_thing(cpu)) func_override_call_original(cpu);
+    bof3_plants_end(before);
+    return 1;
+}
+
 struct Packet { uint32_t at, name; };
 std::vector<Packet> s_own[2];                          /* those of bof3_picture.cpp */
 
@@ -162,7 +173,7 @@ struct Register {
         static char names[std::size(kThings)][24];
         for (size_t i = 0; i < std::size(kThings); ++i) {
             std::snprintf(names[i], sizeof names[i], "bof3.smooth.thing%d", (int)i);
-            func_override_add(names[i], kThings[i], draw_thing, FO_CREDIT_SELF);
+            func_override_add(names[i], kThings[i], kThings[i] == kPlant ? draw_plant : draw_thing, FO_CREDIT_SELF);
         }
     }
 } s_register;

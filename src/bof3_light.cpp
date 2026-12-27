@@ -77,7 +77,7 @@ constexpr uint8_t kOutside[] = {
 std::vector<uint8_t> open_air(const Bof3Scene &scene, int w, int h) {
     std::vector<uint8_t> out((size_t)kOpen * kOpen * 2, 0);
     const uint32_t area = psx_mod_read_half(kArea);
-    if (std::find(std::begin(kOutside), std::end(kOutside), area) == std::end(kOutside)) return out;
+    if (!bof3_open_air(area)) return out;
     std::vector<int> part((size_t)kOpen * kOpen, 0), size{0};
     for (const Bof3Piece &p : scene.pieces) part[(size_t)p.y * kOpen + p.x] = -1;
     for (int start = 0; start < kOpen * h; ++start) {
@@ -339,6 +339,17 @@ void place_sprites() {
 
 }  // namespace
 
+bool bof3_open_air(uint32_t area) { return std::find(std::begin(kOutside), std::end(kOutside), area) != std::end(kOutside); }
+
+bool bof3_ground_on() {
+    static unsigned seen = ~0u;
+    static bool on = false;
+#ifndef __ANDROID__
+    if (seen != bof3_options_generation) { seen = bof3_options_generation; on = !std::strcmp(bof3_option_get("picture.ground"), "true"); }
+#endif
+    return on;
+}
+
 bool bof3_light_on() {
     static unsigned seen = ~0u;
     static bool on = false;
@@ -367,7 +378,7 @@ void bof3_light_camera(double centre_down, int width) {
 }
 
 void bof3_light_list(bool map) {
-    if (!bof3_light_on()) return;
+    if (!bof3_light_needed()) return;
     static bool started = false;
     if (!started) { started = true; psx_host_set_post_texture_cb(sun_picture, nullptr); }
     if (!map) { s_sprites.clear(); s_there.clear(); psx_host_set_picture_uniform("u_sun", 0, 0, 0, 0); return; }

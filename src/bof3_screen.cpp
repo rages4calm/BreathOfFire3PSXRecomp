@@ -11,6 +11,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 
 extern "C" {                                                      /* the toolkit's gpu_gl_renderer.h */
@@ -192,6 +193,7 @@ void main() {
 )";
 
 #include "bof3_light_shader.inc"
+#include "bof3_ground_shader.inc"
 const char kSunNeeds[] =
     "  input u_depth depth\n"
     "  input u_mask mask\n"
@@ -234,7 +236,7 @@ void bof3_screen_step() {
     const bool gaps = !std::strcmp(bof3_option_get("screen.gaps"), "true") && gr_scale() >= 2;      /* at the console's own size there is nothing to close */
     if (gaps != (gl_renderer_get_pgxp_seam() != 0)) gl_renderer_set_pgxp_seam(gaps);
     static bool depth = false;
-    if (const bool now = gaps || bof3_light_on(); now != depth) { depth = now; gl_renderer_set_pgxp_depth(now); }
+    if (const bool now = gaps || bof3_light_needed(); now != depth) { depth = now; gl_renderer_set_pgxp_depth(now); }
 
     if (seen == bof3_options_generation) return;
     seen = bof3_options_generation;
@@ -244,14 +246,19 @@ void bof3_screen_step() {
     const std::string colours = bof3_option_get("screen.colours"), look = bof3_option_get("screen.look");
     const bool calm = !std::strcmp(bof3_option_get("comfort.flashing"), "less");
     const double bright = percent("screen.brightness"), colour = percent("screen.colourfulness"), much = percent("screen.colours_strength"), glow = percent("screen.glow");
-    const bool sun = bof3_light_on();
-    const std::string wish = std::to_string(sun) + std::to_string(calm) + colours + look + std::to_string(bright) + ' ' + std::to_string(colour) + ' ' + std::to_string(much) + ' ' + std::to_string(glow);
-    if (wish == shown || (shown.empty() && !sun && !calm && colours == "none" && look == "none" && bright == 1 && colour == 1 && glow == 0)) return;
+    const bool sun = bof3_light_on(), ground = bof3_ground_on();
+    const std::string wish = std::to_string(sun) + std::to_string(ground) + std::to_string(calm) + colours + look + std::to_string(bright) + ' ' + std::to_string(colour) + ' ' + std::to_string(much) + ' ' + std::to_string(glow);
+    if (wish == shown || (shown.empty() && !sun && !ground && !calm && colours == "none" && look == "none" && bright == 1 && colour == 1 && glow == 0)) return;
     shown = wish;
 
     std::error_code ignored;
     std::filesystem::create_directories(std::filesystem::u8path(chain.folder), ignored);
-    if (sun) chain.pass("sunlight", kSun, input("source") + kSunNeeds);
+    if (ground) {
+        std::string mine;                                 /* for trying things out: the text from a file */
+        if (const char *from = std::getenv("BOF3_GROUND")) { std::ifstream file(from, std::ios::binary); mine.assign(std::istreambuf_iterator<char>(file), {}); }
+        chain.pass("ground", mine.empty() ? kGround : mine.c_str(), input("source") + kSunNeeds);
+    }
+    if (sun) chain.pass("sunlight", kSun, input(chain.last) + kSunNeeds);
     if (calm) {
         const std::string from = chain.last;
         chain.pass("smaller", kSmaller, input("source_down") + "  scale 0.125\n  generated reuse\n");

@@ -8,6 +8,7 @@
 #include "bof3_music.h"
 #include "bof3_memory.h"
 #include "bof3_options.h"
+#include "bof3_plants.h"
 #include "bof3_playtest.h"
 #include "bof3_quick.h"
 #include "bof3_rando.h"
@@ -164,6 +165,7 @@ int vsync(CPUState *cpu) {
     bof3_descriptions_step();
     bof3_screen_step();
     bof3_pictures_step();
+    bof3_plants_step();
     bof3_music_step();
     bof3_fixes_step();
     bof3_definitive_step();
