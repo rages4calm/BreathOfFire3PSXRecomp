@@ -35,7 +35,7 @@ namespace fs = std::filesystem;
 
 constexpr uint32_t kGameMode = us(0x80143B90), kChapter = us(0x80146870);
 constexpr int kTitleChapter = 16;                      /* the demo and the title after it (bof3_touch.cpp) */
-enum { TITLE = 0, FIELD = 2, BATTLE = 5 };
+enum { TITLE = 0, LOAD = 1, FIELD = 2, BATTLE = 5 };       /* above LOAD everything is play: talks, shops, menus, fishing */
 enum { OFF, SAVE, RESUME };                            /* the choices of the option */
 enum { IDLE, ASKED, SAVING, LOADING };
 constexpr const char *kSkip = "game.auto_skip";        /* in bof3.ini after "Restart the game": once, the title */
@@ -203,7 +203,7 @@ void bof3_auto_step() {
     s_stepped = now();
     if (first) { first = false; start(); }
     if (mode == TITLE) s_playing = false;
-    else if (mode == FIELD || mode == BATTLE) s_playing = psx_mod_read_byte(kChapter) != kTitleChapter;
+    else if (mode > LOAD) s_playing = psx_mod_read_byte(kChapter) != kTitleChapter;      /* a save state can begin in any of them */
     if (s_do == SAVING || s_do == LOADING) end();
     if (s_do == ASKED && (!s_playing || (!savestate_pending() && !begin(SAVING)))) forget();
     if (!s_practice) return;

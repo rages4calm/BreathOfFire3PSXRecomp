@@ -3,6 +3,7 @@
 ## Next
 
 - **A disc that does not work is named.** Started from RecompLauncher or without the Companion, the game closed without a word when it got another disc, such as the British one (SLES-01304). Now it says which disc that is and which ones work.
+- **Auto save after loading a save state in the middle of a conversation.** Closing the game before the party could walk wrote no auto save.
 - **Mac, built from source** ([docs/MAC.md](docs/MAC.md), [#18](https://github.com/rages4calm/BreathOfFire3PSXRecomp/pull/18), thanks flikQ): the game builds and runs on Apple silicon.
 
 ## 1.1.0
