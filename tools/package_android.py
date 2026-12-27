@@ -121,6 +121,7 @@ def main():
                 "-p:AndroidSigningStorePass=" + word, "-p:AndroidSigningKeyPass=" + word]
     out = APP / "bin/Release/net10.0-android/android-arm64/publish"
     shutil.rmtree(out, ignore_errors=True)
+    shutil.rmtree(APP / "obj/Release", ignore_errors=True)        # a second build over the first leaves out files of Android's libraries
     java = ["-p:JavaSdkDirectory=" + os.environ["JAVA_HOME"]] if os.environ.get("JAVA_HOME") else []
     subprocess.run(["dotnet", "publish", "Game.Companion.Android.csproj", "-c", "Release", "-r", "android-arm64", "--nologo", "-v", "quiet", "-m:4", f"-p:AndroidSdkDirectory={SDK}", *java,
                     "-p:SdlJava=" + (BUILD / "_deps/sdl3-src/android-project/app/src/main/java").as_posix(), *sign], cwd=APP, check=True,
