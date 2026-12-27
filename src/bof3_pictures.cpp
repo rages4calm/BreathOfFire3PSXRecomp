@@ -22,6 +22,8 @@ void bof3_pictures_step(void) {
     if (wish == shown) return;
     shown = wish;
     const std::string folder = hd ? made : on || collect ? std::string(bof3_folder()) + "pictures/" + (on ? pack : "My pack") : "";
+    /* Tens of thousands of HD pictures: reading them all at the start would hold up the game. Each comes when it is first drawn. */
+    gpu_hd_textures_set_preload_limit(hd ? 0 : PSX_HD_TEXTURES_PRELOAD_DEFAULT);
     char error[256] = "";
     if (!gpu_hd_textures_configure(folder.c_str(), on || hd, collect, error, sizeof error))
         std::fprintf(stderr, "bof3: picture pack \"%s\": %s\n", hd ? "HD" : pack.c_str(), error);

@@ -361,6 +361,9 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         new Dictionary<string, string> { ["windows-x64"] = "breathoffire3-{version}-windows-x64.zip", ["linux-x64"] = "breathoffire3-{version}-linux-x64.zip" },
         OperatingSystem.IsWindows() ? "Breath of Fire III Companion.exe" : "Breath of Fire III Companion");
     public string UpdateDataDirectory => Path.Combine(DataRoot, GameId);
+    /// <summary>An update links the HD pictures into the new version instead of copying their two gigabytes. Files here are only ever replaced, never written in place.</summary>
+    public IReadOnlyList<string> LinkedFolders => ["hd-pictures/replacements"];
+
     // No MigrateInstall hook: files the old package did not ship (settings.toml, bof3.ini, input.ini, keybinds.ini, saves\ ...)
     // are carried to the new version by the library. The release must not ship any file players change.
 

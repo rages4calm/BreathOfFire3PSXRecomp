@@ -873,7 +873,7 @@ try
         {
             ["settings.toml"] = "settings_format = 2\n", ["bof3.ini"] = "[play]\nspeed = 2\n", ["input.ini"] = "[mapping]\ncross = b\n", ["keybinds.ini"] = "[player1]\ncross = J\n",
             ["saves/card1.mcd"] = "card one", ["saves/card2.mcd"] = "card two", ["mods/state.toml"] = "format_version = 2\n", ["mods/installed/hack.a/1.0.0/manifest.toml"] = "made", ["saves/openbios/state_1.pst"] = "a state",
-            ["pictures/A pack/replacements/one.png"] = "a picture", ["music/A pack/1.ogg"] = "a song", ["stats.json"] = "{}", ["speedrun/pb.json"] = "{ }", ["retroachievements.token"] = "Tester\nmade-up\n",
+            ["pictures/A pack/replacements/one.png"] = "a picture", ["hd-pictures/replacements/one.png"] = "an HD picture", ["hd-pictures/made.txt"] = "1\n", ["music/A pack/1.ogg"] = "a song", ["stats.json"] = "{}", ["speedrun/pb.json"] = "{ }", ["retroachievements.token"] = "Tester\nmade-up\n",
         };
         foreach (var (name, text) in player)
         {
@@ -898,6 +898,11 @@ try
         var next = UpdateInstaller.Install(new InstallAt(adapter, old, "0.1.0", Path.Combine(root, "update-data")), update, zip, Path.Combine(parent, ".companion-update-test"), new UpdateInstallOptions { ShortcutDirectories = Array.Empty<string>() }).NewDirectory;
         Check(next != old && File.ReadAllText(Path.Combine(next, GameProcess.ExeName)).EndsWith("0.2.0"), "the new game is in place: " + next);
         foreach (var (name, text) in player) Check(File.ReadAllText(Path.Combine(next, name)) == text, "survives an update: " + name);
+        // The HD pictures are the same files in both, so that an update does not need two gigabytes more. The list of what is made is not.
+        File.AppendAllText(Path.Combine(old, "hd-pictures/replacements/one.png"), "!");
+        File.AppendAllText(Path.Combine(old, "hd-pictures/made.txt"), "!");
+        Check(File.ReadAllText(Path.Combine(next, "hd-pictures/replacements/one.png")).EndsWith('!'), "an update links the HD pictures");
+        Check(!File.ReadAllText(Path.Combine(next, "hd-pictures/made.txt")).EndsWith('!'), "an update copies the list of HD pictures");
         Check(GameAdapter.FindGameFolder(null, old, next) == next, "the new launcher runs the new game");
     }
 
@@ -943,4 +948,5 @@ sealed class InstallAt(GameAdapter game, string folder, string version, string d
     public string UpdateDataDirectory => data;
     public string CurrentVersion => version;
     public string InstallDirectory => folder;
+    public IReadOnlyList<string> LinkedFolders => game.LinkedFolders;
 }
