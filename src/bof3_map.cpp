@@ -26,6 +26,7 @@
 
 namespace {
 
+/* The request is one byte. The one behind it is the camera's: 1 for good once the view was turned to the left. */
 constexpr uint32_t kGameMode = us(0x80143B90), kRequest = us(0x80143BB0), kArea = us(0x80143F00), kWorldMap = us(0x80143F02);
 constexpr uint32_t kCodes = us(0x8014931C), kMap = us(0x80104000);                  /* g_AreaMapBundle: width and height come first */
 constexpr uint32_t kLeader = us(0x80145E90), kX = kLeader + 0x36, kY = kLeader + 0x3A;
@@ -213,7 +214,7 @@ void look(int px, int py) {
 /* The place the party stands in may have changed since a cell was first seen: an open door, an empty chest. */
 void look_again() {
     Place &p = s_here;
-    if (p.area < 0 || psx_mod_read_byte(kGameMode) != FIELD || psx_mod_read_half(kRequest) || psx_mod_read_half(kArea) != p.area || s_still < 12 ||
+    if (p.area < 0 || psx_mod_read_byte(kGameMode) != FIELD || psx_mod_read_byte(kRequest) || psx_mod_read_half(kArea) != p.area || s_still < 12 ||
         psx_mod_read_byte(kMap) != p.w || psx_mod_read_byte(kMap + 1) != p.h) return;
     p.scene = Bof3Scene();
     for (int y = 0; y < p.h; ++y)
@@ -290,7 +291,7 @@ const char *bof3_map_name(int area) {
 
 void bof3_map_step() {
     const int area = psx_mod_read_half(kArea), level = psx_mod_read_byte(kRyuLevel);
-    if (psx_mod_read_byte(kGameMode) != FIELD || psx_mod_read_half(kRequest) || !level || level >= 100 || area >= kAreas || !bof3_guide_on()) { s_still = 0; return; }
+    if (psx_mod_read_byte(kGameMode) != FIELD || psx_mod_read_byte(kRequest) || !level || level >= 100 || area >= kAreas || !bof3_guide_on()) { s_still = 0; return; }
     if (++s_still < 12) return;                        /* the map is there and lit */
     if (no_map(area)) return;
     std::lock_guard<std::mutex> lock(s_lock);
