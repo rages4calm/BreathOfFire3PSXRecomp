@@ -71,7 +71,7 @@ inline std::string bof3_press_text(const Bof3Presses &all) {
     for (const auto &p : all) s += (s.empty() ? "" : ", ") + std::string(kKinds[p.kind]) + " " + std::to_string(p.code) + (p.pad.empty() ? "" : " " + p.pad);
     return s;
 }
-/* Empty when it is not a line of ours. */
+/* Empty when it is not a line of ours. A choice of the list can be a key: "key 58", the part behind the bar. */
 inline Bof3Presses bof3_press_read(const std::string &line) {
     Bof3Presses all;
     const auto bar = line.rfind('|');

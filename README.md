@@ -316,7 +316,7 @@ While Party health, AP, Max stats, Enemies or Add items and skills is changed, a
 
 ### Help
 
-- **Field Guide** in the settings menu. It reads your own game: what to do next, dragon genes, masters, fish, what is left on this map and what can be lost for good.
+- **Field Guide** in the settings menu. It reads your own game: what to do next, dragon genes, masters, fish, what is left on this map and what can be lost for good. A button or key of your choice can open it, and another shows what to do next on the picture.
 - **Map** in the settings menu, or at once with the M key. It is drawn from the game's own ground, walls and houses, and fills in as you walk. Opened and unopened chests, ways you have not taken, and every place you have been.
 - **Warp**, off until you switch it on (page **Comfort**). On the world map, the first page of the settings takes you to a town you have been to. It stays shut where leaving would get in the way of the story.
 - **Small games of the story** (the wood, the needle, the rope pull, the ship's engine, the well, the shisu): play them, be told how, or let them play themselves.
@@ -367,7 +367,7 @@ While Party health, AP, Max stats, Enemies or Add items and skills is changed, a
 | Enter | Start | | | |
 | Right Shift | Select | | | |
 
-**On a controller:** the **guide button**, **both sticks pressed in** or **Select+R1** opens the settings, where the save states are too. **Select+R3** rewinds when Rewind is on, **Select+L1** is fast-forward. **Quick save** and **quick load** can have a button each. All of them can be other buttons, or one stick pressed alone: page **Game** of the settings, where you press the button you want, or two together.
+**On a controller:** the **guide button**, **both sticks pressed in** or **Select+R1** opens the settings, where the save states are too. **Select+R3** rewinds when Rewind is on, **Select+L1** is fast-forward. **Quick save**, **quick load**, the **Field Guide**, **what to do next** and the **running** speed can have a button or key each. All of them can be other buttons, or one stick pressed alone: page **Game** of the settings, where you press the button you want, or two together.
 Keys and buttons can be changed in the Companion, on the pages **Keyboard** and **Controller**.
 **Music and sound effects** each have their own volume, on the page **Sound**.
 

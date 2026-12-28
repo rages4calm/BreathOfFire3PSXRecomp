@@ -22,6 +22,8 @@ internal static class Program
     {
         var checks = 0;
         void Check(bool good, string name) { if (!good) throw new Exception("FAIL: " + name); checks++; }
+        // One root for every path, many drives below it: /proc is one of its own that is always full.
+        if (OperatingSystem.IsLinux()) Check(DriveRoom.Free("/") > 0 && DriveRoom.Free("/proc/self/not-there-yet") == 0, "the room of the folder's own drive, not of the root's");
         if (Environment.GetEnvironmentVariable("BOF3_TRACK1") is not { Length: > 0 } track) { Console.WriteLine("NOT RUN: set BOF3_TRACK1 to Track 1 of your disc (.bin)"); return 1; }
         Environment.SetEnvironmentVariable(CompanionView.SilentVariable, "1");
         AppBuilder.Configure<CompanionApp>().UseSkia().WithInterFont().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();

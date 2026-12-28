@@ -33,6 +33,7 @@ public sealed class HdPictures
     /// <summary>The upscaler came with the game. It does not on a phone.</summary>
     public bool Available => File.Exists(upscaler);
     public bool Exists => Directory.Exists(replacements);
+    public string Folder => folder;
 
     public void Delete() { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
     private int pictures;

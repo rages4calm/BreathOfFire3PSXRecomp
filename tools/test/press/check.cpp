@@ -24,6 +24,7 @@ int main() {
     check(bof3_press_number({pad(7)}) == 1128 && bof3_press_number({pad(20)}) == 1049576 && bof3_press_number({pad(16)}) == 66536, "left stick, touchpad, back button");
     check(!bof3_press_number({joy(17)}) && !bof3_press_number({key(104)}) && !bof3_press_number({pull(4)}) && !bof3_press_number({pad(9), pull(4)}) && !bof3_press_number({pad(4), joy(17)}), "what the list cannot say");
     for (int n : {1528, 2040, 109, 111, 1144, 1272, 1024, 1020, 1128, 1256, 1049576, 66536, 132072, 263144, 525288}) check(bof3_press_number(bof3_press_of(n)) == n, "a number of the list and back");
+    check(bof3_press_read("|key 58") == Bof3Presses{key(58)} && bof3_press_text({key(58)}) == "key 58", "a key of the list and back");
     check(bof3_press_of(0).empty() && bof3_press_of(1000).empty() && bof3_press_of(-5).empty() && bof3_press_of(77).empty(), "Off is none");
     /* what is refused */
     for (int c : {0, 1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14}) check(!fine({pad(c)}), "a button the game needs, alone");

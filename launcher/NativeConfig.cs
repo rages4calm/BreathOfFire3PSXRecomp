@@ -26,12 +26,13 @@ public static class NativeConfig
     };
     public static IEnumerable<OptionDefinition> KeyRows() => Keys.Select(key => OptionDefinition.KeyBinding(KeyPrefix + key.Key, KeysPage, key.Label, key.Default));
 
-    /// <summary>Shortcuts of the controller that were pressed in the game (src/bof3_press.h). settings.toml says 0 for them, which is "Off" to a launcher that
+    /// <summary>Shortcuts that were pressed in the game (src/bof3_press.h). settings.toml says 0 for them, which is "Off" to a launcher that
     /// does not know this, and bof3.ini has "Button C + L2 | ...": the name and then what only the game reads. Here that is one more choice.</summary>
     private static readonly IReadOnlyDictionary<string, string> PressedKeys = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["hotkeys.save_state_menu_pad"] = "save_states", ["hotkeys.fast_forward_pad"] = "fast_forward", ["hotkeys.rewind_pad"] = "rewind",
         ["hotkeys.quick_save_pad"] = "quick_save", ["hotkeys.quick_load_pad"] = "quick_load",
+        ["hotkeys.next_step_pad"] = "next_step", ["hotkeys.guide_pad"] = "guide", ["hotkeys.run_pad"] = "run",
     };
     internal const string PressedSection = "shortcuts", Pressed = "pressed", PressedNote = " (set in the game)";
 

@@ -110,8 +110,8 @@ void bof3_notices_step() {
                 break;
             }
     s_shop = mode == SHOP;
-    where_was_i(mode, mode == FIELD && !psx_mod_read_half(kRequest));
-    if (mode != FIELD || psx_mod_read_half(kRequest)) s_quiet = 0;
+    where_was_i(mode, mode == FIELD && !psx_mod_read_byte(kRequest));
+    if (mode != FIELD || psx_mod_read_byte(kRequest)) s_quiet = 0;
     else if (map != s_told && ++s_quiet >= 40) {       /* the party has walked freely for a moment */
         s_told = map;
         const bool last_time = closing(map);
