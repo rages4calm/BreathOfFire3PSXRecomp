@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "bof3_plants.h"
 #include "bof3_where.h"
 #include "bof3_scene.h"
 #include "bof3_memory.h"
@@ -95,6 +96,7 @@ constexpr uint32_t kWorldMap = us(0x80143F02);        /* g_GameArea.request_flag
 constexpr uint32_t kArea = us(0x80143F00);            /* g_GameArea.area_id */
 constexpr uint16_t kBridge = 60, kDesert = 189;   /* two places that draw their own sky */
 constexpr uint32_t kCameraAngle = us(0x801492D8);
+constexpr uint32_t kTilePacket = us(0x801559AC);      /* (x, y) -> the packet of that tile, or 0 when the game does not draw it */
 constexpr uint32_t kFloor = us(0x8012D880);           /* g_AreaCellPrims: there it takes them from the start, one after the other */
 constexpr uint32_t kDesertScan = us(0x801F6108), kDesertBlocks = us(0x801F6138); /* g_AreaDesertMapScanRows, ...BlockGrid */
 constexpr uint32_t kDrawLayer = us(0x80155B40);       /* Area_CellDrawLayer */
@@ -204,6 +206,8 @@ void put_texture(uint32_t at, uint32_t part) {
     psx_mod_write_word(at + 36, uv[3]);
 }
 
+uint32_t s_beyond[2][256][256];                       /* the packets of the tiles drawn here, for what is laid onto them */
+
 struct Drawer {
     uint32_t next, end, buffer;
     uint32_t place = 0, side = 0;                      /* for smooth motion: the tile, and which piece of it */
@@ -219,7 +223,7 @@ struct Drawer {
         psx_mod_write_word(at, 9u << 24);
         psx_mod_write_word(before, (psx_mod_read_word(before) & 0xFF000000u) | (at & 0xFFFFFF));
         psx_mod_write_word(last, at);
-        bof3_smooth_packet(buffer, at, side++ << 16 | place);
+        bof3_smooth_packet(buffer, at, side << 16 | place);
         return at;
     }
 };
@@ -237,6 +241,7 @@ void draw_beyond(const CPUState *cpu, int32_t wide, const uint8_t *held) {      
     }
     Drawer out{arena(buffer), arena(buffer + 1), buffer};
     bof3_smooth_forget(buffer);
+    std::memset(s_beyond[buffer], 0, sizeof s_beyond[buffer]);
     /* These six world maps are filled up with the makers' empty tile, thin lines around one colour. */
     const uint16_t area = psx_mod_read_half(kArea);
     const bool some = area == 16 || area == 33 || area == 45 || area == 65 || area == 115 || area == 151;
@@ -257,19 +262,20 @@ void draw_beyond(const CPUState *cpu, int32_t wide, const uint8_t *held) {      
                 !camera.see(px + 0x80, py + 0x80, -h[3] * 16, top[3])) continue;
             uint32_t entry = map.tiles + 4 * tile, part = word(entry);
             out.place = (uint32_t)(y << 8 | x);
-            out.side = 0;
+            out.side = kSmoothTile;
             int row = x - map.ox + y - map.oy;
             row = row < 0 ? 0 : row >= kRowLists ? kRowLists - 1 : row;
             const bool under = part >> 30 & 1, raised = part >> 14 & 1;
             if (unmade(part)) {}
-            else if (under && raised) out.add(part, row ? row - 1 : 0, 0, top);
-            else out.add(part, row, under ? 2 : 0, top);
+            else if (under && raised) s_beyond[buffer][y][x] = out.add(part, row ? row - 1 : 0, 0, top);
+            else s_beyond[buffer][y][x] = out.add(part, row, under ? 2 : 0, top);
             entry += 4;
             const int8_t *south = (const int8_t *)ram(map.corners(x, y + 1)), *east = h + 4;
             if (south[0] < h[2] || south[1] < h[3]) {
                 Point wall[4] = {top[2], top[3]};
                 part = word(entry);
                 entry += 4;
+                out.side = kSmoothSouth;
                 if (!unmade(part) && camera.see(px, py + 0x80, -south[0] * 16, wall[2]) &&
                     camera.see(px + 0x80, py + 0x80, -south[1] * 16, wall[3]))
                     out.add(part, row, part >> 30 & 1 ? 0 : 2, wall);
@@ -277,6 +283,7 @@ void draw_beyond(const CPUState *cpu, int32_t wide, const uint8_t *held) {      
             if (east[0] < h[1] || east[2] < h[3]) {
                 Point wall[4] = {top[3], top[1]};
                 part = word(entry);
+                out.side = kSmoothEast;
                 if (part && !unmade(part) && camera.see(px + 0x80, py, -east[0] * 16, wall[3]) &&
                     camera.see(px + 0x80, py + 0x80, -east[2] * 16, wall[2]))
                     out.add(part, row, part >> 30 & 1 ? 0 : 2, wall);
@@ -336,6 +343,19 @@ int draw_ring(CPUState *cpu) {
     return 1;
 }
 
+/* Area_CellFindQuad. The shadow of a cloud on the world map copies the corners of the tiles it lies on. It stopped at the edge of the
+ * old picture, where the tiles are ours. */
+int tile_packet(CPUState *cpu) {
+    const int x = (int16_t)cpu->gpr[4], y = (int16_t)cpu->gpr[5];
+    const uint32_t from = cpu->gpr[31];
+    func_override_call_original(cpu);
+    if (x < 0 || y < 0 || x > 255 || y > 255) return 1;
+    if (psx_mod_widescreen_view_x_margin() > 0)
+        if (const uint32_t ours = s_beyond[psx_mod_read_byte(kBuffer) & 1][y][x]) cpu->gpr[2] = ours;
+    if (cpu->gpr[2]) bof3_smooth_laid((uint32_t)(y << 8 | x), from);
+    return 1;
+}
+
 /* The Desert of Death makes its own floor: rows of tiles from the camera's place, by which of 8 ways it looks. The game
  * leaves out those beyond the old picture; here they are drawn. */
 void draw_desert(const CPUState *cpu, int32_t wide) {
@@ -392,7 +412,7 @@ void draw_desert(const CPUState *cpu, int32_t wide) {
                 !camera.see(px, py + 0x80, -h[2] * 16, xy[2]) ||
                 !camera.see(px + 0x80, py + 0x80, -h[3] * 16, xy[3])) continue;
             out.place = (uint32_t)((y & 0xFF) << 8 | (x & 0xFF));
-            out.side = 0;
+            out.side = kSmoothOwn;
             const uint32_t look = word(map.tiles + 4u * (uint16_t)half(map.grid + 2 * cell));
             out.add((look & 0x0F0000FF) | 0x800000, kRows - 1 - row, 0, xy);
         }
@@ -491,6 +511,7 @@ void repeat_piece(uint32_t at, int32_t by) {
 /* Skies, fades, flashes and dark bars are plain rectangles as wide as the old screen, made in many places of the game.
  * All of them pass here: those are made as wide as the picture. */
 int draw_list(CPUState *cpu) {
+    bof3_plants_picture();
     bof3_smooth_list();
     bof3_seams_list(cpu->gpr[4]);
     bof3_light_list(map_on_screen());
@@ -601,6 +622,7 @@ struct Register {
         func_override_add("bof3.wide.camera", kCameraUpdate, camera_update, FO_CREDIT_SELF);
         func_override_add("bof3.wide.panels", kPanels, draw_panels, FO_CREDIT_SELF);
         func_override_add("bof3.wide.shapes", kDrawOTag, draw_list, FO_CREDIT_SELF);
+        func_override_add("bof3.wide.laid", kTilePacket, tile_packet, FO_CREDIT_SELF);
         func_override_add("bof3.wide.tiles", kDrawRing, draw_ring, FO_CREDIT_SELF);
         func_override_add("bof3.wide.things", kDrawLayer, draw_layer, FO_CREDIT_SELF);
         func_override_add("bof3.wide.actors", kProjectVisible, project_visible, FO_CREDIT_SELF);

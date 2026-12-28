@@ -12,6 +12,8 @@
 #include "func_override.h"
 #include "mod_plugins.h"
 #include "cpu_state.h"
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <iterator>
 #include <vector>
@@ -30,7 +32,9 @@ constexpr int kCellCount = 56 * 28, kPrimCount = 1024, kPrimSize = 40;
 constexpr uint32_t kPlant = us(0x8015642C);
 constexpr uint32_t kThings[] = {us(0x80156000), us(0x8015642C), us(0x8015684C), us(0x801569B8), us(0x80156C18), us(0x80156E00),
                                 us(0x8015707C), us(0x80157358), us(0x80157644), us(0x801576A0), us(0x801579A8), us(0x80157CE4), us(0x8015864C)};
-enum : uint64_t { TILE = 1ull << 60, WALL_EAST = 2ull << 60, WALL_SOUTH = 3ull << 60, PIECE = 4ull << 60, OWN = 5ull << 60, PART = 6ull << 60 };
+constexpr uint32_t kDrawModel = us(0x8015AD00);        /* a solid thing: carts, barrels, machines */
+constexpr uint32_t kCamera = us(0x801492E8);           /* g_CameraMatrix */
+enum : uint64_t { MODEL = 7ull << 60, TILE = 1ull << 60, WALL_EAST = 2ull << 60, WALL_SOUTH = 3ull << 60, PIECE = 4ull << 60, OWN = 5ull << 60, LAID = 8ull << 60, PART = 6ull << 60, UPPER = PART | 1ull << 56 };
 
 uint32_t s_record;                                     /* the thing of the map being drawn and its tile, 0 for an object */
 
@@ -55,24 +59,61 @@ uint32_t which(uint64_t key) {
 /* A character is a few squares, and other ones at each picture of its walk. So it moves as a whole, by as much as its
  * place on the screen has changed. */
 constexpr uint32_t kDrawSprite = us(0x8014C4D4), kDrawSpriteEnd = us(0x8014D260);       /* Area_DrawObjectSprite, Area_DrawSpriteCell */
-struct Place { uint32_t who, picture; int16_t x, y, dx, dy; bool known; };
+struct Place { uint32_t who, picture, east, south; double x, y, far, dx, dy, dfar, rest_x, rest_y; bool known; };
 Place s_places[1024];
 
-const Place *moved(uint32_t who) {
+/* Where a character stands on the screen, between the dots too. The game knows only whole dots of a picture 320 wide, and the
+ * ground under it moves by parts of them: the character would slide on it. */
+struct Exact { double x, y, far; };
+Exact project(const CPUState *cpu, const double (&at)[3], const Exact &whole) {
+    double v[3];
+    for (uint32_t i = 0; i < 3; ++i) {
+        v[i] = (int32_t)psx_mod_read_word(kCamera + 20 + 4 * i);
+        for (uint32_t k = 0; k < 3; ++k) v[i] += (int16_t)psx_mod_read_half(kCamera + 6 * i + 2 * k) / 4096.0 * at[k];
+    }
+    if (v[2] < 1) return whole;
+    const double by = (cpu->gte_ctrl[26] & 0xFFFF) / v[2];
+    return {(int32_t)cpu->gte_ctrl[24] / 65536.0 + v[0] * by, (int32_t)cpu->gte_ctrl[25] / 65536.0 + v[1] * by, v[2]};
+}
+
+Exact exact_at(const CPUState *cpu, const double (&at)[3], const Exact &whole) {
+    const Exact e = project(cpu, at, whole);
+    /* anything else than the game's own place, only finer, is not what it was drawn with */
+    return std::abs(e.x - whole.x - 0.5) < 1.6 && std::abs(e.y - whole.y - 0.5) < 1.6 && std::abs(e.far - whole.far) < 12 ? e : whole;
+}
+
+Exact exact_place(const CPUState *cpu, uint32_t who) {
+    const Exact whole{(double)(int16_t)psx_mod_read_half(who + 0x2E), (double)(int16_t)psx_mod_read_half(who + 0x30), psx_mod_read_word(who + 0x60) * 4.0};
+    const double at[3] = {(int32_t)psx_mod_read_word(who + 0x34) / 512.0 - 16384, (int32_t)psx_mod_read_word(who + 0x38) / 512.0 - 16384, -(int16_t)psx_mod_read_half(who + 0x3E) / 2.0};
+    if (!bof3_exact()) return whole;                   /* drawn on whole dots, so it moves by whole dots */
+    return exact_at(cpu, at, whole);
+}
+
+const Place *moved(const CPUState *cpu, uint32_t who) {
     uint32_t at = (who >> 2) * 2654435761u >> 22;
     Place *p = nullptr;
     for (int i = 0; i < 16 && !p; ++i, at = (at + 1) & 1023)
         if (s_places[at].who == who || s_picture - s_places[at].picture > 1) p = &s_places[at];
     if (!p) return nullptr;
     if (p->who == who && p->picture == s_picture) return p;
-    const int16_t x = (int16_t)psx_mod_read_half(who + 0x2E), y = (int16_t)psx_mod_read_half(who + 0x30);
+    Exact e = exact_place(cpu, who);
+    const uint32_t east = psx_mod_read_word(who + 0x34), south = psx_mod_read_word(who + 0x38);
     p->known = p->who == who && s_picture - p->picture == 1;
-    p->dx = p->known ? x - p->x : 0;
-    p->dy = p->known ? y - p->y : 0;
+    /* The camera goes along with the leader, in whole steps of the map, a quarter of a dot each. Who walks and yet stays where they are on
+     * the screen would tremble by as much: they stay. */
+    if (p->known && (east != p->east || south != p->south) && std::abs(e.x - p->x) < 0.3 && std::abs(e.y - p->y) < 0.3) { e.x = p->x; e.y = p->y; }
+    p->east = east;
+    p->south = south;
+    p->dx = p->known ? e.x - p->x : 0;
+    p->dy = p->known ? e.y - p->y : 0;
+    p->dfar = p->known ? e.far - p->far : 0;
     p->who = who;
     p->picture = s_picture;
-    p->x = x;
-    p->y = y;
+    p->x = e.x;
+    p->y = e.y;
+    p->far = e.far;
+    p->rest_x = e.x - (int16_t)psx_mod_read_half(who + 0x2E);
+    p->rest_y = e.y - (int16_t)psx_mod_read_half(who + 0x30);
     return p;
 }
 
@@ -97,17 +138,45 @@ void stand(CPUState *cpu) {
     if (!actor && !sprite && !pair) return;
     bof3_light_camera((int32_t)cpu->gte_ctrl[25] / 65536.0, (int)(cpu->gte_ctrl[26] & 0xFFFF));
     Bof3Foot foot;
+    double rest_x = 0, rest_y = 0;
+    uint64_t name = 0;
+    Bof3Move move{};
     if (actor) {
         const uint32_t who = psx_mod_read_word(kSelf);
-        foot = {(int16_t)psx_mod_read_half(who + 0x30), psx_mod_read_word(who + 0x60) * 4};
+        if (const Place *p = moved(cpu, who)) { foot = {p->y, p->far}; rest_x = p->rest_x; rest_y = p->rest_y; move = {p->dx, p->dy, p->dfar}; }
+        else foot = {(double)(int16_t)psx_mod_read_half(who + 0x30), psx_mod_read_word(who + 0x60) * 4.0};
         bof3_light_who(who);
-    } else if (sprite) foot = {(int16_t)psx_mod_read_half(kScratch + 0x36), cpu->gte_data[19] & 0xFFFF};       /* Area_SceneDrawSprite */
-    else foot = bof3_light_foot((int32_t)psx_mod_read_word(kScratch), (int32_t)psx_mod_read_word(kScratch + 4), (int32_t)psx_mod_read_word(kScratch + 8));      /* Area_DrawCellSpritePairs */
-    bof3_light_sprite(psx_mod_read_word(kCursor), foot);
+        name = who;
+    } else if (sprite) {
+        /* Area_SceneDrawSprite: a jar, for example. Its place on the map is still where the GTE got it from; the edges are so many parts
+         * of the distance away, and the game rounds each of them. All again, without the rounding. */
+        const double x = (int16_t)psx_mod_read_half(kScratch + 0x34), y = (int16_t)psx_mod_read_half(kScratch + 0x36), depth = cpu->gte_data[19] & 0xFFFF;
+        const double at[3] = {(double)(int16_t)psx_mod_read_half(kScratch + 0x14), (double)(int16_t)psx_mod_read_half(kScratch + 0x16), (double)(int16_t)psx_mod_read_half(kScratch + 0x18)};
+        const Exact e = exact_at(cpu, at, {x, y, depth});
+        foot = {e.y, e.far};
+        const uint32_t shape = cpu->gpr[17] + 8;
+        const auto part = [&](uint32_t i) { return (int8_t)psx_mod_read_byte(shape + i) * 4500.0 / e.far; };
+        if (e.far >= 1 && (e.x != x || e.y != y)) {
+            const Bof3Box box{e.x - part(0), e.y - part(2), e.x - part(0) + part(1), e.y - part(2) + part(3)};
+            const uint32_t to = psx_mod_read_word(kCursor);
+            const auto beside = [&](double v, uint32_t from) { return std::abs(v - 0.5 - (int16_t)psx_mod_read_half(from)) < 2.6; };
+            if (beside(box.left, to + 8) && beside(box.top, to + 10) && beside(box.right, to + 32) && beside(box.low, to + 34)) {
+                bof3_light_sprite(to, foot, false, 0, 0, move, &box, UPPER | s_record);
+                return;
+            }
+        }
+    }
+    else foot = bof3_light_foot((int32_t)psx_mod_read_word(kScratch), (int32_t)psx_mod_read_word(kScratch + 4), (int32_t)psx_mod_read_word(kScratch + 8)), rest_x = bof3_plants_sway();      /* Area_DrawCellSpritePairs */
+    bof3_light_sprite(psx_mod_read_word(kCursor), foot, actor, rest_x, rest_y, move, nullptr, name);
 }
 
+struct { uint32_t tile, from; } s_laid = {~0u, 0};     /* the tile the next piece is laid onto, and where in the game's code that was asked */
+
 int add_prim(CPUState *cpu) {
-    if (bof3_light_needed()) stand(cpu);
+    /* the same function goes on with the piece right away; anybody else's piece is not laid there */
+    const uint32_t laid = cpu->gpr[31] - s_laid.from < 0x800 ? s_laid.tile : ~0u;
+    s_laid.tile = ~0u;
+    if (bof3_exact()) stand(cpu);
     if (!psx_mod_draw_interpolation_active()) return 0;
     if (writing(cpu->gpr[31]) || !moving(psx_mod_read_half(kGameMode))) return 0;
     const uint32_t from = cpu->gpr[31], first = psx_mod_read_word(kCursor);
@@ -116,8 +185,14 @@ int add_prim(CPUState *cpu) {
     if (end <= first || end - first > 256) return 1;
     const uint32_t what = s_record ? s_record : psx_mod_read_word(kSelf);
     if (from >= kDrawSprite && from < kDrawSpriteEnd) {
-        const Place *p = moved(psx_mod_read_word(kSelf));
-        psx_mod_draw_owner_moved(first, end, p ? p->dx * 65536 : 0, p ? p->dy * 65536 : 0);
+        const Place *p = moved(cpu, psx_mod_read_word(kSelf));
+        bof3_smooth_moved(first, end, p ? Bof3Move{p->dx, p->dy, p->dfar} : Bof3Move{});
+        return 1;
+    }
+    /* The shadow of a cloud is 8 by 8 tiles, less those the game does not draw: others at each step. The tile is what stays the same. */
+    if (laid != ~0u) {
+        const uint64_t key = LAID | (uint64_t)(laid & 0xFFFF) << 24 | (what & 0xFFFFFF);
+        psx_mod_draw_owner_range(first, end, key | (uint64_t)(which(key) & 0xFFF) << 44, 0);
         return 1;
     }
     /* two places leave out the pieces beyond the picture: there the piece's own record tells which it is */
@@ -136,6 +211,17 @@ int draw_thing(CPUState *cpu) {
     s_record = ((cpu->gpr[4] >> 2) * 31 + cpu->gpr[5] * 0x10001 + cpu->gpr[6] * 0x4F1B) & 0xFFFFFF;
     func_override_call_original(cpu);
     s_record = before;
+    return 1;
+}
+
+/* Solid things that are actors, a cart for example, have a function of their own: always the same faces in the same order,
+ * one after the other in the memory for packets. */
+int draw_model(CPUState *cpu) {
+    if (!psx_mod_draw_interpolation_active() || !moving(psx_mod_read_half(kGameMode))) return 0;
+    const uint32_t first = psx_mod_read_word(kCursor);
+    func_override_call_original(cpu);
+    const uint32_t end = psx_mod_read_word(kCursor);
+    if (end > first && end - first <= 256 * kPrimSize) psx_mod_draw_owner_range(first, end, MODEL | (psx_mod_read_word(kSelf) & 0xFFFFFF), 0);
     return 1;
 }
 
@@ -170,6 +256,7 @@ struct Register {
     Register() {
         func_override_add("bof3.smooth.pieces", kAddPrim, add_prim, FO_CREDIT_SELF);
         func_override_add("bof3.smooth.cells", kCellAddPrim, add_prim, FO_CREDIT_SELF);
+        func_override_add("bof3.smooth.models", kDrawModel, draw_model, FO_CREDIT_SELF);
         static char names[std::size(kThings)][24];
         for (size_t i = 0; i < std::size(kThings); ++i) {
             std::snprintf(names[i], sizeof names[i], "bof3.smooth.thing%d", (int)i);
@@ -180,10 +267,20 @@ struct Register {
 }  // namespace
 
 void bof3_smooth_packet(uint32_t buffer, uint32_t at, uint32_t name) { s_own[buffer & 1].push_back({at, name}); }
+void bof3_smooth_laid(uint32_t tile, uint32_t from) { s_laid = {tile, from}; }
+void bof3_smooth_moved(uint32_t first, uint32_t end, const Bof3Move &by) {
+    const auto fixed = [](double v) { return (int32_t)std::lround(std::clamp(v, -30000.0, 30000.0) * 65536); };
+#ifdef PSX_MOD_DRAW_OWNER_MOVED_FAR
+    psx_mod_draw_owner_moved_far(first, end, fixed(by.x), fixed(by.y), fixed(by.depth));
+#else
+    psx_mod_draw_owner_moved(first, end, fixed(by.x), fixed(by.y));
+#endif
+}
 void bof3_smooth_forget(uint32_t buffer) { s_own[buffer & 1].clear(); }
 
 /* From bof3_picture.cpp, at every DrawOTag, before the list is sent. */
 void bof3_smooth_list() {
+    ++s_picture;                                       /* also without pictures in between: the places of the characters are new in each */
     psx_mod_draw_owner_range(0, 0, 0, 0);              /* names nothing: it only says that this game gives names */
     if (!psx_mod_draw_interpolation_active()) return;
     static uint32_t place = 0;
@@ -195,7 +292,9 @@ void bof3_smooth_list() {
     place = now;
     if (moving(mode)) {
         name_tiles();
-        for (const Packet &p : s_own[psx_mod_read_byte(kBuffer) & 1]) psx_mod_draw_owner_range(p.at, p.at + kPrimSize, OWN | p.name, 0);
+        for (const Packet &p : s_own[psx_mod_read_byte(kBuffer) & 1]) {
+            constexpr uint64_t kKind[] = {OWN, TILE, WALL_SOUTH, WALL_EAST};
+            psx_mod_draw_owner_range(p.at, p.at + kPrimSize, kKind[p.name >> 16 & 3] | (p.name & 0xFFFF), 0);
+        }
     }
-    ++s_picture;
 }
