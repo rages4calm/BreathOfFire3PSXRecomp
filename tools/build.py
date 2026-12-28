@@ -11,6 +11,7 @@ recomp-ui, and its normal disc preparation copies the whole disc into the
 project. Here only the boot program is extracted, into the ignored build/.
 """
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -27,6 +28,16 @@ def run(*argv):
     argv = [str(a) for a in argv]
     print("+ " + subprocess.list2cmdline(argv), flush=True)
     subprocess.run(argv, cwd=ROOT, check=True)
+
+
+def profile(file, folder):
+    """The options for a build that knows what the game really does. The toolkit looks for the counts in one place, and the build does not
+    see when they change: their hash is in every command (CMakeLists.txt), so that new counts mean a new build."""
+    if not file:
+        return ("-DPSX_PGO=", "-DBOF3_PROFILE=")
+    (folder / "pgo").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(file, folder / "pgo/default.profdata")
+    return ("-DPSX_PGO=use", "-DBOF3_PROFILE=" + hashlib.sha256(file.read_bytes()).hexdigest()[:16])
 
 
 def android(mode, region):
@@ -57,6 +68,8 @@ def main():
     p.add_argument("--android", action="store_true", help="the Android app's library; needs NDK 28 (ANDROID_NDK_HOME, or the newest in the Android SDK)")
     p.add_argument("--region", choices=("japan", "france", "germany"), help="the game of another country, from its own disc")
     p.add_argument("--step", choices=("all", "generate", "build"), default="all")
+    p.add_argument("--train", action="store_true", help="a build that counts what the game does while it is played, for --profile")
+    p.add_argument("--profile", type=Path, help="what --train counted, merged with llvm-profdata: the compiler then favours what is really used (README.md, Building)")
     a = p.parse_args()
     disc = a.disc.resolve(strict=True)
     os.environ["CMAKE_BUILD_PARALLEL_LEVEL"] = str(a.jobs)
@@ -85,6 +98,11 @@ def main():
                    "-DCMAKE_BUILD_TYPE=" + ("Debug" if a.mode == "quick" else "Release"),
                    "-DPSXRECOMP_ROOT=" + ENGINE.as_posix(),
                    "-DPython3_EXECUTABLE=" + Path(sys.executable).as_posix())
+        folder = ROOT / "build" / ("train" if a.train else a.mode + region + "-linux" * a.linux)
+        if a.train:
+            options += ("-DPSX_PGO=generate",)
+        else:
+            options += profile(a.profile, folder)
         if a.region:
             options += (f"-DPSX_TITLE_MANIFEST=title_{a.region}.toml",)
         if sys.platform == "darwin":        # nothing of Homebrew in the program
@@ -92,7 +110,7 @@ def main():
         if a.linux:
             options += ("-DCMAKE_TOOLCHAIN_FILE=" + (ROOT / "cmake/linux_x64_toolchain.cmake").as_posix(),
                         *(f"-D{name}={os.environ[name]}" for name in ("PKG_CONFIG_EXECUTABLE", "WAYLAND_SCANNER") if name in os.environ))
-        run(*cli, "rebuild", *common, "--build-dir", ROOT / "build" / (a.mode + region + "-linux" * a.linux), "--no-pgo",
+        run(*cli, "rebuild", *common, "--build-dir", folder, "--no-pgo",
             "--no-toolchain-download", *("--cmake-extra=" + o for o in options))
 
 

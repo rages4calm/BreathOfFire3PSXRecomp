@@ -20,6 +20,7 @@
 - **Battle: the hand no longer moves by itself after a tap or a mouse click** ([#20](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/20)). The game kept pulling it back to the place you had touched last, so choosing an enemy with the stick or the buttons jumped about. A quick tap on a command of the cross now chooses that command; before, it chose the one that was marked.
 - **No more thin lines on the ground with Steady 3D at the original sharpness (1x)** ([#26](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/26)). The background showed through between the tiles.
 - **Smooth motion no longer costs the music** ([#27](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/27)). When a phone cannot keep up, it leaves out some of the pictures in between, so the game keeps its speed. **Colour**, **Glow** and **Reduce flashing** together also ask less of the graphics chip.
+- **About a tenth less work for the processor** in the Windows and Linux games for the American disc. They are now built with what the game really does while it is played (PGO). On a PC that was fast enough before you will hardly notice it.
 - **Android: leaving the game no longer counts as a crash** ([#27](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/27)). Not tested on a phone yet.
 
 ## 1.1.0

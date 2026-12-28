@@ -15,6 +15,9 @@ if(PSX_TITLE_MANIFEST MATCHES "title_([a-z]+)\\.toml$")   # the toolkit knows on
     endmacro()
     variable_watch(PSXOS_PROFILE bof3_region_profile)
 endif()
+if(BOF3_PROFILE)      # tools/build.py --profile: the counts are not a file the build watches, so their hash makes new ones a new build
+    add_compile_definitions(BOF3_PROFILE_${BOF3_PROFILE})
+endif()
 psxrecomp_add_title()
 if(ANDROID)                                       # inside the library, calls and variables are reached directly, not through its table of names
     target_compile_options(psx-runtime PRIVATE -fno-semantic-interposition -fvisibility=hidden $<$<COMPILE_LANGUAGE:CXX>:-fvisibility-inlines-hidden>)

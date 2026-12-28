@@ -529,6 +529,8 @@ Your disc is only read, never copied or changed. No BIOS file is needed: the bui
 The Japanese, the French and the German game are programs of their own from the same source: the same command with `--region japan`, `france` or `germany` and that disc, written to
 `build/release-japan` and so on. `tools/package.py` needs all four.
 
+**A little less work for the processor (PGO).** Our Windows and Linux games for the American disc are built with it: the same command with `--train` writes a game to `build/train` that counts what it does while you play. Close it normally, merge its `.profraw` file with `llvm-profdata merge -o usa.profdata FILE`, and build again with `--profile usa.profdata`. In our measurements the game then needs about a tenth less processor time. Without a profile the game is the same, only not as well sorted. Merge the whole profile: with `-sparse` the program grows by half.
+
 `python tools/package.py` then makes the player zip in `dist`. It also builds the launcher, which needs the .NET 8 SDK and the Companion Launcher packages (see [launcher/README.md](launcher/README.md)).
 
 ## Credits

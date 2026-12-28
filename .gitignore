@@ -105,3 +105,7 @@ launcher/tests/phone/bin/
 launcher/tests/phone/obj/
 *.keystore
 *.jks
+
+# What a training build counted (tools/build.py --train)
+*.profraw
+*.profdata
