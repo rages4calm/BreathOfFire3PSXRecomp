@@ -26,5 +26,5 @@ body:
     id: system
     attributes:
       label: System
-      options: [Windows 11, Windows 10, Steam Deck, Linux, Android, Mac, None yet]
+      options: [Please choose, Windows 11, Windows 10, Steam Deck, Linux, Android, Mac, None yet]
     validations: { required: true }

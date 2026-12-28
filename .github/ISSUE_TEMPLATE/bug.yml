@@ -28,7 +28,7 @@ body:
     id: system
     attributes:
       label: System
-      options: [Windows 11, Windows 10, Steam Deck, Linux, Android, Mac (built it myself)]
+      options: [Please choose, Windows 11, Windows 10, Steam Deck, Linux, Android, Mac (built it myself)]
     validations: { required: true }
   - type: input
     id: device
@@ -41,13 +41,13 @@ body:
     id: download
     attributes:
       label: Where did you get it?
-      options: [Windows zip from GitHub, Linux AppImage from GitHub, Linux zip from GitHub, Android app from GitHub, RecompLauncher, Built it myself, Somewhere else]
+      options: [Please choose, Windows zip from GitHub, Linux AppImage from GitHub, Linux zip from GitHub, Android app from GitHub, RecompLauncher, Built it myself, Somewhere else]
     validations: { required: true }
   - type: dropdown
     id: disc
     attributes:
       label: Your disc
-      options: [USA, Japan, France, Germany, Another one]
+      options: [Please choose, USA, Japan, France, Germany, Another one]
     validations: { required: true }
   - type: input
     id: hack
@@ -84,7 +84,7 @@ body:
     id: again
     attributes:
       label: Does it happen again when you try?
-      options: [Every time, Sometimes, Only once, I have not tried]
+      options: [Please choose, Every time, Sometimes, Only once, I have not tried]
     validations: { required: true }
   - type: textarea
     id: report
