@@ -1,5 +1,8 @@
 /* How fast the game really runs, for the log and the problem report: "it is slow" can be the phone, the heat or one place on
- * the map, and these numbers tell them apart. Nothing is written while all is well, but for two lines every ten minutes. */
+ * the map, and these numbers tell them apart. Nothing is written while all is well, but for two lines every ten minutes.
+ *
+ * And smooth motion waits while the game is behind: a picture in between that nobody has time for would hold up the game, and
+ * with it the sound. Without it the game catches up at once, so the music plays on and only the motion is less smooth. */
 #include "bof3_where.h"
 #include "bof3_loader.h"
 #include "bof3_options.h"
@@ -8,6 +11,7 @@
 #include "psx_sdl.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 extern "C" int psx_audio_out_stats(double *fill_ms, double *target_ms, uint64_t *underruns, uint64_t *overflow_drops, double *correction, int *legacy, int *host_rate);      /* main.cpp of the toolkit */
@@ -20,7 +24,8 @@ constexpr int kSlow = 96, kFast = 110;                 /* per cent; above it the
 
 struct Count { int seconds = 0, slow = 0, worst = 100, mode = 0, area = 0, dry = 0; double sum = 0, longest = 0; };
 Count s_long, s_minute;
-double s_last = 0, s_time = 0, s_gap = 0;
+double s_last = 0, s_time = 0, s_gap = 0, s_behind = 0;
+int s_left_out = 0;                                    /* pictures in between that were left out, this minute */
 uint32_t s_seen = 0, s_made = 0;
 uint64_t s_dry = 0;
 
@@ -37,6 +42,7 @@ void say(const Count &c, const char *what) {
     std::printf("[speed] %s: %d seconds at %.0f%%, slowest %d%%, longest step %.0f ms, %d slow", what, c.seconds, c.sum / std::max(1, c.seconds), c.worst, c.longest, c.slow);
     if (c.slow) std::printf(" (worst: map %d, mode %d)", c.area, c.mode);
     if (c.dry) std::printf(", %d gaps in the sound", c.dry);
+    if (s_left_out) std::printf(", %d pictures in between left out", s_left_out);
     std::printf("\n");
     std::fflush(stdout);
 }
@@ -46,6 +52,19 @@ void add(Count &c, int speed, double longest) {
     if (speed < c.worst) { c.worst = speed; c.mode = psx_mod_read_half(kGameMode); c.area = psx_mod_read_half(kArea); }
 }
 }  // namespace
+
+/* How far the game is behind its own time, in ms. Ahead does not count; three pictures drawn on the dot mean that the toolkit
+ * waits for the time again, so nothing is owed any more. */
+static void late(double gap, uint32_t pictures) {
+    static int punctual = 0;
+    const double off = gap - pictures * 1000.0 / rate();
+    s_behind = std::clamp(s_behind + off, 0.0, 150.0);
+    punctual = std::abs(off) < 0.7 ? punctual + 1 : 0;
+    if (punctual >= 3) s_behind = 0;
+    if (s_behind < 1000.0 / rate() || !psx_mod_draw_interpolation_active()) return;
+    psx_mod_draw_interpolation_cut();
+    ++s_left_out;
+}
 
 /* Once for every step of the game. */
 void bof3_speed_step(void) {
@@ -58,7 +77,8 @@ void bof3_speed_step(void) {
     const bool logo = !psx_mod_read_half(kGameMode) && !psx_mod_read_byte(kTitleStep);      /* the first movie runs without that count */
     const bool goes_on = s_last > 0 && gap < 1500 && pictures < 120 && !logo;       /* else a menu, the home screen or a loaded state lies between */
     s_last = now; s_seen = made;
-    if (!goes_on) { s_time = 0; s_made = 0; s_gap = 0; return; }
+    if (!goes_on) { s_time = 0; s_made = 0; s_gap = 0; s_behind = 0; return; }
+    late(gap, pictures);
     s_time += gap; s_made += pictures; s_gap = std::max(s_gap, gap);
     s_long.dry += (int)more; s_minute.dry += (int)more;
     if (s_time < 1000) return;
@@ -67,6 +87,6 @@ void bof3_speed_step(void) {
     s_time = 0; s_made = 0; s_gap = 0;
     if (speed > kFast) return;
     add(s_long, speed, longest); add(s_minute, speed, longest);
-    if (s_minute.seconds >= 60) { if (s_minute.slow >= 3 || s_minute.dry >= 3) say(s_minute, "slow"); s_minute = {}; }
+    if (s_minute.seconds >= 60) { if (s_minute.slow >= 3 || s_minute.dry >= 3) say(s_minute, "slow"); s_minute = {}; s_left_out = 0; }
     if (s_long.seconds >= 600) { bof3_loading_say(); say(s_long, "ten minutes"); s_long = {}; }
 }

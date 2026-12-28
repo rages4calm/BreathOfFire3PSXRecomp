@@ -65,18 +65,15 @@ void main() {
     o = vec4(min(cell * dark, was.r + climb), dark, now, 1.0 + again);
 }
 )";
+/* From here to kGlow: what only changes the colour of a dot on its own. All of it that is on runs in one pass over the picture
+ * (`c` is the dot's colour), because on a phone each pass over the whole picture costs far more than the sums in it. */
 const char *const kDarker = R"(
-void main() {
-    float dark = texture(u_flash, vec2(0.5)).g;
-    o = vec4(texelFetch(u_tex, ivec2(gl_FragCoord.xy) - u_org, 0).rgb * pow(clamp(dark, 0.0, 1.0), 1.0 / 2.2), 1.0);
-}
+    c *= pow(clamp(texture(u_flash, vec2(0.5)).g, 0.0, 1.0), 1.0 / 2.2);
 )";
 
 /* Colours. How each kind of colour vision sees comes from Machado, Oliveira and Fernandes (2009); what is lost is moved to
  * where it can still be seen, or, to show others what it is like, simply left out. */
 const char *const kColours = R"(
-void main() {
-    vec3 c = texelFetch(u_tex, ivec2(gl_FragCoord.xy) - u_org, 0).rgb;
     if (u_kind != 0.0) {
         vec3 l = pow(c, vec3(2.2)), seen;
         float kind = abs(u_kind);
@@ -91,9 +88,7 @@ void main() {
         c = pow(clamp(l, 0.0, 1.0), vec3(1.0 / 2.2));
     }
     float grey = dot(c, vec3(0.299, 0.587, 0.114));
-    c = clamp(mix(vec3(grey), c, u_colour), 0.0, 1.0);
-    o = vec4(pow(c, vec3(1.0 / u_bright)), 1.0);
-}
+    c = pow(clamp(mix(vec3(grey), c, u_colour), 0.0, 1.0), vec3(1.0 / u_bright));
 )";
 
 /* Screen looks. The PlayStation's picture has 240 lines, whatever size it is drawn at. */
@@ -183,13 +178,9 @@ void main() {
 }
 )";
 const char kGlow[] = R"(
-uniform float u_much;
-void main() {
-    vec3 c = texture(u_tex, v_uv).rgb;
     float light = max(c.r, max(c.g, c.b));             /* what is bright already must not turn white */
-    vec3 g = (1.0 - 0.8 * light * light) * clamp(texture(u_light, v_uv).rgb * u_much * texture(u_mask, v_uv).r, 0.0, 1.0);
-    o = vec4(1.0 - (1.0 - c) * (1.0 - g), 1.0);
-}
+    vec3 g = (1.0 - 0.8 * light * light) * clamp(texture(u_light, v_uv).rgb * u_glow * texture(u_mask, v_uv).r, 0.0, 1.0);
+    c = 1.0 - (1.0 - c) * (1.0 - g);
 )";
 
 #include "bof3_light_shader.inc"
@@ -233,7 +224,7 @@ void bof3_screen_step() {
     static std::string shown;
 
     /* The toolkit widens each surface by a hair. Its depth buffer keeps the wider edge behind what lies in front. */
-    const bool gaps = !std::strcmp(bof3_option_get("screen.gaps"), "true") && gr_scale() >= 2;      /* at the console's own size there is nothing to close */
+    const bool gaps = !std::strcmp(bof3_option_get("screen.gaps"), "true") && gr_scale() >= 2;      /* at the console's own size bof3_seams.cpp is enough */
     if (gaps != (gl_renderer_get_pgxp_seam() != 0)) gl_renderer_set_pgxp_seam(gaps);
     static bool depth = false;
     if (const bool now = gaps || bof3_light_needed(); now != depth) { depth = now; gl_renderer_set_pgxp_depth(now); }
@@ -259,32 +250,39 @@ void bof3_screen_step() {
         chain.pass("ground", mine.empty() ? kGround : mine.c_str(), input("source") + kSunNeeds);
     }
     if (sun) chain.pass("sunlight", kSun, input(chain.last) + kSunNeeds);
+    const std::string from = chain.last;
+    std::string finish, needs;                            /* one pass for all that looks at one dot at a time */
     if (calm) {
-        const std::string from = chain.last;
         chain.pass("smaller", kSmaller, input("source_down") + "  scale 0.125\n  generated reuse\n");
         chain.pass("cells", kSmaller, input("smaller") + "  scale 0.03125\n  generated reuse\n");
         chain.pass("flash", kFlash, input("cells") + "  input u_was history\n  scale 0.03125\n  format rgba16f\n  generated reuse\n");
-        chain.pass("darker", kDarker, input(from) + "  input u_flash flash\n");
+        finish += kDarker;
+        needs += "  input u_flash flash\n";
     }
     if (colours != "none" || bright != 1 || colour != 1) {
         const double kind = colours == "red" ? 1 : colours == "green" ? 2 : colours == "blue" ? 3
                           : colours == "see_red" ? -1 : colours == "see_green" ? -2 : colours == "see_blue" ? -3 : 0;
         char more[200];
         std::snprintf(more, sizeof more, "  uniform u_kind %.1f\n  uniform u_much %.3f\n  uniform u_colour %.3f\n  uniform u_bright %.3f\n", kind, much, colour, bright);
-        chain.pass("colours", kColours, input(chain.last) + more);
+        finish += kColours;
+        needs += more;
     }
     if (glow > 0) {
         char more[64];
-        const std::string from = chain.last, small = "  scale 0.125\n  format rgba16f\n  generated reuse\n";
+        const std::string small = "  scale 0.125\n  format rgba16f\n  generated reuse\n";
         chain.pass("bright", kBright, input("source_down") + "  input u_mask mask\n" + small);
         const char *ways[] = {"1 0", "0 1", "2.8 0", "0 2.8"};
         for (int i = 0; i < 4; ++i) {
             const std::string name = "soft" + std::to_string(i + 1);
             chain.pass(name.c_str(), kSoft, input(chain.last) + small + "  uniform u_way " + ways[i] + "\n");
         }
-        std::snprintf(more, sizeof more, "  uniform u_much %.2f\n", glow);
-        chain.pass("glow", kGlow, input(from) + "  input u_light soft4\n  input u_mask mask\n" + more);
+        std::snprintf(more, sizeof more, "  uniform u_glow %.2f\n", glow);
+        finish += kGlow;
+        needs += std::string("  input u_light soft4\n  input u_mask mask\n") + more;
     }
+    if (!finish.empty())
+        chain.pass("finish", ("void main() {\n    vec3 c = texelFetch(u_tex, ivec2(gl_FragCoord.xy) - u_org, 0).rgb;\n" + finish +
+                              "    o = vec4(c, 1.0);\n}\n").c_str(), input(from) + needs);
     if (look == "tube") chain.pass("tube", kTube, input(chain.last) + "  uniform u_curve 0.12\n  uniform u_slot 1.0\n");
     if (look == "monitor") chain.pass("tube", kTube, input(chain.last) + "  uniform u_curve 0.0\n  uniform u_slot 0.0\n");
     if (look == "handheld") chain.pass("handheld", kHandheld, input(chain.last));
