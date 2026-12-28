@@ -178,9 +178,10 @@ int choice_of(const Bof3Option &o, const std::string &value) {
     return -1;
 }
 /* ---- the shortcuts of the controller: a choice of the list, or what was pressed (bof3_press.h) ---- */
-enum { SAVES, FAST, REWIND, QUICK_SAVE, QUICK_LOAD, kShortcuts };        /* the toolkit knows the first three and listens for their lists */
+enum { SAVES, FAST, REWIND, QUICK_SAVE, QUICK_LOAD, NEXT_STEP, GUIDE, kShortcuts };        /* the toolkit knows the first three and listens for their lists */
 constexpr const char *kShortcut[kShortcuts][2] = {{"hotkeys.save_state_menu_pad", "shortcuts.save_states"}, {"hotkeys.fast_forward_pad", "shortcuts.fast_forward"}, {"hotkeys.rewind_pad", "shortcuts.rewind"},
-    {"hotkeys.quick_save_pad", "shortcuts.quick_save"}, {"hotkeys.quick_load_pad", "shortcuts.quick_load"}};
+    {"hotkeys.quick_save_pad", "shortcuts.quick_save"}, {"hotkeys.quick_load_pad", "shortcuts.quick_load"},
+    {"hotkeys.next_step_pad", "shortcuts.next_step"}, {"hotkeys.guide_pad", "shortcuts.guide"}};
 int shortcut_of(const Bof3Option *o) {
     for (int s = 0; o && s < kShortcuts; ++s) if (!std::strcmp(o->id, kShortcut[s][0])) return s;
     return -1;
@@ -190,6 +191,12 @@ const Bof3Option &shortcut(int s) { return *bof3_option_find(kShortcut[s][0]); }
 std::string pressed_line(int s) {
     const std::string line = value_of(shortcut(s)) == "0" ? bof3_note_get(kShortcut[s][1]) : "";
     return bof3_press_read(line).empty() ? "" : line;
+}
+/* What has to be pressed for it, whoever listens. */
+Bof3Presses presses_of(int s) {
+    if (const std::string line = pressed_line(s); !line.empty()) return bof3_press_read(line);
+    const std::string value = value_of(shortcut(s));
+    return value.compare(0, 4, "key ") ? bof3_press_of(std::atoi(value.c_str())) : bof3_press_read("|" + value);
 }
 bool usable(const Bof3Option &o) {
     if (bof3_hack_blocks(&o)) return false;
@@ -321,7 +328,7 @@ void build() {
             if (const int s = shortcut_of(o); s >= 0) {
                 if (const std::string line = pressed_line(s); m.on_press == s) r.value = "Press a button...";
                 else if (!line.empty()) r.value = bof3_press_label(line);
-                r.help = std::string(by_touch() ? "Tap the middle of the value" : m.pad ? "A" : kYes) + ": press the button you want, or two together. Left and right: the usual ones. A back button that copies another one counts as that one.";
+                r.help = std::string(by_touch() ? "Tap the middle of the value" : m.pad ? "A" : kYes) + ": press the button or key you want, or two together. Left and right: the usual ones. A back button that copies another one counts as that one.";
             }
             if (!o->count) {                            /* the seed: written in the launcher, drawn anew here */
                 r.value = value.empty() ? "a new one" : value.size() > 24 ? value.substr(0, 22) + ".." : value;
@@ -762,8 +769,7 @@ void listen() {
     let_go();
     for (int s = 0; s < kShortcuts; ++s) {
         if (value_of(shortcut(s)) != "0") bof3_note_set(kShortcut[s][1], "");       /* the launcher of an older version has chosen since */
-        s_own[s].need = bof3_press_read(pressed_line(s));
-        if (s >= QUICK_SAVE && s_own[s].need.empty()) s_own[s].need = bof3_press_of(std::atoi(value_of(shortcut(s)).c_str()));
+        s_own[s].need = s >= QUICK_SAVE ? presses_of(s) : bof3_press_read(pressed_line(s));
         s_own[s].on = all_down(s_own[s].need);
     }
 }
@@ -790,12 +796,11 @@ void press_done() {
     if (why.empty() && all.size() == 1 && all[0].kind == Bof3Press::PAD && ((map == 1 && all[0].code == 7) || (map == 2 && all[0].code == 8))) why = "That stick opens the map (Map button). Take another button.";
     for (int s = 0; why.empty() && s < kShortcuts; ++s) {
         if (s == m.pressing || !usable(shortcut(s))) continue;
-        const std::string line = pressed_line(s);
-        if (line.empty() ? number && std::atoi(value_of(shortcut(s)).c_str()) == number : bof3_press_read(line) == all) why = std::string("\"") + shortcut(s).label + "\" has that already.";
+        if (presses_of(s) == all) why = std::string("\"") + shortcut(s).label + "\" has that already.";
     }
     if (!why.empty()) { press_again(why); return; }
-    const std::string value = std::to_string(number), name = names_of(all);
-    if (choice_of(shortcut(m.pressing), value) >= 0 && number) keep_shortcut(m.pressing, value, "");
+    const std::string value = number ? std::to_string(number) : bof3_press_text(all), name = names_of(all);
+    if (choice_of(shortcut(m.pressing), value) >= 0) keep_shortcut(m.pressing, value, "");
     else keep_shortcut(m.pressing, "0", name + " | " + bof3_press_text(all));
     press_stop("Set to " + name + ".");
 }
@@ -1180,7 +1185,13 @@ void quick(bool save) {
     else if (save) savestate_request_save(SAVESTATE_QUICK_SLOT);
     else savestate_request_load(SAVESTATE_QUICK_SLOT);
 }
-/* The pressed shortcuts at work. True when one opened the saves. */
+/* What the Field Guide says after loading, whenever one asks. */
+void next_step() {
+    if (!bof3_guide_on()) return;
+    const std::string next = bof3_guide_next();
+    host_osd_push(next.empty() ? "Start or load a game first." : next.c_str(), next.empty() ? 1800 : 9000);
+}
+/* The pressed shortcuts at work. True when one opened or closed this menu. */
 bool shortcuts_step() {
     bool opened = false;
     for (int s = 0; s < kShortcuts; ++s) {
@@ -1189,10 +1200,19 @@ bool shortcuts_step() {
         if (was && !now && s == FAST) let_go();
         const bool longer = std::any_of(std::begin(s_own), std::end(s_own), [&](const auto &o) { return o.need.size() > s_own[s].need.size() && all_down(o.need); });
         if (longer && !was) continue;                       /* L1 held and then M1 is "L1 and M1", not "M1" */
+        if (!was && now && s == GUIDE && m.open && m.page == guide_page() && !m.typing && m.question.empty()) { show(false); opened = true; }      /* as M does with the map */
         if (was || !now || m.open || opened || psx_savestate_menu_is_open() || psx_rewind_is_open()) continue;
         if (s == SAVES) { m.pad = true; show(true); go_page(slots_page()); opened = true; }
         else if (s == REWIND) m.rewind = true;
-        else if (s >= QUICK_SAVE) quick(s == QUICK_SAVE);
+        else if (s == QUICK_SAVE || s == QUICK_LOAD) quick(s == QUICK_SAVE);
+        else if (s == NEXT_STEP) next_step();
+        else if (s == GUIDE) {
+            if (guide_page() < 0) continue;
+            show(true);
+            m.pad = s_own[s].need[0].kind != Bof3Press::KEY || s_own[s].need[0].code >= kRawKey;
+            go_page(guide_page());
+            opened = true;
+        }
         else if (value_of(*bof3_option_find("hotkeys.fast_forward_mode")) == "toggle") replay_host_set_fast_forward(!replay_host_fast_forward());
         else { s_fast = true; replay_host_set_fast_forward(1); }
     }

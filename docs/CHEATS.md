@@ -27,7 +27,7 @@ Companion and in the in-game settings (**Esc**; on a controller the guide button
 | have shorter battles and talks | **Battle speed:** 2x to 4x. **Text speed:** Fast or Instant | Comfort |
 | run | **Running:** Always, or Always, twice as fast | Comfort |
 | see enemy HP | **Enemy HP:** Always a bar, or Number | Comfort |
-| know what to do next, and where genes, masters and fish are | **Field Guide**, in the in-game settings | Game |
+| know what to do next, and where genes, masters and fish are | **Field Guide**, in the in-game settings, or with a button or key of its own: **Shortcut: Field Guide**, **Shortcut: what to do next** | Game |
 | find every chest and hiding place | **Things left to find:** On every map | Comfort |
 | study with masters without walking back | **Masters:** From the menu, once you have met them | Comfort |
 | change my party anywhere | **Change the party:** Anywhere | Comfort |
