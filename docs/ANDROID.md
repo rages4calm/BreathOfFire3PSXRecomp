@@ -35,7 +35,7 @@ Which settings to start with, and what players told us about their phones: [the 
 - **3D sharpness** (Picture) is what costs most. Try **2x** or **Original** first, and switch **Smooth edges** off.
 - Switch your phone's **power saving** off. It slows the processor down.
 - A hot phone slows itself down. Take it off the charger or out of its case, and let it cool.
-- **Smooth motion** and **Rewind** cost speed on older phones. Both are off as shipped.
+- **Smooth motion** and **Rewind** cost speed on older phones. Both are off as shipped. When the game falls behind, smooth motion leaves out pictures by itself, so that the game keeps its speed and the music plays on.
 - The app asks for a 60 Hz screen, which fits the game. If your phone has a setting of its own for it, 60 Hz is the right one.
 
 Still slow? Play for a few minutes where it is slow, close the game, then Companion, **Tools**, **Problem report**. It says how fast the game

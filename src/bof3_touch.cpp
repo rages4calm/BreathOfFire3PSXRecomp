@@ -114,14 +114,20 @@ struct Register {
 
 #if defined(__ANDROID__)
 #include <jni.h>
+#include <unistd.h>
 extern "C" const char *gl_renderer_failure(void);
 const char *bof3_menu_missing(void);
 #define JAVA(ret, name) extern "C" JNIEXPORT ret JNICALL Java_org_breathoffire3_companion_GameActivity_##name
+/* The game ends with exit(). That also takes apart the C++ objects of every library in the process, Android's own among them, while
+ * Android's threads still draw the touch buttons and call us: one that locks a mutex that is gone ends the app as a crash (#27).
+ * What the game asks for at exit is asked for later than this, so it has already run: saves, settings, the run report. */
+static void leave() { std::fflush(nullptr); _exit(0); }
 /* What Android does by itself for a library that shows its JNI_OnLoad; ours is hidden (CMakeLists.txt). */
 extern "C" jint JNI_OnLoad(JavaVM *vm, void *reserved);
 JAVA(void, nativeLoaded)(JNIEnv *env, jclass) {
     JavaVM *vm = nullptr;
     if (!env->GetJavaVM(&vm)) JNI_OnLoad(vm, nullptr);
+    std::atexit(leave);
 }
 JAVA(void, nativeButtons)(JNIEnv *, jclass, jint buttons) { press((uint32_t)buttons); }
 JAVA(jint, nativeState)(JNIEnv *, jclass) { return state_word(); }
