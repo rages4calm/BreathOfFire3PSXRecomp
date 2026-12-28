@@ -60,7 +60,7 @@
       "help": "Softens stair-steps on the edges of 3D shapes.",
       "choices": [["off", "Off"], ["fxaa", "On"], ["fxaa_hq", "High quality"]] },
     { "id": "video.geometry_correction", "page": "picture", "label": "Steady 3D", "kind": "bool", "store": "settings", "default": "false",
-      "help": "Stops the 3D world from wobbling when the camera moves. The PlayStation rounded every corner to a whole pixel." },
+      "help": "Stops the 3D world, its trees and its people from wobbling when the camera moves. The PlayStation rounded every corner to a whole pixel." },
     { "id": "video.perspective_texturing", "page": "picture", "label": "Straight textures", "kind": "bool", "store": "settings", "default": "false",
       "help": "Stops floors and walls from bending near the camera.", "when": { "video.geometry_correction": ["true"] } },
     { "id": "screen.gaps", "page": "picture", "label": "Close gaps", "kind": "bool", "store": "game", "default": "false", "when": { "video.geometry_correction": ["true"] },

@@ -2,6 +2,12 @@
 
 ## Next
 
+- **Trees and people no longer tremble, and the new graphics no longer flicker** ([#25](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/25), thanks S-czak171, who found the causes and sent the fixes this is built on).
+  - With **Steady 3D**, trees, plants, jars and people now stand on the ground as exactly as the ground itself moves. Until now they jumped from one whole dot of the PlayStation's picture to the next while everything around them glided.
+  - **Sunlight and shadows:** single tiles no longer turn dark while you walk, roofs and slopes included. Several people close together no longer cut pieces out of each other's shadows, jars and pots get light and shadow of their own, and people keep the colours they are drawn in. In areas and fights under the open sky a soft shade takes the place of the black circle under their feet; indoors and on the world map the circle stays.
+  - **Living grass and water:** bare ground keeps more of its own pattern, and straw and ripe corn stay clear.
+  - **Wind in the trees** blew several times too fast. Now it is a breeze, and the treetops sway without jerks.
+  - **Smooth motion:** the shadows of clouds on the world map glide, and in the wide picture they no longer stop at the old edge.
 - **A disc that does not work is named.** Started from RecompLauncher or without the Companion, the game closed without a word when it got another disc, such as the British one (SLES-01304). Now it says which disc that is and which ones work.
 - **Auto save after loading a save state in the middle of a conversation.** Closing the game before the party could walk wrote no auto save.
 - **Mac, built from source** ([docs/MAC.md](docs/MAC.md), [#18](https://github.com/rages4calm/BreathOfFire3PSXRecomp/pull/18), thanks flikQ): the game builds and runs on Apple silicon.

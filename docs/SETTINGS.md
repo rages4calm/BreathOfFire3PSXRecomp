@@ -27,7 +27,7 @@ nearly always the original. **¹** only with the American disc: it needs that di
 | Smooth motion | **Original (30)** · Smooth (60) | The game draws 30 pictures a second. This draws the ones in between, so walking and fights look smoother. The game itself runs as always. |
 | 3D sharpness | **Original** · 2x · 3x · 4x · 5x · 6x · 8x · 12x · 16x · Match the screen | Draws the 3D world with more detail. 1x is the PlayStation. Higher needs a faster graphics card; on a phone 2x is a good choice, and more costs battery. |
 | Smooth edges | **Off** · On · High quality | Softens stair-steps on the edges of 3D shapes. |
-| Steady 3D | **Off** · On | Stops the 3D world from wobbling when the camera moves. The PlayStation rounded every corner to a whole pixel. |
+| Steady 3D | **Off** · On | Stops the 3D world, its trees and its people from wobbling when the camera moves. The PlayStation rounded every corner to a whole pixel. |
 | Straight textures | **Off** · On | Stops floors and walls from bending near the camera. |
 | Close gaps | **Off** · On | Hides the tiny dark dots between walls and floors that show when the 3D world is drawn sharper than the PlayStation did. |
 | Glow | **Off** · A little · Some · A lot | Light from bright parts of the world spreads a little. Menus and letters stay sharp. |
