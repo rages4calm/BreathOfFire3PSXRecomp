@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstring>
 #include <iterator>
+#include <utility>
 
 namespace {
 constexpr uint32_t kDraw = us(0x8015642C), kDrawEnd = us(0x8015684C), kThreeCorners = us(0x801794F8), kFourCorners = us(0x80179588);
@@ -22,7 +23,7 @@ constexpr uint32_t kCell = 0x1F800000, kVectors = 0x1F800014;      /* scratchpad
 bool s_new, s_wind;
 int s_kind = -1;                                       /* the plant being drawn, 0 to 8 */
 unsigned s_time;                                       /* pictures */
-double s_right[2], s_sway;                             /* to the right on the screen, on the map; how far the top is from its place */
+double s_right[2], s_sway, s_lean;                     /* to the right on the screen, on the map; how far the top is from its place, as a corner for the GTE or for later */
 
 int half(uint32_t at) { return (int16_t)psx_mod_read_half(at); }
 
@@ -58,6 +59,10 @@ int three(CPUState *cpu) {
     const int x = half(kCell), y = half(kCell + 4);
     const uint32_t area = psx_mod_read_half(kArea);
     s_sway = s_wind && bof3_open_air(area) && !stiff(area, s_kind) ? sway(x, y, half(kHeights + 2 * (uint32_t)s_kind)) : 0;
+    /* The corners go to the GTE as whole steps on the map, and a top that sways through those jerks. With exact places, the
+     * corners are written once more before the list is sent (bof3_light.cpp), and take the sway there, as fine as it is. */
+    s_lean = 0;
+    if (bof3_exact()) std::swap(s_lean, s_sway);
     if (s_sway) put(2, x + s_right[0] * s_sway, y + s_right[1] * s_sway);
     return 0;
 }
@@ -86,7 +91,6 @@ struct Register {
 
 void bof3_plants_step() {
     static unsigned seen = ~0u;
-    ++s_time;
     if (seen == bof3_options_generation) return;
     seen = bof3_options_generation;
 #ifndef __ANDROID__
@@ -95,10 +99,15 @@ void bof3_plants_step() {
     s_wind = !std::strcmp(bof3_option_get("picture.wind"), "true");
 }
 
+/* The wind goes by the pictures drawn. The game asks for the blank many times in each picture, and a clock there ran nine times too fast. */
+void bof3_plants_picture() { ++s_time; }
+
 bool bof3_plants_on() { return s_new || s_wind; }
+double bof3_plants_sway() { return s_kind < 0 ? 0 : s_lean; }
 
 /* From bof3_smooth.cpp, round the game's own code for one plant: Area_DrawCellSpritePairs. */
 uint32_t bof3_plants_begin(uint32_t record) {
+    s_lean = 0;
     s_kind = (int)(psx_mod_read_byte(record + 3) & 15) - 1;
     if (s_kind < 0 || s_kind > 8) { s_kind = -1; return 0; }
     const uint32_t count = psx_mod_read_byte(kCounts + (uint32_t)s_kind);

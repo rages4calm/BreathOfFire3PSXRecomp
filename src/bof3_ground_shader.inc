@@ -64,14 +64,16 @@ void main() {
 
     /* bare ground: soft grain, a pebble here and there */
     float stony = smoothstep(0.10, 0.03, max(base.r, max(base.g, base.b)) - min(base.r, min(base.g, base.b)));      /* walls and pavement keep their lines */
-    vec3 plain = mix(base, c, mix(0.55, 0.95, stony));
+    /* straw and ripe corn: bright yellow. It is no earth, and grain and pebbles would only blur its stalks */
+    float straw = smoothstep(0.24, 0.36, min(base.r, base.g) - base.b);
+    vec3 plain = mix(base, c, mix(0.92, 0.98, max(stony, straw)));
     float g1 = layers(p.xy / 7.0), g2 = layers(p.xy / 2.6 + 31.0), slope = layers((p.xy + vec2(1.4, -1.0)) / 7.0) - g1;
-    plain *= 0.90 + 0.22 * g2 + clamp(slope * 1.3, -0.12, 0.12);
+    plain *= 1.0 + (0.16 * g2 - 0.075 + clamp(slope * 1.1, -0.09, 0.09)) * (1.0 - straw);
     vec2 pc = floor(p.xy / 11.0), pf = fract(p.xy / 11.0) - 0.5;
     vec4 ph = hash4(pc + 7.0);
     vec2 pd = pf - (ph.xy - 0.5) * 0.7;
     float size = 0.07 + 0.16 * ph.z, stone = ph.w > 0.90 ? smoothstep(size, size * 0.75, length(pd * vec2(1.0, 1.25))) : 0.0;
-    plain = mix(plain, base * (1.10 + 1.5 * dot(pd / size, vec2(0.10, -0.16))), stone * 0.8 * (1.0 - stony));
+    plain = mix(plain, base * (1.10 + 1.5 * dot(pd / size, vec2(0.10, -0.16))), stone * 0.8 * (1.0 - stony) * (1.0 - straw));
     made = mix(made, plain, earth * 0.85);
 
     /* water: small waves with the sky in them */

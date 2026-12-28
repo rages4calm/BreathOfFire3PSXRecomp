@@ -6,6 +6,7 @@
  * for example, turn to the sun in it.
  *
  * Characters are drawn by the game as plain rectangles without a distance. They get the distance of the place they stand on. */
+#include <unordered_map>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -19,6 +20,7 @@
 #include "bof3_options.h"
 #include "bof3_scene.h"
 #include "bof3_seams.h"
+#include "bof3_smooth.h"
 #include "bof3_where.h"
 #include "gpu.h"
 #include "gpu_render.h"
@@ -292,68 +294,404 @@ void tell_camera() {
                                   (float)(sign[i] * (middle[i] - rows[i][0] * t[0] - rows[i][1] * t[1] - rows[i][2] * t[2])));
 }
 
-/* ---- characters ---- */
-struct Sprite { uint32_t at; Bof3Foot foot; };
+/* ---- characters, plants and other flat pictures that stand on the map ---- */
+struct Sprite { uint32_t at; Bof3Foot foot; bool actor; double rest_x, rest_y; Bof3Move move; bool boxed; Bof3Box box; uint64_t name; };
 std::vector<Sprite> s_sprites;
 std::vector<uint32_t> s_there;                         /* the characters in this picture */
+/* Each keeps its number from one picture to the next: the pictures in between take the middle of number 3 and number 3. */
+struct Slot { uint32_t who; bool fresh; };
+Slot s_slot[kWho];
+std::unordered_map<uint32_t, double> s_below;          /* how far these characters reach below their feet on the screen: big ones do */
+bool s_shades = false;                                 /* the sun throws the shadows on this map */
 struct { double down[3], away[3], move_down, move_far, middle, width; } s_eye;       /* the camera's rows for down and far, and the GTE's centre and H */
 
+uint32_t half(uint32_t at) { return psx_mod_read_half(at); }
+int whole(uint32_t at) { return (int16_t)psx_mod_read_half(at); }
+int32_t fixed(double v) { return (int32_t)std::lround(v * 65536); }
+/* the whole dot has to be the one the exact place lies in, or the toolkit takes neither */
+uint32_t dot_of(int32_t x16, int32_t y16) { return (uint32_t)(uint16_t)(x16 >> 16) | (uint32_t)(y16 >> 16) << 16; }
+
 /* How far away the picture is at this height of the screen. It is upright: higher up is nearer to a camera that looks down. */
-uint16_t depth_at(const Bof3Foot &foot, int y) {
+uint16_t depth_at(const Bof3Foot &foot, double y) {
     const double up = -s_eye.down[2], back = -s_eye.away[2], at = (y - s_eye.middle) / s_eye.width, start = (foot.y - s_eye.middle) / s_eye.width;
     const double high = (start - at) * foot.depth / (-up + at * back);
-    return (uint16_t)std::clamp(foot.depth + back * high - 20, 1.0, 65535.0);
+    return (uint16_t)std::lround(std::clamp(foot.depth + back * high - 20, 1.0, 65535.0));
 }
 
-void place_sprites() {
-    constexpr uint32_t kPacket = 40, kMost = 400, kRoom = 6000;
-    if (!bof3_packet_memory()) return;
-    uint32_t next = bof3_packet_memory() + ((psx_mod_read_byte(kBuffer) & 1u) + 1) * kPacket * kRoom - kPacket * kMost, end = next + kPacket * kMost;
-    const bool straight = gpu_texture_correction_enabled() != 0;
+/* A picture that stands upright and reaches down below the place it stands on, like the tongue and the roots of a Man Trap, would sink
+ * into the ground there. So a character is bent: from its feet down it lies just above the ground. All its pieces are cut at the
+ * bend, so that they agree about the distance and cover each other in the game's order. The light knows the same bend: stands in
+ * bof3_light_shader.inc. */
+struct Bend { double low, slope, up_start, up_slope, line; };       /* 1 / distance is a straight line over the screen: low + slope * y; upright: up_start + up_slope * y; they meet at line */
+Bend bend_of(const Bof3Foot &foot) {
+    const double up = -s_eye.down[2], back = -s_eye.away[2], start = (foot.y - s_eye.middle) / s_eye.width;
+    const auto one_over = [&](double y, double &upright, double &bent) {
+        const double at = (y - s_eye.middle) / s_eye.width, below = (start - at) * foot.depth;
+        upright = 1 / std::max(1.0, foot.depth + back * below / (-up + at * back));
+        const double ground = 1 / std::max(1.0, foot.depth + up * below / (back + at * up));
+        bent = upright + 1.3 * (ground - upright) + 80 / (foot.depth * foot.depth);
+    };
+    double u0, b0, u1, b1;
+    one_over(foot.y, u0, b0);
+    one_over(foot.y + 16, u1, b1);
+    Bend b{b0 - (b1 - b0) / 16 * foot.y, (b1 - b0) / 16, u0 - (u1 - u0) / 16 * foot.y, (u1 - u0) / 16, 1e9};
+    if (b.slope > b.up_slope) b.line = (b.up_start - b.low) / (b.slope - b.up_slope);
+    return b;
+}
+uint16_t bent_depth(const Bend &b, double y) {
+    const double one = y > b.line ? b.low + b.slope * y : b.up_start + b.up_slope * y;
+    return (uint16_t)std::lround(std::clamp(1 / std::max(one, 1e-6) - 20, 1.0, 65535.0));
+}
+
+/* The game draws a black circle under everybody, as part of the picture: colour 31 of the palette, and always the same one. Where the
+ * sun throws the shadow, it is left out: this bit in the page of a packet, if the toolkit can do that, else 0. */
+uint32_t s_no_circle = 0;
+void leave_out_circles(bool on) {
+#ifdef PSX_MOD_PALETTE_LEAVE_OUT_PAGE
+    static bool was = false;
+    if (on == was) return;
+    was = on;
+    s_no_circle = psx_mod_set_palette_leave_out(on ? 31 : -1) && on ? PSX_MOD_PALETTE_LEAVE_OUT_PAGE : 0;
+#else
+    (void)on;
+#endif
+}
+bool has_circle(uint32_t clut, uint32_t page) {
+    const uint16_t *vram = gpu_get_vram();
+    const uint32_t x = (clut & 63) * 16 + 31, y = clut >> 6 & 511;
+    return vram && (page >> 7 & 3) == 1 && x < 1024 && (vram[y * 1024 + x] & 0x7FFF) == 0x0842;
+}
+/* Under the open sky of this map: its rooms have no sun (open_air). */
+bool in_sun(uint32_t who) {
+    const auto cell = [&](uint32_t at) { return (uint32_t)std::clamp((int32_t)psx_mod_read_word(who + at) / 65536, 0, kOpen - 1); };
+    const size_t at = 2 * ((size_t)cell(0x38) * kOpen + cell(0x34)) + 1;
+    return at < s_mesh.open.size() && s_mesh.open[at] > 127;
+}
+
+/* The exact corners of plants, signs and such. The game copies the corners in the middle of a plant in a way that loses the exact
+ * place, and leaves them on whole dots while the outer ones glide. The middle lies halfway between the outer two. */
+struct PlantCorner { uint32_t at; double foot, depth; int x, y; int32_t x16, y16; uint16_t z; bool known; };
+std::vector<PlantCorner> s_corners;
+std::unordered_map<uint32_t, uint64_t> s_put;          /* what was put there last if it was not the game's own, in both of the game's buffers: found again, it is no news from the game */
+
+uint64_t both(int32_t x16, int32_t y16) { return (uint64_t)(uint32_t)x16 << 32 | (uint32_t)y16; }
+
+void find_corners() {
+    s_corners.clear();
+    if (!pgxp_active()) return;
     for (const Sprite &s : s_sprites) {
-        const uint32_t tag = psx_mod_read_word(s.at), word = psx_mod_read_word(s.at + 4), kind = word >> 24;
-        const auto corner = [&](uint32_t at, int x, int y) { bof3_seams_corner(at, (uint32_t)(uint16_t)x | (uint32_t)y << 16, x * 65536, y * 65536, depth_at(s.foot, y)); };
-        if (tag >> 24 == 9 && (kind & 0xFC) == 0x2C) {
-            if (straight) {
-                /* With "Straight textures" a corner's place in the texture counts exactly. Of a mirrored picture the game names the dot
-                 * before the first one: without this all would sit one dot off, and the dot beside the picture would show. */
-                uint32_t uv[4];
-                int x[4], y[4];
-                for (uint32_t i = 0; i < 4; ++i) { uv[i] = psx_mod_read_word(s.at + 12 + 8 * i); x[i] = (int16_t)psx_mod_read_half(s.at + 8 + 8 * i); y[i] = (int16_t)psx_mod_read_half(s.at + 10 + 8 * i); }
-                const auto u = [&](int i) { return (int)(uv[i] & 255); };
-                const auto v = [&](int i) { return (int)(uv[i] >> 8 & 255); };
-                const bool across = u(0) == u(2) && u(1) == u(3) && (x[1] - x[0]) * (u(1) - u(0)) < 0, down = v(0) == v(1) && v(2) == v(3) && (y[2] - y[0]) * (v(2) - v(0)) < 0;
-                const bool fits = !(across && std::max(u(0), u(1)) == 255) && !(down && std::max(v(0), v(2)) == 255);
-                if (fits && (across || down)) for (uint32_t i = 0; i < 4; ++i) psx_mod_write_word(s.at + 12 + 8 * i, uv[i] + (across ? 1 : 0) + (down ? 256 : 0));
+        if (s.actor || s.boxed || psx_mod_read_word(s.at) >> 24 != 9 || (psx_mod_read_word(s.at + 4) >> 24 & 0xFC) != 0x2C) continue;
+        for (uint32_t i = 0; i < 4; ++i) {
+            const uint32_t at = s.at + 8 + 8 * i, word = psx_mod_read_word(at);
+            PlantCorner c{at, s.foot.y, s.foot.depth, (int16_t)word, (int16_t)(word >> 16), 0, 0, 0, false};
+            PGXPNativeWord known;
+            if (pgxp_native_capture_words(&at, &word, &known, 1) && known.word.valid && (known.word.flags & PGXP_F_VXY) == PGXP_F_VXY) {
+                const auto put = s_put.find(at);             /* as many as there are packets, no more */
+                c.known = put == s_put.end() || put->second != both(known.word.x16, known.word.y16);
+                c.x16 = known.word.x16;
+                c.y16 = known.word.y16;
+                c.z = known.word.flags & PGXP_F_VZ ? (uint16_t)known.word.z : 0;
             }
-            for (uint32_t i = 0; i < 4; ++i) corner(s.at + 8 + 8 * i, (int16_t)psx_mod_read_half(s.at + 8 + 8 * i), (int16_t)psx_mod_read_half(s.at + 10 + 8 * i));
-        } else if (tag >> 24 == 4 && (kind & 0xFC) == 0x64 && next < end) {
-            /* a rectangle has no corners to give a distance: the same as four corners, in its place in the list */
-            const int x = (int16_t)psx_mod_read_half(s.at + 8), y = (int16_t)psx_mod_read_half(s.at + 10), w = psx_mod_read_half(s.at + 16), h = psx_mod_read_half(s.at + 18);
-            const uint32_t uv = psx_mod_read_word(s.at + 12), u = uv & 255, v = uv >> 8 & 255;
-            const uint32_t self = 0;
-            (void)self;
-            if (u + (uint32_t)w > 255 || v + (uint32_t)h > 255) continue;
-            uint32_t page = 0;                         /* the change of mode is the packet that was made just before it */
-            for (uint32_t back = 8; back <= 12 && !page; back += 4) { const uint32_t e = psx_mod_read_word(s.at - back + 4); if (e >> 24 == 0xE1) page = e; }
-            if (!page) continue;
-            psx_mod_write_word(next, 9u << 24 | (tag & 0xFFFFFF));
-            psx_mod_write_word(next + 4, 0x2C000000u | (word & 0x03FFFFFF));
-            for (uint32_t i = 0; i < 4; ++i) {
-                const uint32_t cu = u + (i & 1 ? (uint32_t)w : 0), cv = v + (i >> 1 ? (uint32_t)h : 0);
-                corner(next + 8 + 8 * i, x + (i & 1 ? w : 0), y + (i >> 1 ? h : 0));
-                psx_mod_write_word(next + 12 + 8 * i, cu | cv << 8 | (i == 0 ? uv & 0xFFFF0000u : i == 1 ? (page & 0x9FF) << 16 : 0));
-            }
-            psx_mod_write_word(s.at, next & 0xFFFFFF);
-            next += kPacket;
+            s_corners.push_back(c);
         }
     }
+    const size_t count = s_corners.size();
+    for (size_t i = 0; i < count; ++i) {
+        PlantCorner &c = s_corners[i];
+        if (c.known) continue;
+        c.x16 = c.x * 65536;
+        c.y16 = c.y * 65536;
+        c.z = 0;
+        const size_t from = i > 32 ? i - 32 : 0, to = std::min(count, i + 32);       /* a plant's pictures follow each other */
+        const auto beside = [&](const PlantCorner &o) { return o.known && o.foot == c.foot && o.depth == c.depth && std::abs(o.y - c.y) <= 1; };
+        bool found = false;
+        for (size_t a = from; a < to && !found; ++a) {
+            if (!beside(s_corners[a]) || s_corners[a].x >= c.x) continue;
+            for (size_t b = from; b < to && !found; ++b) {
+                if (!beside(s_corners[b]) || s_corners[b].x <= c.x) continue;
+                const PlantCorner &l = s_corners[a], &r = s_corners[b];
+                const int32_t x16 = (int32_t)(((int64_t)l.x16 + r.x16) / 2), y16 = (int32_t)(((int64_t)l.y16 + r.y16) / 2);
+                if (std::abs(x16 - c.x16) > 98304 || std::abs(y16 - c.y16) > 98304) continue;
+                c.x16 = x16;
+                c.y16 = y16;
+                c.z = l.z && r.z ? (uint16_t)((l.z + r.z) / 2) : 0;
+                found = true;
+            }
+        }
+    }
+}
+
+/* The game marks many pictures as see-through that have no see-through colour at all: a jar, for example. Drawn as such they leave no
+ * distance behind, and get the light and the shadow of what is behind them. Without the mark they look the same, and have one. */
+struct Texels { uint32_t clut, page, u0, v0, u1, v1; bool operator==(const Texels &) const = default; };
+bool look_through(const Texels &t) {
+    const uint32_t depth = t.page >> 7 & 3, x = (t.clut & 63) * 16, y = t.clut >> 6 & 511, px = (t.page & 15) * 64, py = (t.page >> 4 & 1) * 256;
+    const uint16_t *vram = gpu_get_vram();
+    if (depth > 1 || !vram) return true;
+    for (uint32_t v = t.v0; v <= std::min(t.v1, 255u); ++v)
+        for (uint32_t u = t.u0; u <= std::min(t.u1, 255u); ++u) {
+            const uint32_t from = px + (depth ? u >> 1 : u >> 2);
+            if (from > 1023) return true;
+            const uint32_t word = vram[(py + v) * 1024 + from], i = depth ? word >> 8 * (u & 1) & 255 : word >> 4 * (u & 3) & 15;
+            if (x + i > 1023 || vram[y * 1024 + x + i] & 0x8000) return true;
+        }
+    return false;
+}
+/* The rows of a picture in stretches that have the same solid part. */
+struct Strip { int top, low, from, to; };
+std::vector<Strip> solid_strips(const Texels &t) {
+    std::vector<Strip> out;
+    for (int v = (int)t.v0; v < (int)t.v1; ++v) {
+        int from = (int)t.u0, to = from;
+        for (int u = from, start = from; u <= (int)t.u1; ++u) {
+            if (u < (int)t.u1 && !look_through({t.clut, t.page, (uint32_t)u, (uint32_t)v, (uint32_t)u, (uint32_t)v})) continue;
+            if (u - start > to - from) { from = start; to = u; }
+            start = u + 1;
+        }
+        if (!out.empty() && out.back().from == from && out.back().to == to) out.back().low = v + 1;
+        else out.push_back({v, v + 1, from, to});
+    }
+    return out;
+}
+/* Going through all dots of all trees in every picture takes time, and the answer stays the same: it is asked again every half second. */
+struct Known { uint32_t picture; bool through; std::vector<Strip> strips; };
+struct TexelsHash { size_t operator()(const Texels &t) const { return (((size_t)t.page << 16 ^ t.clut) * 0x9E3779B1u) ^ (t.u0 | t.v0 << 8 | t.u1 << 16 | t.v1 << 24) * 0x85EBCA6Bu; } };
+std::unordered_map<Texels, Known, TexelsHash> s_known[2];              /* whether see-through; the strips */
+uint32_t s_pictures = 0;
+const Known &known_of(const Texels &t, bool strips) {
+    auto &all = s_known[strips];
+    if (all.size() > 2000) all.clear();
+    const auto [it, made] = all.try_emplace(t);
+    if (made || s_pictures - it->second.picture > 15) {
+        it->second.picture = s_pictures - (made ? (t.u0 + t.v0 + t.clut) & 7 : 0);           /* not all in the same picture */
+        if (strips) it->second.strips = solid_strips(t); else it->second.through = look_through(t);
+    }
+    return it->second;
+}
+
+struct Packets {                                       /* room for pieces of our own, behind those of bof3_picture.cpp */
+    static constexpr uint32_t kSize = 40, kMost = 400, kRoom = 6000;
+    uint32_t next = bof3_packet_memory() + ((psx_mod_read_byte(kBuffer) & 1u) + 1) * kSize * kRoom - kSize * kMost, end = next + kSize * kMost;
+    uint32_t take() { const uint32_t at = next; next += kSize; return at; }
+    bool holds(uint32_t count) const { return next + count * kSize <= end; }
+};
+
+/* With "Straight textures" a corner's place in the texture counts exactly. Of a mirrored picture the game names the dot
+ * before the first one: without this all would sit one dot off, and the dot beside the picture would show. */
+void straighten(uint32_t packet) {
+    uint32_t uv[4];
+    int x[4], y[4];
+    for (uint32_t i = 0; i < 4; ++i) { uv[i] = psx_mod_read_word(packet + 12 + 8 * i); x[i] = whole(packet + 8 + 8 * i); y[i] = whole(packet + 10 + 8 * i); }
+    const auto u = [&](int i) { return (int)(uv[i] & 255); };
+    const auto v = [&](int i) { return (int)(uv[i] >> 8 & 255); };
+    /* Which way an edge goes is told by its long side. A tree is stored lying down: its first edge is the height of the tree, and
+     * whether that leans a dot to the left or to the right says nothing. Asked there, half a tree hopped by a dot of its texture. */
+    const auto way = [&](int i) { const int dx = x[i] - x[0], dy = y[i] - y[0]; return std::abs(dx) >= std::abs(dy) ? dx : dy; };
+    const bool across = u(0) == u(2) && u(1) == u(3) && way(1) * (u(1) - u(0)) < 0, down = v(0) == v(1) && v(2) == v(3) && way(2) * (v(2) - v(0)) < 0;
+    const bool fits = !(across && std::max(u(0), u(1)) == 255) && !(down && std::max(v(0), v(2)) == 255);
+    if (fits && (across || down)) for (uint32_t i = 0; i < 4; ++i) psx_mod_write_word(packet + 12 + 8 * i, uv[i] + (across ? 1 : 0) + (down ? 256 : 0));
+}
+
+/* A picture with four corners that has none see-through loses the mark. */
+void make_solid(uint32_t packet) {
+    const uint32_t word = psx_mod_read_word(packet + 4);
+    if (!(word >> 25 & 1)) return;
+    Texels t{half(packet + 14), half(packet + 22), 255, 255, 0, 0};
+    for (uint32_t i = 0; i < 4; ++i) {
+        const uint32_t uv = half(packet + 12 + 8 * i), u = uv & 255, v = uv >> 8;
+        t.u0 = std::min(t.u0, u); t.u1 = std::max(t.u1, u); t.v0 = std::min(t.v0, v); t.v1 = std::max(t.v1, v);
+    }
+    /* the far edge names the dot after the last one */
+    if (t.u1 > t.u0 && t.u1 < 255) --t.u1;
+    if (t.v1 > t.v0 && t.v1 < 255) --t.v1;
+    if (!known_of(t, false).through) psx_mod_write_word(packet + 4, word & ~0x02000000u);
+}
+
+/* A jar and the like: the game rounds each of its edges by itself. light: with distances, else only the exact place. */
+void place_box(const Sprite &s, Packets &room, bool light) {
+    const auto put = [&](uint32_t to, const Bof3Box &b) {
+        for (uint32_t i = 0; i < 4; ++i) {
+            const double x = i & 1 ? b.right : b.left, y = i >> 1 ? b.low : b.top;
+            bof3_seams_corner(to + 8 + 8 * i, dot_of(fixed(x), fixed(y)), fixed(x), fixed(y), light ? depth_at(s.foot, y) : 0);
+        }
+    };
+    put(s.at, s.box);
+    const uint32_t word = psx_mod_read_word(s.at + 4), tag = psx_mod_read_word(s.at);
+    if (!light || !(word >> 25 & 1)) return;
+    /* It has its shadow on the ground in the same picture, and that one is see-through. So all of it is drawn as such, without a
+     * distance. What is solid in it comes once more on top, in pieces that have one. */
+    uint32_t uv[4];
+    for (uint32_t i = 0; i < 4; ++i) uv[i] = psx_mod_read_word(s.at + 12 + 8 * i);
+    const int left = uv[0] & 255, right = uv[1] & 255, top = uv[0] >> 8 & 255, low = uv[2] >> 8 & 255;
+    if (top != (int)(uv[1] >> 8 & 255) || low != (int)(uv[3] >> 8 & 255) || left != (int)(uv[2] & 255) || right != (int)(uv[3] & 255) || low <= top || left == right) return;
+    const auto x_at = [&](int u) { return s.box.left + (s.box.right - s.box.left) * (u - left) / (right - left); };
+    const auto y_at = [&](int v) { return s.box.top + (s.box.low - s.box.top) * (v - top) / (low - top); };
+    uint32_t after = s.at, number = 0;
+    for (const Strip &p : known_of({uv[0] >> 16, uv[1] >> 16, (uint32_t)std::min(left, right), (uint32_t)top, (uint32_t)std::max(left, right), (uint32_t)low}, true).strips) {
+        if (p.to - p.from < 2 || !room.holds(1)) continue;
+        const uint32_t to = room.take();
+        psx_mod_write_word(to, 9u << 24 | (tag & 0xFFFFFF));
+        psx_mod_write_word(to + 4, word & ~0x02000000u);
+        const int a = left < right ? p.from : p.to, b = left < right ? p.to : p.from;
+        for (uint32_t i = 0; i < 4; ++i) psx_mod_write_word(to + 12 + 8 * i, (uv[i] & 0xFFFF0000u) | (uint32_t)(i >> 1 ? p.low : p.top) << 8 | (uint32_t)(i & 1 ? b : a));
+        put(to, {x_at(a), y_at(p.top), x_at(b), y_at(p.low)});
+        psx_mod_draw_owner_range(to, to + Packets::kSize, s.name | (uint64_t)number++ << 44, 0);
+        psx_mod_write_word(after, 9u << 24 | (to & 0xFFFFFF));
+        after = to;
+    }
+}
+
+/* A piece of a character that the game stretches has four corners: cut at the bend as well. */
+void place_stretched(const Sprite &s, Packets &room, const Bend &bend, int line, bool light) {
+    const uint32_t tag = psx_mod_read_word(s.at);
+    const auto corner = [&](uint32_t at, int x, int y) {
+        const int32_t x16 = fixed(x + s.rest_x), y16 = fixed(y + s.rest_y);
+        bof3_seams_corner(at, dot_of(x16, y16), x16, y16, light ? bent_depth(bend, y16 / 65536.0) : 0);
+    };
+    int x[4], y[4];
+    uint32_t uv[4];
+    for (uint32_t i = 0; i < 4; ++i) { x[i] = whole(s.at + 8 + 8 * i); y[i] = whole(s.at + 10 + 8 * i); uv[i] = psx_mod_read_word(s.at + 12 + 8 * i); }
+    const uint32_t top = uv[0] >> 8 & 255, low = uv[2] >> 8 & 255;
+    if (light && room.holds(1) && x[0] == x[2] && x[1] == x[3] && y[0] == y[1] && y[2] == y[3] && (uv[1] >> 8 & 255) == top && (uv[3] >> 8 & 255) == low && y[0] < line && y[2] > line) {
+        const uint32_t at_v = (uint32_t)((int)top + (int)std::lround((double)((int)low - (int)top) * (line - y[0]) / (y[2] - y[0]))), to = room.take();
+        for (uint32_t i = 0; i < 4; ++i) {
+            psx_mod_write_word(to + 12 + 8 * i, i < 2 ? (uv[i] & 0xFFFF00FFu) | at_v << 8 : uv[i]);
+            corner(to + 8 + 8 * i, x[i], i < 2 ? line : y[2]);
+        }
+        for (uint32_t i = 2; i < 4; ++i) { psx_mod_write_word(s.at + 12 + 8 * i, (uv[i] & 0xFFFF00FFu) | at_v << 8); y[i] = line; }
+        psx_mod_write_word(to, tag);
+        psx_mod_write_word(to + 4, psx_mod_read_word(s.at + 4));
+        psx_mod_write_word(s.at, 9u << 24 | (to & 0xFFFFFF));
+        bof3_smooth_moved(to, to + Packets::kSize, s.move);
+    }
+    for (uint32_t i = 0; i < 4; ++i) corner(s.at + 8 + 8 * i, x[i], y[i]);
+}
+
+/* A rectangle has no corners to give a distance or an exact place: the same as four corners, in its place in the list. */
+void place_rectangle(const Sprite &s, Packets &room, const Bend &bend, int line, bool light) {
+    const uint32_t tag = psx_mod_read_word(s.at), word = psx_mod_read_word(s.at + 4), uv = psx_mod_read_word(s.at + 12), u = uv & 255, v = uv >> 8 & 255;
+    const int x = whole(s.at + 8), y = whole(s.at + 10), w = (int)half(s.at + 16), h = (int)half(s.at + 18);
+    uint32_t page = 0;                                 /* the change of mode is the packet that was made just before it */
+    for (uint32_t back = 8; back <= 12 && !page; back += 4) { const uint32_t e = psx_mod_read_word(s.at - back + 4); if (e >> 24 == 0xE1) page = e; }
+    if (!page || w <= 0 || h <= 0 || u + (uint32_t)w > 256 || v + (uint32_t)h > 256) return;
+    /* A place in the texture goes up to 255. A piece that ends at the very edge gives its last column or row to a strip of its own,
+     * which shows only that one dot. Left as a rectangle it would have no distance, and other light than the rest of the body. */
+    const bool edge_x = u + (uint32_t)w > 255, edge_y = v + (uint32_t)h > 255;
+    const bool cut = light && s.actor && line > y && line < y + h && !(edge_y && line == y + h - 1);
+    const uint32_t across = edge_x ? 2u : 1u, count = across * (1u + edge_y + cut), first = room.next;
+    if (!room.holds(count)) return;
+    uint32_t colour = 0x2C000000u | (word & 0x03FFFFFF);
+    if (light && (colour >> 25 & 1) && !known_of({uv >> 16, page & 0x9FF, u, v, u + (uint32_t)w - 1, v + (uint32_t)h - 1}, false).through) colour &= ~0x02000000u;
+    if ((colour & 0xFFFFFF) == 0x808080) colour |= 0x01000000u;        /* as it is in the texture: the chip dithers a piece with corners otherwise, but never a rectangle */
+    const uint32_t circle = light && s.actor && s_shades && has_circle(uv >> 16, page) && in_sun((uint32_t)s.name) ? s_no_circle : 0;
+    int rows[4] = {0, h, h, h}, n = 1;
+    if (cut) rows[n++] = line - y;
+    if (edge_y) rows[n++] = h - 1;
+    if (n == 3 && rows[1] > rows[2]) std::swap(rows[1], rows[2]);
+    rows[n] = h;
+    for (uint32_t part = 0; part < count; ++part) {
+        const uint32_t row = part / across, to = room.take();
+        const bool last_x = part % across == 1, last_y = edge_y && rows[row] == h - 1;
+        const int left = last_x ? w - 1 : 0, right = edge_x && !last_x ? w - 1 : w;
+        psx_mod_write_word(to, 9u << 24 | (part + 1 < count ? room.next & 0xFFFFFF : tag & 0xFFFFFF));
+        psx_mod_write_word(to + 4, colour);
+        for (uint32_t i = 0; i < 4; ++i) {
+            const int cx = i & 1 ? right : left, cy = rows[row + (i >> 1)];
+            const uint32_t cu = last_x ? 255 : u + (uint32_t)cx, cv = last_y ? 255 : v + (uint32_t)cy;
+            const int32_t x16 = fixed(x + cx + s.rest_x), y16 = fixed(y + cy + s.rest_y);
+            bof3_seams_corner(to + 8 + 8 * i, dot_of(x16, y16), x16, y16, !light ? 0 : s.actor ? bent_depth(bend, y16 / 65536.0) : depth_at(s.foot, y16 / 65536.0));
+            psx_mod_write_word(to + 12 + 8 * i, cu | cv << 8 | (i == 0 ? uv & 0xFFFF0000u : i == 1 ? ((page & 0x9FF) | circle) << 16 : 0));
+        }
+    }
+    /* The pictures in between know pieces by their place in the memory: the new ones move as the old one would have. */
+    if (s.actor) bof3_smooth_moved(first, room.next, s.move);
+    psx_mod_write_word(s.at, first & 0xFFFFFF);
+}
+
+/* Trees, bushes, signs. Their corners are the game's; the wind leans the upper ones. */
+void place_plant(const Sprite &s, size_t &turn, bool light) {
+    int middle = 0;
+    for (uint32_t i = 0; i < 4; ++i) middle += whole(s.at + 10 + 8 * i);
+    const double lean = s.foot.depth >= 1 ? s.rest_x * s_eye.width / s.foot.depth : 0;
+    for (uint32_t i = 0; i < 4; ++i) {
+        const uint32_t at = s.at + 8 + 8 * i, word = psx_mod_read_word(at);
+        const int x = (int16_t)word, y = (int16_t)(word >> 16);
+        const PlantCorner *exact = turn < s_corners.size() && s_corners[turn].at == at ? &s_corners[turn++] : nullptr;
+        int32_t x16 = exact ? exact->x16 : x * 65536, y16 = exact ? exact->y16 : y * 65536;
+        const bool leans = lean != 0 && y * 4 < middle;
+        if (leans) x16 += fixed(lean);
+        const bool ours = leans || (exact && !exact->known);
+        if (exact && ours) s_put[at] = both(x16, y16);
+        else if (exact) s_put.erase(at);
+        if (light || ours) bof3_seams_corner(at, ours ? dot_of(x16, y16) : word, x16, y16, light ? depth_at(s.foot, y16 / 65536.0) : exact ? exact->z : 0);
+    }
+}
+
+void place_sprites(bool light) {
+    if (!bof3_packet_memory()) { s_sprites.clear(); return; }
+    Packets room;
+    const bool straight = light && gpu_texture_correction_enabled() != 0;
+    ++s_pictures;
+    static uint32_t area = ~0u;                        /* other pictures in the same memory */
+    if (const uint32_t now = half(kArea); now != area) { area = now; for (auto &all : s_known) all.clear(); }
+    find_corners();
+    s_below.clear();
+    size_t turn = 0;
+    for (const Sprite &s : s_sprites) {
+        const uint32_t length = psx_mod_read_word(s.at) >> 24, kind = psx_mod_read_word(s.at + 4) >> 24 & 0xFC;
+        const bool corners = length == 9 && kind == 0x2C, rectangle = length == 4 && kind == 0x64;
+        if (!corners && !rectangle) continue;
+        const Bend bend = s.actor && light ? bend_of(s.foot) : Bend{0, 0, 0, 0, 1e9};
+        const int line = (int)std::lround(std::clamp(bend.line - s.rest_y, -30000.0, 30000.0));      /* the row the pieces are cut at */
+        if (s.actor && light) {
+            double &most = s_below[(uint32_t)s.name];
+            for (uint32_t i = 0; i < (rectangle ? 1u : 4u); ++i) most = std::max(most, whole(s.at + 10 + 8 * i) + (rectangle ? half(s.at + 18) : 0) + s.rest_y - s.foot.y);
+        }
+        if (rectangle) { place_rectangle(s, room, bend, line, light); continue; }
+        if (light) make_solid(s.at);
+        if (light && s.actor && s_shades && s_no_circle && has_circle(half(s.at + 14), half(s.at + 22)) && in_sun((uint32_t)s.name)) psx_mod_write_half(s.at + 22, (uint16_t)(half(s.at + 22) | s_no_circle));
+        if (straight) straighten(s.at);
+        if (s.boxed) place_box(s, room, light);
+        else if (s.actor) place_stretched(s, room, bend, line, light);
+        else place_plant(s, turn, light);
+    }
     s_sprites.clear();
+}
+
+/* Who throws a shadow, for the light: their places, each under its own number. */
+void tell_who() {
+    /* In a fight the one who waits for a command is there twice, the second time for the glow. Two at one place throw one shadow. */
+    const auto has_slot = [](uint32_t who) { return std::any_of(std::begin(s_slot), std::end(s_slot), [&](const Slot &slot) { return slot.who == who; }); };
+    const auto beside = [](uint32_t a, uint32_t b) {
+        for (const uint32_t o : {0x34u, 0x38u}) if (std::abs((double)(int32_t)psx_mod_read_word(a + o) - (double)(int32_t)psx_mod_read_word(b + o)) > 2 * 512) return false;
+        return std::abs(whole(a + 0x3E) - whole(b + 0x3E)) <= 4;
+    };
+    for (size_t i = 0; i < s_there.size(); ++i) for (size_t j = i + 1; j < s_there.size();) {
+        if (!beside(s_there[i], s_there[j])) { ++j; continue; }
+        if (has_slot(s_there[j]) && !has_slot(s_there[i])) std::swap(s_there[i], s_there[j]);
+        if (const auto b = s_below.find(s_there[j]); b != s_below.end()) { double &most = s_below[s_there[i]]; most = std::max(most, s_below[s_there[j]]); }
+        s_there.erase(s_there.begin() + (ptrdiff_t)j);
+    }
+    for (Slot &slot : s_slot) slot = slot.who && std::find(s_there.begin(), s_there.end(), slot.who) == s_there.end() ? Slot{0, true} : Slot{slot.who, false};
+    for (const uint32_t who : s_there) {
+        if (has_slot(who)) continue;
+        for (Slot &slot : s_slot) if (!slot.who && !slot.fresh) { slot = {who, true}; break; }         /* a number that has just become free waits for a picture */
+    }
+    for (size_t i = 0; i < kWho; ++i) {
+        const char name[] = {'u', '_', 'w', 'h', 'o', (char)('0' + i), 0};
+        const uint32_t who = s_slot[i].who;
+        const auto below = s_below.find(who);
+        psx_host_set_picture_uniform(name, who ? (int32_t)psx_mod_read_word(who + 0x34) / 512.0f : 0, who ? (int32_t)psx_mod_read_word(who + 0x38) / 512.0f : 0,
+                                     who ? whole(who + 0x3E) / 2.0f : 0, who ? 1.0f + (float)(below != s_below.end() ? std::max(0.0, below->second - 8) : 0) : 0.0f);
+    }
+    s_there.clear();
 }
 
 }  // namespace
 
 bool bof3_open_air(uint32_t area) { return std::find(std::begin(kOutside), std::end(kOutside), area) != std::end(kOutside); }
+
+bool bof3_exact() { return pgxp_active() != 0; }
 
 bool bof3_ground_on() {
     static unsigned seen = ~0u;
@@ -371,12 +709,19 @@ bool bof3_light_on() {
     return on;
 }
 
+Bof3Foot bof3_light_above(Bof3Foot base, double y) {
+    if (s_eye.width <= 0 || base.depth < 1) return {0, 0};
+    const double at = (y - s_eye.middle) / s_eye.width, below = (base.y - s_eye.middle) / s_eye.width * base.depth, by = s_eye.down[2] - at * s_eye.away[2];
+    if (std::abs(by) < 0.05) return {0, 0};
+    return {y, base.depth + (at * base.depth - below) / by * s_eye.away[2]};
+}
+
 Bof3Foot bof3_light_foot(int x, int y, int down) {
     const double depth = s_eye.away[0] * x + s_eye.away[1] * y + s_eye.away[2] * down + s_eye.move_far, low = s_eye.down[0] * x + s_eye.down[1] * y + s_eye.down[2] * down + s_eye.move_down;
     if (depth < 1) return {0, 0};
-    return {(int)std::lround(s_eye.middle + low * s_eye.width / depth), (uint32_t)depth};
+    return {s_eye.middle + low * s_eye.width / depth, depth};
 }
-void bof3_light_sprite(uint32_t packet, Bof3Foot foot) { if (foot.depth && s_eye.width > 0) s_sprites.push_back({packet, foot}); }
+void bof3_light_sprite(uint32_t packet, Bof3Foot foot, bool actor, double rest_x, double rest_y, Bof3Move move, const Bof3Box *box, uint64_t name) { if (foot.depth >= 1 && s_eye.width > 0) s_sprites.push_back({packet, foot, actor, rest_x, rest_y, move, box != nullptr, box ? *box : Bof3Box{}, name}); }
 
 void bof3_light_who(uint32_t who) {
     if (std::find(s_there.begin(), s_there.end(), who) == s_there.end()) s_there.push_back(who);
@@ -392,19 +737,20 @@ void bof3_light_camera(double centre_down, int width) {
 }
 
 void bof3_light_list(bool map) {
-    if (!bof3_light_needed()) return;
+    leave_out_circles(bof3_light_on());
+    if (!bof3_light_needed()) {
+        /* only Steady 3D: characters and plants go to their exact places, like the ground under them */
+        if (map) place_sprites(false);
+        s_sprites.clear();
+        s_there.clear();
+        return;
+    }
     static bool started = false;
     if (!started) { started = true; psx_host_set_post_texture_cb(sun_picture, nullptr); }
-    if (!map) { s_sprites.clear(); s_there.clear(); psx_host_set_picture_uniform("u_sun", 0, 0, 0, 0); return; }
-    place_sprites();
+    if (!map) { s_sprites.clear(); s_there.clear(); s_shades = false; psx_host_set_picture_uniform("u_sun", 0, 0, 0, 0); return; }
+    place_sprites(true);
     tell_camera();
-    for (size_t i = 0; i < kWho; ++i) {
-        const char name[] = {'u', '_', 'w', 'h', 'o', (char)('0' + i), 0};
-        const uint32_t who = i < s_there.size() ? s_there[i] : 0;
-        psx_host_set_picture_uniform(name, who ? (int32_t)psx_mod_read_word(who + 0x34) / 512.0f : 0, who ? (int32_t)psx_mod_read_word(who + 0x38) / 512.0f : 0,
-                                     who ? (int16_t)psx_mod_read_half(who + 0x3E) / 2.0f : 0, who ? 1.0f : 0.0f);
-    }
-    s_there.clear();
+    tell_who();
     static uint32_t place = ~0u, wait = 0;
     uint32_t now = psx_mod_read_half(kArea) * 2654435761u + psx_mod_read_byte(kSceneMode);
     for (uint32_t i = 0; i < 256; i += 4) now = now * 31 + psx_mod_read_word(kFlags + i);
@@ -417,6 +763,7 @@ void bof3_light_list(bool map) {
     }
     const Vec d = sun();
     psx_host_set_picture_uniform("u_sun", (float)d.x, (float)d.y, (float)d.z, s_made ? 1.0f : 0.0f);
+    s_shades = bof3_light_on() && s_made && bof3_open_air(psx_mod_read_half(kArea));
     static const char *const names[3] = {"u_shade0", "u_shade1", "u_shade2"};
     for (int i = 0; i < 3; ++i) psx_host_set_picture_uniform(names[i], s_mesh.to_sun[4 * i], s_mesh.to_sun[4 * i + 1], s_mesh.to_sun[4 * i + 2], s_mesh.to_sun[4 * i + 3]);
 }
