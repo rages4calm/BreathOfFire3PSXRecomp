@@ -53,15 +53,23 @@ void add(Count &c, int speed, double longest) {
 }
 }  // namespace
 
-/* How far the game is behind its own time, in ms. Ahead does not count; three pictures drawn on the dot mean that the toolkit
- * waits for the time again, so nothing is owed any more. */
+/* How far the game is behind its own time, in ms. Ahead does not count. Six steps, all with or all without the picture in between,
+ * that together took as long as they should mean that the toolkit waits for the time again: nothing is owed any more. One step alone
+ * says little, because a 144 Hz screen moves it by up to 7 ms. */
 static void late(double gap, uint32_t pictures) {
-    static int punctual = 0;
+    static double last[6] = {};
+    static unsigned n = 0, alike = 0;
+    static bool left = false, before = false;          /* this step and the one before had no picture in between */
     const double off = gap - pictures * 1000.0 / rate();
+    last[n++ % 6] = off;
     s_behind = std::clamp(s_behind + off, 0.0, 150.0);
-    punctual = std::abs(off) < 0.7 ? punctual + 1 : 0;
-    if (punctual >= 3) s_behind = 0;
-    if (s_behind < 1000.0 / rate() || !psx_mod_draw_interpolation_active()) return;
+    alike = left == before ? alike + 1 : 1;
+    before = left;
+    double sum = 0;
+    for (double x : last) sum += x;
+    if (alike >= 6 && std::abs(sum) < 4) s_behind = 0;
+    left = s_behind >= 1000.0 / rate() && psx_mod_draw_interpolation_active();
+    if (!left) return;
     psx_mod_draw_interpolation_cut();
     ++s_left_out;
 }
