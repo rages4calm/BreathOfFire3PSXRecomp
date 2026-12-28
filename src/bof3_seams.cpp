@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "bof3_where.h"
+#include "bof3_light.h"
 #include "bof3_seams.h"
 #include "gpu_render.h"
 #include "mod_plugins.h"
@@ -70,6 +71,78 @@ const Corner *corner(const Face &f, uint32_t xy) {
 
 uint32_t place_of(const Face &f, int corner) { return f.at + 8 + (uint32_t)corner * (f.corner[1].uv - f.corner[0].uv); }
 
+/* For the light: a tile whose neighbour is not in the picture, at the ridge of a roof or at the edge of what the game draws. It comes and
+ * goes while one walks, and a tile with a corner that has no distance gets no sunlight: that blinked. So the corner is worked out from
+ * the other three: a tile is a parallelogram, or else one whose corner is higher or lower than that. known and trusted: four for each
+ * face, as in corners(). */
+template <class Tile> void missing_corners(std::vector<PGXPNativeWord> &known, std::vector<uint8_t> &trusted, const Tile &tile) {
+    struct Made { size_t at; PGXPNativeWord word; };
+    static std::vector<Made> made;
+    made.clear();
+    const auto same = [&](const Face &f, int c) {       /* a trusted corner of another tile, or none */
+        const auto range = s_at.equal_range(f.corner[c].xy);
+        const PGXPNativeWord *best = nullptr;
+        int most = 0;
+        for (auto it = range.first; it != range.second; ++it) {
+            const Face &other = s_faces[it->second / 4];
+            if (!trusted[it->second] || !tile(other)) continue;
+            int shared = 1;
+            for (int k = 0; k < f.count; ++k) for (int l = 0; l < other.count; ++l) shared += 2 * (f.corner[k].xy == other.corner[l].xy);
+            if (shared > most) { most = shared; best = &known[it->second]; }
+        }
+        return best;
+    };
+    struct Place { double x, y, z; };
+    for (size_t i = 0; i < s_faces.size(); ++i) {
+        const Face &f = s_faces[i];
+        if (!tile(f) || f.count != 4) continue;
+        Place p[4];
+        bool got[4];
+        int missing = 0;
+        for (int c = 0; c < 4; ++c) {
+            const PGXPNativeWord *w = trusted[4 * i + c] ? &known[4 * i + c] : same(f, c);
+            got[c] = w && w->word.z;
+            missing += !got[c];
+            if (got[c]) p[c] = {w->word.x16 / 65536.0, w->word.y16 / 65536.0, (double)w->word.z};
+        }
+        if (!missing || !got[2] || !got[3]) continue;
+        for (int c = 0; c < 2; ++c) {
+            if (got[c]) continue;
+            const double ix = px(f.corner[c].xy), iy = py(f.corner[c].xy);
+            Place q{ix + 0.5, iy + 0.5, 0};
+            Bof3Foot base{p[c + 2].y, p[c + 2].z};       /* a wall: straight above its lower corner */
+            if (got[1 - c]) {
+                const Place &a = p[1 - c], &b = p[c + 2], &d = p[3 - c];
+                const double z = a.z + b.z - d.z;
+                if (z >= 1) {
+                    const Place r{(a.x * a.z + b.x * b.z - d.x * d.z) / z, (a.y * a.z + b.y * b.z - d.y * d.z) / z, z};
+                    base = {r.y, z};
+                    if (std::fabs(r.x - q.x) <= 0.75 && std::fabs(r.y - q.y) <= 0.75) q = {std::clamp(r.x, ix, ix + 0.999), std::clamp(r.y, iy, iy + 0.999), z};
+                }
+            }
+            if (q.z < 1) q.z = bof3_light_above(base, q.y).depth;
+            const double most = std::max(p[2].z, p[3].z), least = std::min(p[2].z, p[3].z);
+            if (q.z < 1 || q.z > 65534 || q.z > most * 1.5 || q.z < least / 1.5) continue;
+            const uint32_t at = place_of(f, c);
+            PGXPNativeWord w;
+            if (!pgxp_native_capture_words(&at, &f.corner[c].xy, &w, 1)) continue;
+            w.source = 0;
+            w.word.valid = 1;
+            w.word.x16 = (int32_t)std::lround(q.x * 65536);
+            w.word.y16 = (int32_t)std::lround(q.y * 65536);
+            w.word.z = (decltype(w.word.z))std::lround(q.z);
+            w.word.flags = PGXP_F_VXY | PGXP_F_VZ;
+            made.push_back({4 * i + (size_t)c, w});
+        }
+    }
+    for (const Made &m : made) {
+        const uint32_t at = place_of(s_faces[m.at / 4], (int)(m.at % 4));
+        pgxp_native_publish_words(&at, &m.word, 1);
+        known[m.at] = m.word;
+        trusted[m.at] = 1;
+    }
+}
+
 /* Exact places for the corners that lost theirs. */
 void corners() {
     if (!pgxp_active()) return;
@@ -95,6 +168,7 @@ void corners() {
                                  (w.word.flags & PGXP_F_VXY) == PGXP_F_VXY && c >= copied;
         }
     }
+    if (bof3_light_needed()) missing_corners(known, trusted, tile);
     for (size_t i = 0; i < s_faces.size(); ++i) {
         const Face &f = s_faces[i];
         int have = 0;
