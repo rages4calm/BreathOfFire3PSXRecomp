@@ -35,6 +35,9 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 > |---|---|
 > | **realme GT Master** | The music breaks up with **higher 3D sharpness** or a picture **wider than 4:3** |
 > | **Samsung Galaxy S24+** | Touch buttons did nothing in 0.1.3. Changed in 0.1.4, no word since |
+> | **Retroid Pocket Duo** | The music stuttered at **2x** with **Smooth motion** and **Glow**, and it got hot. 1.2.0 has changes for this, no word since |
+> | **ASUS Zenfone 9** | The world map stuttered under clouds in 0.1.4. Changed since, no word yet |
+> | **Samsung Galaxy A54** | Thin lines on the ground with **Steady 3D** in 1.1.0. Fixed in 1.2.0 |
 > | **Yours** | [Tell us](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/new/choose): its name, your 3D sharpness, and if it is smooth |
 >
 > **Choppy music usually means the phone cannot keep up.** The sound runs dry when the game falls behind. The settings below make it easier for the phone, so try those first.
@@ -49,6 +52,7 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 > | **Picture shape** | Original (4:3) | Wide (16:9) or wider |
 > | **Smooth edges** | Off | On |
 > | **Smooth motion** | Original (30) | Smooth (60) |
+> | **Glow**, **Close gaps** | Off | On |
 > | **Rewind** | Off | On |
 >
 > **Change one at a time**, and play a minute after each. Switch the phone's **power saving off**, and let a hot phone cool.
@@ -86,7 +90,7 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 | | Supported? | How |
 |---|---|---|
 | **Windows 10 and 11** (64-bit) | **Yes** | [Quick start](#quick-start) |
-| **Linux** (64-bit), Steam Deck | **Yes, new** | It starts on six distributions in our tests, and players have it running. A Steam Deck has not been tried yet: [docs/LINUX.md](docs/LINUX.md) |
+| **Linux** (64-bit), Steam Deck | **Yes, new** | It starts on six distributions in our tests, and players have it running. Players run it on the Steam Deck too; we have none here to test on: [docs/LINUX.md](docs/LINUX.md) |
 | **Android 8 or newer** (64-bit ARM) | **Yes, new: please test** | Players have it running on their phones; we ourselves can only try it in an emulator: [speed, settings, mods, languages](#android) |
 | **Mac** (Apple silicon) | **Build it yourself** | No download, and no Companion: [docs/MAC.md](docs/MAC.md) |
 | **Widescreen** 16:9, 21:9, 32:9, 48:9 | **Yes** | Page **Picture** |
@@ -413,7 +417,7 @@ interpreter, and the console's picture and sound chips are recreated in software
 
 **The sound crackles.** Choose a longer **Sound delay** on the page **Sound**.
 
-**Is there a version for Android, Mac or Steam Deck?** Android: yes, with touch controls: [what to know first](#android). The Linux version is for the Steam Deck too, but nobody has tried it on one yet. For the Mac there is no download, but you can [build it yourself](docs/MAC.md).
+**Is there a version for Android, Mac or Steam Deck?** Android: yes, with touch controls: [what to know first](#android). The Linux version is for the Steam Deck too, and players run it there; we have none here to test on. For the Mac there is no download, but you can [build it yourself](docs/MAC.md).
 
 **How do I update?** Companion, **Updates**. Or unzip the new version over the old one. Saves and settings stay. On Android, download the new APK from the [releases page](https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/latest) and install it over the old one; the app up to 1.0.0 does not find updates by itself.
 
