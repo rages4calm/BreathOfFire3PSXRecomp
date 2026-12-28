@@ -23,6 +23,8 @@ struct Bof3Picture {
     void place(double x, double y, int up, int *to_x, int *to_y) const;       /* where a point of the map lies in it */
 };
 void bof3_scene_take(Bof3Scene &scene, int x, int y);   /* one cell, from the map that is loaded */
+void bof3_scene_keep();                                 /* the picture memory, for later: only between two drawings */
+bool bof3_scene_from_kept(bool on);                     /* bof3_scene_take uses what was kept; false if there is nothing */
 Bof3Picture bof3_scene_draw(const Bof3Scene &scene);
 
 /* The picture of a tile, from its word in the map (bof3_picture.cpp). */

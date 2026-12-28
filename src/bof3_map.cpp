@@ -215,10 +215,12 @@ void look_again() {
     Place &p = s_here;
     if (p.area < 0 || psx_mod_read_byte(kGameMode) != FIELD || psx_mod_read_half(kRequest) || psx_mod_read_half(kArea) != p.area || s_still < 12 ||
         psx_mod_read_byte(kMap) != p.w || psx_mod_read_byte(kMap + 1) != p.h) return;
+    if (!bof3_scene_from_kept(true)) return;           /* the menu is being drawn: see bof3_scene.cpp */
     p.scene = Bof3Scene();
     for (int y = 0; y < p.h; ++y)
         for (int x = 0; x < p.w; ++x)
             if (p.seen[(size_t)(y * p.w + x)]) bof3_scene_take(p.scene, x, y);
+    bof3_scene_from_kept(false);
     p.changed = true;
 }
 

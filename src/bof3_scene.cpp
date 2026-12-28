@@ -43,6 +43,12 @@ bool there(uint32_t record) {
     return kind < 0x20 ? set : !set;
 }
 
+/* The picture memory as it was when the menu opened. While the menu is being drawn nobody may ask the graphics card for it:
+ * on a phone everything drawn after that would go into the picture memory itself. */
+std::vector<uint16_t> s_kept;
+bool s_from_kept = false;
+uint16_t dot(int x, int y) { return s_from_kept ? s_kept[(size_t)(y & 511) * 1024 + (size_t)(x & 1023)] : gpu_vram_peek(x, y); }
+
 /* A picture out of video memory, the way its four corners lie. */
 uint16_t texture(Bof3Scene &s, uint64_t key, const Bof3TileTexture &t) {
     if (const auto found = s.known.find(key); found != s.known.end()) return found->second;
@@ -59,8 +65,8 @@ uint16_t texture(Bof3Scene &s, uint64_t key, const Bof3TileTexture &t) {
             const double a = out.w > 1 ? (double)i / (out.w - 1) : 0, b = out.h > 1 ? (double)j / (out.h - 1) : 0;
             const auto mix = [&](const int (&c)[4]) { return (int)std::lround((c[0] * (1 - a) + c[1] * a) * (1 - b) + (c[2] * (1 - a) + c[3] * a) * b); };
             const int x = mix(u), y = mix(v);
-            const uint16_t four = gpu_vram_peek(px + (wide ? x / 2 : x / 4), py + y);
-            out.px.push_back(gpu_vram_peek(cx + (wide ? four >> (x & 1) * 8 & 255 : four >> (x & 3) * 4 & 15), cy));
+            const uint16_t four = dot(px + (wide ? x / 2 : x / 4), py + y);
+            out.px.push_back(dot(cx + (wide ? four >> (x & 1) * 8 & 255 : four >> (x & 3) * 4 & 15), cy));
         }
     const uint16_t number = (uint16_t)s.textures.size();
     if (number == 0xFFFF) return 0;
@@ -93,6 +99,16 @@ struct Taker {
 };
 
 } // namespace
+
+void bof3_scene_keep() {
+    gpu_vram_peek(0, 0);                               /* brings what only the graphics card has */
+    s_kept.assign(gpu_get_vram(), gpu_get_vram() + 1024 * 512);
+}
+bool bof3_scene_from_kept(bool on) {
+    if (on && s_kept.empty()) return false;
+    s_from_kept = on;
+    return true;
+}
 
 /* A cell x goes from 128 x - 64 to 128 x + 64. */
 void bof3_scene_take(Bof3Scene &scene, int x, int y) {

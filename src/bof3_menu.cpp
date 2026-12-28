@@ -19,6 +19,7 @@
 #include "bof3_guide.h"
 #include "bof3_lifetime.h"
 #include "bof3_map.h"
+#include "bof3_scene.h"
 #include "bof3_masters.h"
 #include "bof3_music.h"
 #include "bof3_options.h"
@@ -687,6 +688,7 @@ void show(bool open) {
     if (!open) bof3_mouse_spent();
     if (!open) bof3_map_choose(-1);
     if (open) {
+        if (map_page() >= 0) bof3_scene_keep();
         m.page = s_page; m.close_up = false; m.list = 0; m.thumb_slot = -1; build();
         m.row = std::clamp(s_row, 0, std::max(0, (int)m.rows.size() - 1)); m.top = std::min(s_top, m.row);
         if (m.row) build();
@@ -1320,7 +1322,7 @@ int on_event(void *, const void *raw) {
     X(PFNGLDELETEVERTEXARRAYSPROC, glDeleteVertexArrays) X(PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation) X(PFNGLUNIFORM1IPROC, glUniform1i) \
     X(PFNGLBLENDFUNCSEPARATEPROC, glBlendFuncSeparate) X(PFNGLBLENDEQUATIONSEPARATEPROC, glBlendEquationSeparate) \
     X(PFNGLBINDBUFFERPROC, glBindBuffer) X(PFNGLACTIVETEXTUREPROC, glActiveTexture) X(PFNGLBINDSAMPLERPROC, glBindSampler)
-#if defined(__ANDROID__)
+#if defined(PSX_GL_ES)
 #define SHADER_VERSION "#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n"
 #else
 #define SHADER_VERSION "#version 330 core\n"
@@ -1453,7 +1455,7 @@ void blit(GLuint tex, const std::vector<uint32_t> &px, int w, int h, int scale, 
     glGetIntegerv(GL_BLEND_SRC_ALPHA, &src_a); glGetIntegerv(GL_BLEND_DST_ALPHA, &dst_a);
     glGetIntegerv(GL_BLEND_EQUATION_RGB, &eq); glGetIntegerv(GL_BLEND_EQUATION_ALPHA, &eq_a);
     const GLenum caps[] = {GL_BLEND, GL_DEPTH_TEST, GL_CULL_FACE, GL_SCISSOR_TEST, GL_STENCIL_TEST,
-#if !defined(__ANDROID__)
+#if !defined(PSX_GL_ES)
                            GL_FRAMEBUFFER_SRGB,
 #endif
     };
