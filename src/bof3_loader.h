@@ -2,3 +2,4 @@
 #pragma once
 int bof3_loading_fast(void);
 void bof3_loading_say(void);            /* a line in the log about the files since the last one */
+void bof3_sprites_say(void);            /* the same about pictures that had no room (bof3_sprites.cpp) */

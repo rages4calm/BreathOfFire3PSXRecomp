@@ -68,5 +68,5 @@ void bof3_speed_step(void) {
     if (speed > kFast) return;
     add(s_long, speed, longest); add(s_minute, speed, longest);
     if (s_minute.seconds >= 60) { if (s_minute.slow >= 3 || s_minute.dry >= 3) say(s_minute, "slow"); s_minute = {}; }
-    if (s_long.seconds >= 600) { bof3_loading_say(); say(s_long, "ten minutes"); s_long = {}; }
+    if (s_long.seconds >= 600) { bof3_loading_say(); bof3_sprites_say(); say(s_long, "ten minutes"); s_long = {}; }
 }
