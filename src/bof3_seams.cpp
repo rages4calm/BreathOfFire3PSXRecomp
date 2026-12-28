@@ -1,9 +1,9 @@
-/* What shows between tiles only when the world is drawn sharper than the PlayStation did.
+/* What shows between tiles only when the world is not drawn the way the PlayStation did.
  *
  * Corners: the toolkit remembers the exact place of each corner the game computes. A map's tile has one corner that the game
  * copies in a way the toolkit does not follow, and a wall two. Such a corner stays on a whole dot while the tile next to it
  * has the same corner in the exact place, which tears a black crack between the two. Here it gets the exact place from a
- * neighbour that has the same corner.
+ * neighbour that has the same corner. This happens at the PlayStation's own size too, once "Steady 3D" is on.
  *
  * Fillers: where one tall tile of a map meets two short ones, the maps have a filler in the crack: three corners almost on one line,
  * so thin that the PlayStation hardly ever drew a dot of it. Nobody saw that a whole tile is squeezed across it, and drawn
@@ -172,7 +172,8 @@ void bof3_seams_list(uint32_t list) {
         s_changes[buffer].clear();
         s_buffer = buffer;
     }
-    if (gr_scale() < 2) return;
+    const bool sharper = gr_scale() >= 2;
+    if (!sharper && !pgxp_active()) return;            /* whole dots everywhere, as on the PlayStation */
     s_faces.clear();
     s_at.clear();
     bool any = false;
@@ -189,7 +190,7 @@ void bof3_seams_list(uint32_t list) {
             }
             s_faces.push_back(f);
             uint32_t p, q, r;
-            any = any || (f.plain && filler(f, p, q, r));
+            any = any || (sharper && f.plain && filler(f, p, q, r));
         }
         if ((tag & 0xFFFFFF) == 0xFFFFFF) break;
         list = tag;
