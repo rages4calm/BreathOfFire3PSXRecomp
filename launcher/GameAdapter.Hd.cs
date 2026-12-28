@@ -7,6 +7,8 @@ public sealed partial class GameAdapter
     internal const string HdId = "picture.hd";
     /// <summary>What the whole game takes, with some to spare.</summary>
     private const long HdRoom = 4L << 30;
+    /// <summary>The tests put their own here.</summary>
+    internal Func<string, long?> FreeRoom { get; set; } = DriveRoom.Free;
 
     private IEnumerable<LauncherTool> HdTools()
     {
@@ -31,7 +33,7 @@ public sealed partial class GameAdapter
         var disc = this.disc.Look(Text(context.Values, DiscId));
         if (disc.Kind == DiscCheck.Kind.LeftToGame) return LauncherToolResult.Failure("The launcher cannot look inside a .chd. For the HD pictures, choose your disc as .cue with its .bin files on the Disc page.");
         if (disc.Kind != DiscCheck.Kind.Right || DiscImage.Open(disc.Mount!).DataTrack is not { } track) return LauncherToolResult.Failure(disc.Message);
-        if (!pictures.Exists && new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).AvailableFreeSpace < HdRoom) return LauncherToolResult.Failure("There is not enough room on this drive. The HD pictures need about 4 GB while they are made.");
+        if (!pictures.Exists && FreeRoom(pictures.Folder) < HdRoom) return LauncherToolResult.Failure("There is not enough room on this drive. The HD pictures need about 4 GB while they are made.");
         await Task.Run(() => pictures.Make(track, disc.Country.Serial, context.Progress, context.CancellationToken));
         return LauncherToolResult.Success("The HD pictures are ready. Switch HD pictures on to see them.");
     }

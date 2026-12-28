@@ -697,6 +697,34 @@ try
         Directory.CreateDirectory(Path.Combine(folder, "hd"));
         File.WriteAllText(Path.Combine(folder, "hd", "realesrgan-ncnn-vulkan.exe"), "not a program");
         Check(!(await Hd("hd.make")).Succeeded && !Directory.Exists(Path.Combine(folder, "hd-pictures")), "without a disc nothing is begun");
+        // The room is measured where the pictures go, not at the root of the path: on SteamOS that is another partition, and full.
+        var asked = new List<string>();
+        long? room = (4L << 30) - 1;
+        var roomy = new GameAdapter((Path.Combine(root, "packs-data"), folder), GameOptions.Load(), toml, tomlJapan, tomlFrance, tomlGermany) { FreeRoom = where => { asked.Add(where); return room; } };
+        var rightDisc = MadeUpDisc.Write(Path.Combine(root, "hd-disc"), track);
+        var values = new Dictionary<string, JsonElement>(controller.Snapshot.Values) { [GameAdapter.DiscId] = OptionValue.From(rightDisc) };
+        await roomy.RunCheckAsync(profile, values, null, default);
+        async Task<string> Asked()
+        {
+            try { return (await roomy.Tools.Single(tool => tool.Id == "hd.make").RunForResultAsync(new LauncherToolContext(profile, values, null, null, default)))!.Message; }
+            catch (Exception error) { return error.GetType().Name + ": " + error.Message; }
+            finally { if (Directory.Exists(Path.Combine(folder, "hd-pictures"))) Directory.Delete(Path.Combine(folder, "hd-pictures"), true); }
+        }
+        var refused = await Asked();
+        Check(refused.Contains("not enough room") && asked.SequenceEqual(new[] { Path.Combine(folder, "hd-pictures") }), "too little room for the HD pictures, asked for at their own folder: " + refused);
+        foreach (var enough in new long?[] { 4L << 30, null })
+        {
+            room = enough;
+            var said = await Asked();
+            Check(!said.Contains("not enough room"), "enough room, or a drive that cannot say: it goes on: " + said);
+        }
+        Check(DriveRoom.Free(folder) > 0 && DriveRoom.Free(Path.Combine(folder, "not", "there", "yet")) > 0, "the room for a folder that is not there yet");
+        Check(DriveRoom.Nearest(Path.Combine(folder, "not", "there", "yet")) == folder, "it is that of the closest folder above it");
+        var link = Path.Combine(root, "link");
+        using (var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{folder}\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!) made.WaitForExit();
+        Check(Directory.Exists(link) && DriveRoom.Nearest(Path.Combine(link, "hd-pictures")) == folder && DriveRoom.Nearest(Path.Combine(link, "hd")) == Path.Combine(folder, "hd"), "a link counts as the place it leads to");
+        Directory.Delete(link);
+        Check(DriveRoom.Free(@"\\localhost\no-such-share-here\game") is null, "a network folder that cannot say");
         Directory.CreateDirectory(Path.Combine(folder, "hd-pictures", "replacements"));
         Check((await Hd("hd.remove")).Succeeded && !Directory.Exists(Path.Combine(folder, "hd-pictures")), "the pictures are deleted");
 
