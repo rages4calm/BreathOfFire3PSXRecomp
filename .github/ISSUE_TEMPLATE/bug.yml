@@ -1,21 +1,83 @@
 name: Something went wrong
-description: A crash, a wrong picture, a story step that does not go on, or a setting that does nothing
+description: A crash, a freeze, a wrong picture or sound, slow play, or a setting that does nothing
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for testing! **Please never attach disc files, a BIOS or a patched disc.**
+        Thank you for telling us! With everything below filled in, we can usually find the fault without asking you more. One fault per report, please.
+  - type: checkboxes
+    id: before
+    attributes:
+      label: Before you send this
+      options:
+        - label: I play the [newest version](https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/latest), and it still goes wrong there.
+          required: true
+        - label: I looked through the [reports, closed ones too](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues?q=is%3Aissue), and did not find this one.
+          required: true
+        - label: I attach no disc files, no BIOS and no patched disc.
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The number at the bottom left of the Companion. It is also in the name of the file you downloaded. Please write the number, not "newest".
+      placeholder: "1.2.0"
+    validations: { required: true }
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Windows 11, Windows 10, Steam Deck, Linux, Android, Mac (built it myself)]
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes:
+      label: Your device
+      description: "**Phone or tablet:** the exact model and its Android version. **Computer:** processor and graphics card. **Linux:** the distribution too."
+      placeholder: "Samsung Galaxy S23, Android 15   or   Ryzen 5 5600, GeForce RTX 3060"
+    validations: { required: true }
+  - type: dropdown
+    id: download
+    attributes:
+      label: Where did you get it?
+      options: [Windows zip from GitHub, Linux AppImage from GitHub, Linux zip from GitHub, Android app from GitHub, RecompLauncher, Built it myself, Somewhere else]
+    validations: { required: true }
+  - type: dropdown
+    id: disc
+    attributes:
+      label: Your disc
+      options: [USA, Japan, France, Germany, Another one]
+    validations: { required: true }
+  - type: input
+    id: hack
+    attributes:
+      label: Hack, translation, pack, randomizer or Archipelago
+      description: The name and version of each one you play with. If you use none, write "none".
+      placeholder: "none"
+    validations: { required: true }
   - type: textarea
     id: what
     attributes:
       label: What went wrong?
-      description: What did you do, what did you expect, and what happened? A screenshot helps a lot.
+      description: What happened, and what should have happened? You can drop a screenshot or a short video in here.
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen?
+      description: Step by step, from starting the game or loading your save.
+      placeholder: |
+        1. Load a save on the world map
+        2. Open the Map from the menu
+        3. Close it again
+        4. The menu is black
     validations: { required: true }
   - type: input
     id: where
     attributes:
       label: Where were you in the game?
+      description: The place, and how far you are in the story. If it was in the Companion, name the page.
       placeholder: "Wyndia Castle, Ryu as a child, just after the talk with the king"
     validations: { required: true }
   - type: dropdown
@@ -24,27 +86,29 @@ body:
       label: Does it happen again when you try?
       options: [Every time, Sometimes, Only once, I have not tried]
     validations: { required: true }
-  - type: dropdown
-    id: system
-    attributes:
-      label: System
-      options: [Windows 11, Windows 10, Linux, Steam Deck, Android]
-    validations: { required: true }
-  - type: input
-    id: version
-    attributes:
-      label: Version
-      description: At the bottom left of the Companion.
-      placeholder: "0.3.0"
-    validations: { required: true }
   - type: textarea
     id: report
     attributes:
       label: Problem report
-      description: "Companion, page Tools, **Problem report**. Copy all of the text it opens and paste it here. It has the game's log and your settings; folder and room names are taken out. If the game crashed, make it before you play again."
+      description: |
+        This tells us the most: it has the game's log and all your settings. Folder, room and slot names are taken out.
+        1. Let it go wrong, then close the game. Do not start it again first.
+        2. In the Companion, open **Tools**, then **Problem report**.
+        3. **Computer:** a text file opens. Copy all of it and paste it here. **Android:** the share menu opens. Copy the text, or send it to yourself, and paste it here.
+
+        Is it too long? Add the file `problem-report.txt` below and write "attached" here. Does the Companion not open at all? Write that here.
       render: text
+    validations: { required: true }
+  - type: upload
+    id: files
+    attributes:
+      label: Files
+      description: The problem report as a file, screenshots or a short video. No disc files.
+    validations:
+      required: false
+      accept: ".txt,.log,.png,.jpg,.jpeg,.gif,.webp,.mp4,.mov"
   - type: textarea
     id: more
     attributes:
       label: Anything else
-      description: A hack or translation you play with, a controller, a second screen...
+      description: Did it work in an older version, and which one? Which setting makes it better or worse? Which controller do you use?

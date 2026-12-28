@@ -1,10 +1,39 @@
 name: An idea
-description: Something you would like the game or the launcher to do
+description: Something you would like the game or the Companion to do
 labels: [enhancement]
 body:
+  - type: checkboxes
+    id: before
+    attributes:
+      label: Before you send this
+      options:
+        - label: I looked in the [list of every setting](https://github.com/rages4calm/BreathOfFire3PSXRecomp/blob/main/docs/SETTINGS.md), and it is not there yet.
+          required: true
+        - label: I looked through the [ideas, closed ones too](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues?q=is%3Aissue), and did not find this one.
+          required: true
   - type: textarea
     id: idea
     attributes:
       label: What would you like?
-      description: And when would you use it?
+      description: One idea per report, please. Say exactly what it should do.
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: When would you use it?
+      description: What is hard or missing today? If another game does it well, name it.
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The number at the bottom left of the Companion.
+      placeholder: "1.2.0"
+    validations: { required: true }
+  - type: dropdown
+    id: system
+    attributes:
+      label: Where do you play?
+      multiple: true
+      options: [Windows, Linux, Steam Deck, Android, Mac (built it myself)]
     validations: { required: true }

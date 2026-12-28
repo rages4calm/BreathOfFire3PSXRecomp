@@ -488,8 +488,8 @@ a copy** does the opposite. Save states from emulators don't work.
 
 **Is it finished?** No. This is the first public version. Everything on this page is in it, but no person has played it from start to finish.
 
-**I found a bug.** Thank you! Companion, **Tools**, **Problem report** writes a text file with the game's log and your settings and opens it. Then [open an issue](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/new/choose), say
-where you were and paste it. Folder names, room and slot names are taken out, and nothing is ever sent by itself. **Please never attach disc files.**
+**I found a bug.** Thank you! Companion, **Tools**, **Problem report** writes a text file with the game's log and your settings and opens it. Then [open an issue](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/new/choose) and paste it there.
+The form also asks for your version, your device and how to make it happen: without those we can rarely find a fault. Folder names, room and slot names are taken out, and nothing is ever sent by itself. **Please never attach disc files.**
 
 **I have an idea.** [Open an issue](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/new/choose) or say it on Discord.
 

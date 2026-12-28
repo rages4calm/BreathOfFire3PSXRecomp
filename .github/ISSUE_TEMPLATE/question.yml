@@ -1,0 +1,30 @@
+name: A question
+description: How something works, or how to set it up
+labels: [question]
+body:
+  - type: checkboxes
+    id: before
+    attributes:
+      label: Before you send this
+      options:
+        - label: I looked in the [FAQ](https://github.com/rages4calm/BreathOfFire3PSXRecomp#faq), and the answer is not there.
+          required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What do you want to do, and what have you tried?
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The number at the bottom left of the Companion. If you do not have the game yet, write "none".
+      placeholder: "1.2.0"
+    validations: { required: true }
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Windows 11, Windows 10, Steam Deck, Linux, Android, Mac, None yet]
+    validations: { required: true }
