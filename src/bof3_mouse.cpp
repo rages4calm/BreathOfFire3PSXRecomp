@@ -164,9 +164,10 @@ Answer elsewhere(const Pointer &p) {
     } else if (s_other.place == COMMANDS) {
         const uint32_t cross = kPanels + 2 * kPanelSize;
         const float x = p.x - (signed_half(cross + 4) + 23), y = p.y - (signed_half(cross + 6) + 22);
-        if (std::fabs(x) < 30 && std::fabs(y) < 30 && std::max(std::fabs(x), std::fabs(y)) > 9)
+        if (std::fabs(x) < 30 && std::fabs(y) < 30 && std::max(std::fabs(x), std::fabs(y)) > 9) {
             a.buttons = std::fabs(x) > std::fabs(y) ? (x > 0 ? RIGHT : LEFT) : (y > 0 ? DOWN : UP);
-        else if (std::fabs(x) > 30 || std::fabs(y) > 30) a.useful = false;
+            a.ready = ++s_other.tries > 5;             /* the cross turns a moment later; a tap at once was always "attack" */
+        } else if (std::fabs(x) > 30 || std::fabs(y) > 30) a.useful = false;
     } else {
         const int enemies = std::min<int>(8, psx_mod_read_byte(kBattle + 0x12)), party = std::min<int>(3, psx_mod_read_byte(kBattle + 0x10));
         int wish = -1;
@@ -200,8 +201,13 @@ uint32_t walk(const Pointer &p) {
     return buttons;
 }
 
-uint32_t mouse() {
+/* own: the directions the player holds on the controller or on the touch pad. */
+uint32_t mouse(uint32_t own) {
     static Pointer was;
+    /* Whether the pointer still has something to say. After a tap it stays where the finger was; without this the hand was pulled
+     * back there whenever somebody chose with the direction buttons, in this menu and in the next one. */
+    static bool wish = false;
+    static int chosen = 0;                             /* the cross of commands looks at the direction a while longer than at the click */
     static int held = 0, click = 0, click_age = 0, shown = 0;
     if (s_hand.age < 99) ++s_hand.age;
     if (s_other.age < 99) ++s_other.age;
@@ -211,6 +217,10 @@ uint32_t mouse() {
     if (p.there) {
         const bool moved = std::fabs(p.x - was.x) + std::fabs(p.y - was.y) > 0.6f;
         if (moved) { s_chase = Chase{}; s_chase.on = true; s_other.wait = s_other.tries = 0; }
+        if (moved || (p.left && !was.left)) {
+            if (!wish) s_other.wait = s_other.tries = 0;
+            wish = true; chosen = 0;
+        }
         if (moved && !s_testing) {
 #if defined(PSX_SDL3)
             SDL_ShowCursor();
@@ -221,7 +231,10 @@ uint32_t mouse() {
         }
         const bool map = psx_mod_read_half(kGameMode) == 2 && s_hand.age > 2;
         const bool other = s_other.age <= 2 && s_hand.age > 2;
-        const Answer answer = other ? elsewhere(p) : Answer{};
+        if (own && !map) { wish = s_chase.on = false; click = 0; }             /* the player chooses with the buttons */
+        const bool commands = other && s_other.place == COMMANDS;
+        if (chosen && (!commands || !--chosen)) { wish = false; chosen = 0; }
+        const Answer answer = other && wish ? elsewhere(p) : Answer{};
         out |= answer.buttons;
         held = p.left ? held + 1 : 0;
         if (map) {
@@ -235,6 +248,8 @@ uint32_t mouse() {
         else if (other ? answer.ready : !s_chase.on || s_hand.age > 2 || ++click_age > 45) {
             out |= button(map ? kSpeak : kConfirm);
             click = 0;
+            wish = commands;
+            chosen = commands ? 30 : 0;
             s_chase.on = false;
         }
         if (s_wheel && s_hand.age <= 2) {
@@ -242,7 +257,7 @@ uint32_t mouse() {
             if (++beat % 3 == 0) { out |= s_wheel > 0 ? UP : DOWN; s_wheel += s_wheel > 0 ? -1 : 1; s_chase.on = false; }
         } else s_wheel = 0;
         if (!out) out = chase(p);
-    } else held = click = 0;
+    } else { held = click = chosen = 0; wish = false; }
     if (shown && !--shown && !s_testing && p.there) {
 #if defined(PSX_SDL3)
         SDL_HideCursor();
@@ -286,7 +301,7 @@ int pad_read(CPUState *cpu) {
             if (was & (CROSS | CIRCLE) & ~yes) pad |= button(kCancel);
         }
     } else if (buttons && mode == 4 && pad & (buttons == 1 ? CROSS : CIRCLE)) pad |= button(kConfirm);
-    if (mouse_on) cpu->gpr[2] |= mouse();
+    if (mouse_on) cpu->gpr[2] |= mouse((cpu->gpr[2] | touch) & (UP | RIGHT | DOWN | LEFT));
     cpu->gpr[2] |= touch;
     return 1;
 }
