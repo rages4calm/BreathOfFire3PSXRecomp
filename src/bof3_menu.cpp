@@ -178,10 +178,10 @@ int choice_of(const Bof3Option &o, const std::string &value) {
     return -1;
 }
 /* ---- the shortcuts of the controller: a choice of the list, or what was pressed (bof3_press.h) ---- */
-enum { SAVES, FAST, REWIND, QUICK_SAVE, QUICK_LOAD, NEXT_STEP, GUIDE, kShortcuts };        /* the toolkit knows the first three and listens for their lists */
+enum { SAVES, FAST, REWIND, QUICK_SAVE, QUICK_LOAD, NEXT_STEP, GUIDE, RUN, kShortcuts };        /* the toolkit knows the first three and listens for their lists */
 constexpr const char *kShortcut[kShortcuts][2] = {{"hotkeys.save_state_menu_pad", "shortcuts.save_states"}, {"hotkeys.fast_forward_pad", "shortcuts.fast_forward"}, {"hotkeys.rewind_pad", "shortcuts.rewind"},
     {"hotkeys.quick_save_pad", "shortcuts.quick_save"}, {"hotkeys.quick_load_pad", "shortcuts.quick_load"},
-    {"hotkeys.next_step_pad", "shortcuts.next_step"}, {"hotkeys.guide_pad", "shortcuts.guide"}};
+    {"hotkeys.next_step_pad", "shortcuts.next_step"}, {"hotkeys.guide_pad", "shortcuts.guide"}, {"hotkeys.run_pad", "shortcuts.run"}};
 int shortcut_of(const Bof3Option *o) {
     for (int s = 0; o && s < kShortcuts; ++s) if (!std::strcmp(o->id, kShortcut[s][0])) return s;
     return -1;
@@ -1191,6 +1191,12 @@ void next_step() {
     const std::string next = bof3_guide_next();
     host_osd_push(next.empty() ? "Start or load a game first." : next.c_str(), next.empty() ? 1800 : 9000);
 }
+/* Between the two ways of running without a button; from holding it, to the fast one. */
+void turn_run() {
+    const bool fast = std::strcmp(bof3_option_get("comfort.run"), "fast") != 0;
+    bof3_option_set("comfort.run", fast ? "fast" : "always");
+    host_osd_push(fast ? "Running: always, twice as fast" : "Running: always", 1800);
+}
 /* The pressed shortcuts at work. True when one opened or closed this menu. */
 bool shortcuts_step() {
     bool opened = false;
@@ -1206,6 +1212,7 @@ bool shortcuts_step() {
         else if (s == REWIND) m.rewind = true;
         else if (s == QUICK_SAVE || s == QUICK_LOAD) quick(s == QUICK_SAVE);
         else if (s == NEXT_STEP) next_step();
+        else if (s == RUN) turn_run();
         else if (s == GUIDE) {
             if (guide_page() < 0) continue;
             show(true);

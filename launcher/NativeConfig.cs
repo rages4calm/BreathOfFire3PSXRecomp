@@ -32,7 +32,7 @@ public static class NativeConfig
     {
         ["hotkeys.save_state_menu_pad"] = "save_states", ["hotkeys.fast_forward_pad"] = "fast_forward", ["hotkeys.rewind_pad"] = "rewind",
         ["hotkeys.quick_save_pad"] = "quick_save", ["hotkeys.quick_load_pad"] = "quick_load",
-        ["hotkeys.next_step_pad"] = "next_step", ["hotkeys.guide_pad"] = "guide",
+        ["hotkeys.next_step_pad"] = "next_step", ["hotkeys.guide_pad"] = "guide", ["hotkeys.run_pad"] = "run",
     };
     internal const string PressedSection = "shortcuts", Pressed = "pressed", PressedNote = " (set in the game)";
 

@@ -25,7 +25,7 @@ Companion and in the in-game settings (**Esc**; on a controller the guide button
 | take back a mistake | **Rewind:** switch it on, then **F8** or **Select+R3** | Game |
 | skip the waiting | **Fast-forward:** hold **Tab** or **Select+L1**, 1.5x to 5x | Game |
 | have shorter battles and talks | **Battle speed:** 2x to 4x. **Text speed:** Fast or Instant | Comfort |
-| run | **Running:** Always, or Always, twice as fast | Comfort |
+| run | **Running:** Always, or Always, twice as fast. **Shortcut: running**, on the page **Game**, switches between the two while you play | Comfort |
 | see enemy HP | **Enemy HP:** Always a bar, or Number | Comfort |
 | know what to do next, and where genes, masters and fish are | **Field Guide**, in the in-game settings, or with a button or key of its own: **Shortcut: Field Guide**, **Shortcut: what to do next** | Game |
 | find every chest and hiding place | **Things left to find:** On every map | Comfort |

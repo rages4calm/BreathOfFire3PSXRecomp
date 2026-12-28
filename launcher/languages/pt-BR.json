@@ -411,6 +411,8 @@
   "Shows on the picture what the Field Guide says is next, as after loading. In the game's own settings (Esc) you can press the button or key you want instead, also one that is not in this list.": "Mostra na imagem o próximo passo segundo o Guia de campo, como depois de carregar. Nas configurações do próprio jogo (Esc) você também pode apertar o botão ou a tecla que quiser, mesmo que não esteja nesta lista.",
   "Shortcut: Field Guide": "Atalho: Guia de campo",
   "Opens the Field Guide at once, and closes it again. In the game's own settings (Esc) you can press the button or key you want instead, also one that is not in this list.": "Abre o Guia de campo na hora e o fecha de novo. Nas configurações do próprio jogo (Esc) você também pode apertar o botão ou a tecla que quiser, mesmo que não esteja nesta lista.",
+  "Shortcut: running": "Atalho: correr",
+  "Switches Running between Always and Always, twice as fast, and says which one it is now. In the game's own settings (Esc) you can press the button or key you want instead, also one that is not in this list.": "Alterna Correr entre Sempre e Sempre, com o dobro da velocidade, e mostra qual está ativo. Nas configurações do próprio jogo (Esc) você também pode apertar o botão ou a tecla que quiser, mesmo que não esteja nesta lista.",
   "F1 key": "Tecla F1",
   "F2 key": "Tecla F2",
   "F4 key": "Tecla F4",

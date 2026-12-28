@@ -8,6 +8,7 @@
 - **Steam Deck and Linux: HD pictures are made again.** The Companion said there was not enough room on the drive, because it looked at SteamOS's own small partition ([#22](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/22), thanks drazkazama). It now looks at the drive the game lies on.
 - **The map no longer stands still after you turn the view.** Turning the view to the left stopped the map in every place: it showed where you had been, and nothing new appeared, until you turned the view to the right ([#6](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/6), thanks SuperNabas). The messages about things left to find stopped with it. Both go on now.
 - **What to do next, and the Field Guide, at the press of a button** ([#30](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/30), thanks user185412). **Shortcut: what to do next** shows it on the picture, as after loading. **Shortcut: Field Guide** opens the guide and closes it again. Choose a button, two together or a key on the page **Game**, in the Companion or in the game (Esc). Both are off until you do.
+- **A button for the running speed** ([#31](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/31), thanks user185412). **Shortcut: running** on the page **Game** switches between Always and Always, twice as fast, and says which one it is. Off until you choose a button or a key.
 
 ## 1.1.0
 

@@ -56,7 +56,7 @@ try
         foreach (var preset in adapter.Presets)
             foreach (var (id, value) in preset.Values)
                 Check(options.Find(id) is { } entry && OptionValidation.ValidateValue(entry.Row, value) is null, $"preset {preset.Id}: {id} is in options.json with this value");
-        Check(adapter.Presets[0].Values.Count == listed.Count - 8 && !adapter.Presets[0].Values.Keys.Any(id => id == "game.map_button" || id.EndsWith("_pad", StringComparison.Ordinal)) && adapter.Presets[1].Values.Count == 5, "two presets, which leave the buttons alone");
+        Check(adapter.Presets[0].Values.Count == listed.Count - 9 && !adapter.Presets[0].Values.Keys.Any(id => id == "game.map_button" || id.EndsWith("_pad", StringComparison.Ordinal)) && adapter.Presets[1].Values.Count == 5, "two presets, which leave the buttons alone");
         // "Original" means the PlayStation, also where something else is shipped.
         Check(GameAdapter.Waits.All(wait => adapter.Presets[0].Values[wait.Key].GetRawText() == wait.Value.GetRawText() && options.Find(wait.Key)!.Row.DefaultValue.GetRawText() != wait.Value.GetRawText()), "the preset Original gives the PlayStation's waiting back");
         foreach (var (id, value) in adapter.Presets[0].Values)

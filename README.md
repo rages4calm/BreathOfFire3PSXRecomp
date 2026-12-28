@@ -367,7 +367,7 @@ While Party health, AP, Max stats, Enemies or Add items and skills is changed, a
 | Enter | Start | | | |
 | Right Shift | Select | | | |
 
-**On a controller:** the **guide button**, **both sticks pressed in** or **Select+R1** opens the settings, where the save states are too. **Select+R3** rewinds when Rewind is on, **Select+L1** is fast-forward. **Quick save**, **quick load**, the **Field Guide** and **what to do next** can have a button or key each. All of them can be other buttons, or one stick pressed alone: page **Game** of the settings, where you press the button you want, or two together.
+**On a controller:** the **guide button**, **both sticks pressed in** or **Select+R1** opens the settings, where the save states are too. **Select+R3** rewinds when Rewind is on, **Select+L1** is fast-forward. **Quick save**, **quick load**, the **Field Guide**, **what to do next** and the **running** speed can have a button or key each. All of them can be other buttons, or one stick pressed alone: page **Game** of the settings, where you press the button you want, or two together.
 Keys and buttons can be changed in the Companion, on the pages **Keyboard** and **Controller**.
 **Music and sound effects** each have their own volume, on the page **Sound**.
 
