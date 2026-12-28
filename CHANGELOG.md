@@ -1,6 +1,6 @@
 # Changes in each version
 
-## Next
+## 1.2.0
 
 - **Trees and people no longer tremble, and the new graphics no longer flicker** ([#25](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/25), thanks S-czak171, who found the causes and sent the fixes this is built on).
   - With **Steady 3D**, trees, plants, jars and people now stand on the ground as exactly as the ground itself moves. Until now they jumped from one whole dot of the PlayStation's picture to the next while everything around them glided.
