@@ -64,7 +64,7 @@ def main(out):
         "system": {
             "windows": {"version": "10", "graphics": {"opengl": "3.3"}},
             "linux": {"glibc": "2.29", "graphics": {"opengl": "3.3"}},
-            "notes": "More 3D sharpness needs a faster graphics card.",
+            "notes": "More 3D sharpness needs a faster graphics card. On Windows the Companion needs the free .NET 8 Desktop Runtime; Windows offers it if it is missing.",
         },
         "exit_codes": {"0": "ok"},
     }

@@ -1,5 +1,12 @@
 # Changes in each version
 
+## 1.2.2
+
+- **RecompLauncher opens the Companion now**, not the game by itself, so every page and every setting is there too. It takes the disc you chose in RecompLauncher and the saves and settings you have there. On Windows it needs the free .NET 8 Desktop Runtime, as the Companion always does; Windows offers the download if it is missing. Updates still come from RecompLauncher.
+- **The Companion tells you about new versions more reliably** (asked for in [#6](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/6), thanks SuperNabas). It asked GitHub once at the start and said nothing when that did not work. Now it asks again later, a new version gets a button beside **Play**, and the page **Updates** says when it last asked and what came of it.
+- **Tools that take long have a Stop button**, such as making the HD pictures. What is done already is kept.
+- **Fixed on Android and Linux:** a page of the Companion opened as far down as you had scrolled on the page before.
+
 ## 1.2.1
 
 - **The hand in the game's menus no longer moves by itself** ([#33](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/33), thanks amnher). After a tap in the settings menu, the game took that tap for one in its own menu and moved the hand there, for example in the camp. The same could happen with a mouse, and when the picture changed its shape. Tapping and pointing in the game's own menus work as before.
