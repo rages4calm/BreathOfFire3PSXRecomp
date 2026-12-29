@@ -36,8 +36,8 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 > | **realme GT Master** | The music breaks up with **higher 3D sharpness** or a picture **wider than 4:3** |
 > | **Samsung Galaxy S24+** | Touch buttons did nothing in 0.1.3. Changed in 0.1.4, no word since |
 > | **Retroid Pocket Duo** | The music stuttered at **2x** with **Smooth motion** and **Glow**, and it got hot. 1.2.0 has changes for this, no word since |
-> | **ASUS Zenfone 9** | The world map stuttered under clouds in 0.1.4. Changed since, no word yet |
-> | **Samsung Galaxy A54** | Thin lines on the ground with **Steady 3D** in 1.1.0. Fixed in 1.2.0 |
+> | **ASUS Zenfone 9** | The world map slowed down under clouds, less so in 4:3. 1.2.1 has a fix, no word since |
+> | **Samsung Galaxy A54** | Thin lines on the ground with **Steady 3D** in 1.1.0, fixed in 1.2.0. The hand in menus moved by itself, fixed in 1.2.1 |
 > | **Yours** | [Tell us](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/new/choose): its name, your 3D sharpness, and if it is smooth |
 >
 > **Choppy music usually means the phone cannot keep up.** The sound runs dry when the game falls behind. The settings below make it easier for the phone, so try those first.
@@ -486,7 +486,7 @@ a copy** does the opposite. Save states from emulators don't work.
 
 ### The project
 
-**Is it finished?** No. This is the first public version. Everything on this page is in it, but no person has played it from start to finish.
+**Is it finished?** Not quite. Everything on this page is in it and it gets repairs often, but no person has told us yet that they played it from start to finish.
 
 **I found a bug.** Thank you! Companion, **Tools**, **Problem report** writes a text file with the game's log and your settings and opens it. Then [open an issue](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/new/choose) and paste it there.
 The form also asks for your version, your device and how to make it happen: without those we can rarely find a fault. Folder names, room and slot names are taken out, and nothing is ever sent by itself. **Please never attach disc files.**

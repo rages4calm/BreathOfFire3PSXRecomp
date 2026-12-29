@@ -1,5 +1,11 @@
 # Changes in each version
 
+## 1.2.1
+
+- **The hand in the game's menus no longer moves by itself** ([#33](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/33), thanks amnher). After a tap in the settings menu, the game took that tap for one in its own menu and moved the hand there, for example in the camp. The same could happen with a mouse, and when the picture changed its shape. Tapping and pointing in the game's own menus work as before.
+- **Clouds on the world map cost much less** ([#32](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/32), thanks fiasse1). Their shadows were sent to the graphics chip piece by piece, more than a hundred times a picture; now the pieces go together, in Smooth motion's extra pictures too. The picture stays the same. This was the likely reason for the slowdowns and the stuttering music on phones, most of all in a wide picture with Smooth motion. Measured on a PC, not on a phone.
+- **Loading set to Original:** music streamed from the disc could stay silent. Found and fixed in psxrecomp.
+
 ## 1.2.0
 
 - **Trees and people no longer tremble, and the new graphics no longer flicker** ([#25](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/25), thanks S-czak171, who found the causes and sent the fixes this is built on).
