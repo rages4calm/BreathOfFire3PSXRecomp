@@ -1617,6 +1617,7 @@ void on_draw(void *, int fb_w, int fb_h) {
     if (fb_w <= 0 || fb_h <= 0) return;
     std::lock_guard<std::mutex> lock(m.mutex);
     if (psx_rewind_is_open()) forget();
+    if (psx_rewind_is_open() || psx_savestate_menu_is_open()) bof3_mouse_elsewhere();
     m.on_saves = m.open && m.page == slots_page() && m.question.empty();
     bof3_playtest_before_menu(fb_w, fb_h);
     draw_ours(fb_w, fb_h);

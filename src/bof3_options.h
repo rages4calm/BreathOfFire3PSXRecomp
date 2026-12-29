@@ -49,6 +49,7 @@ void bof3_descriptions_step(void);
 void bof3_screen_step(void);
 void bof3_mouse_wheel(int steps);
 void bof3_mouse_clicked();
+void bof3_mouse_elsewhere();            /* a menu that is not the game's has the pointer */
 void bof3_mouse_spent();                /* what is pressed now does not count in the game until it was let go */
 void bof3_pictures_step(void);
 void bof3_fixes_step(void);

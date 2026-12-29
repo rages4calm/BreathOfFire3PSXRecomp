@@ -29,11 +29,13 @@ enum { kSpeak = 0, kRun = 1, kMenu = 2, kConfirm = 7, kCancel = 8 };    /* place
 enum : uint32_t { UP = 1 << 12, RIGHT = 1 << 13, DOWN = 1 << 14, LEFT = 1 << 15, CROSS = 1 << 6, CIRCLE = 1 << 5 };
 
 struct Hand { int x = 0, y = 0; uint32_t from = 0; int age = 99; } s_hand;
-struct Pointer { float x = 0, y = 0; bool left = false, right = false, there = false; } s_test;
+/* x, y: in the game's picture. at_x, at_y: in the window; those say whether it moved, the picture moves under it when its shape changes. */
+struct Pointer { float x = 0, y = 0, at_x = 0, at_y = 0; bool left = false, right = false, there = false; } s_test;
 bool s_testing = false;
 int s_wheel = 0;
 Uint64 s_clicked = 0;                                  /* a quick click or tap is over before the game looks */
 bool s_spent = false;                                  /* the press that closed our own menu is not one for the game */
+bool s_elsewhere = false;                              /* the pointer was busy in a menu of ours: where it is now says nothing to the game */
 std::map<uint32_t, bool> s_columns;                    /* screens where left and right move the hand */
 
 int cursor_draw(CPUState *cpu) {
@@ -72,6 +74,7 @@ Pointer pointer() {
     const uint32_t buttons = SDL_GetMouseState(&mx, &my);
     p.x = at.column + (mx - at.x) / at.w * at.columns;
     p.y = at.line + (my - at.y) / at.h * at.lines;
+    p.at_x = (float)mx; p.at_y = (float)my;
     p.left = clicked || buttons & SDL_BUTTON(SDL_BUTTON_LEFT);
     p.right = buttons & SDL_BUTTON(SDL_BUTTON_RIGHT);
     p.there = true;
@@ -215,7 +218,10 @@ uint32_t mouse(uint32_t own) {
     const Pointer p = pointer();
     uint32_t out = 0;
     if (p.there) {
-        const bool moved = std::fabs(p.x - was.x) + std::fabs(p.y - was.y) > 0.6f;
+        bool moved = std::fabs(p.at_x - was.at_x) + std::fabs(p.at_y - was.at_y) > 0.6f && !s_elsewhere;
+#if defined(__ANDROID__)
+        moved = moved && p.left;                       /* a finger that is not there does not point */
+#endif
         if (moved) { s_chase = Chase{}; s_chase.on = true; s_other.wait = s_other.tries = 0; }
         if (moved || (p.left && !was.left)) {
             if (!wish) s_other.wait = s_other.tries = 0;
@@ -266,6 +272,7 @@ uint32_t mouse(uint32_t own) {
 #endif
     }
     was = p;
+    s_elsewhere = false;
     return out;
 }
 
@@ -306,13 +313,14 @@ int pad_read(CPUState *cpu) {
     return 1;
 }
 
-/* For the test robot: "x y buttons" puts the pointer somewhere, "off" gives it back; answers where the hand is. */
+/* For the test robot: "x y buttons" (and its place in the window) puts the pointer somewhere, "off" gives it back; answers where the hand is. */
 int command(const char *text, char *reply, int cap) {
     int buttons = 0;
-    float x, y;
-    if (text && std::sscanf(text, "%f %f %d", &x, &y, &buttons) >= 2) {
+    float x, y, at_x, at_y;
+    const int given = text ? std::sscanf(text, "%f %f %d %f %f", &x, &y, &buttons, &at_x, &at_y) : 0;
+    if (given >= 2) {
         s_testing = true;
-        s_test.x = x; s_test.y = y; s_test.left = buttons & 1; s_test.right = buttons & 2; s_test.there = true;
+        s_test.x = x; s_test.y = y; s_test.at_x = given == 5 ? at_x : x; s_test.at_y = given == 5 ? at_y : y; s_test.left = buttons & 1; s_test.right = buttons & 2; s_test.there = true;
     } else if (text && !std::strcmp(text, "off")) s_testing = false;
     std::snprintf(reply, (size_t)cap, "%d %d %x %x %d place %d %d", s_hand.x, s_hand.y, s_hand.from, screen_key(), s_hand.age, s_other.place, s_other.age);
     return 0;
@@ -337,5 +345,6 @@ struct Register {
 bool bof3_mouse_click(void) { return pointer().left; }
 
 void bof3_mouse_clicked() { s_clicked = SDL_GetTicks(); }
-void bof3_mouse_spent() { s_spent = true; }
+void bof3_mouse_spent() { s_spent = s_elsewhere = true; }
+void bof3_mouse_elsewhere() { s_elsewhere = true; }
 void bof3_mouse_wheel(int steps) { s_wheel = std::clamp(s_wheel + steps, -12, 12); }
