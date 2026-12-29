@@ -14,12 +14,7 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        string? game = null;
-        var rest = new List<string>();
-        for (var i = 0; i < args.Length; i++)
-            if (args[i] == "--game" && i + 1 < args.Length) game = args[++i];
-            else rest.Add(args[i]);
-        args = rest.ToArray();
+        args = RecompLauncherHome.Take(args, out var game);
         if (DirectPlay.IsRequested(args) && DirectPlay.Run(new LauncherController(new GameAdapter(gameFolder: game)), Console.Error) is { } exitCode) { Environment.ExitCode = exitCode; return; }
         if (LanguageTemplate.IsRequested(args)) { Environment.ExitCode = LanguageTemplate.Run(new GameAdapter(gameFolder: game), args, Console.Error); return; }
         // What the button Move the game does, without its question: tools/linux/check_start.sh uses it. The window then opens and

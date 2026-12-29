@@ -96,7 +96,7 @@ public static class ArchipelagoTools
     // ---------------------------------------------------------------- installing the world
 
     /// <summary>The world the release ships beside the game.</summary>
-    public static string WorldSource(string gameFolder) => Path.Combine(gameFolder, "archipelago", WorldFile);
+    public static string WorldSource(string gameFolder) => Path.Combine(RecompLauncherHome.Shipped(gameFolder), "archipelago", WorldFile);
 
     /// <summary>The world_version in an .apworld's archipelago.json, or null.</summary>
     public static string? WorldVersion(string apworld)

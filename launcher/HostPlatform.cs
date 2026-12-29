@@ -30,5 +30,6 @@ public static class HostPlatform
     public static bool Offers(LauncherTool tool) => !(Mobile && DesktopTools.Contains(tool.Id));
     /// <summary>options.json marks a row with "phone": false.</summary>
     public static bool Offers(OptionDefinition row, GameOptions options) =>
-        !Mobile || !(DesktopRows.Contains(row.Id) || row.Section == NativeConfig.KeysPage || options.Find(row.Id) is { Phone: false });
+        !(row.Id == GameAdapter.FolderId && RecompLauncherHome.Data is not null) &&     // RecompLauncher says where
+        (!Mobile || !(DesktopRows.Contains(row.Id) || row.Section == NativeConfig.KeysPage || options.Find(row.Id) is { Phone: false }));
 }

@@ -160,7 +160,7 @@ More in [docs/LINUX.md](docs/LINUX.md).
 
 **Android:** open `breathoffire3-x.y.z-android-arm64.apk` on the phone or tablet, and choose your disc in the app. [What to know first](#android), and more in [docs/ANDROID.md](docs/ANDROID.md).
 
-**RecompLauncher:** the download has the file [RecompLauncher](https://recomplauncher.com) needs, with most of the settings. Add the unzipped folder there as a build of your own.
+**RecompLauncher:** [RecompLauncher](https://recomplauncher.com) opens the Companion, with the disc you chose there and the saves you have. All settings are in the Companion and in the game.
 
 ## The original and this, at the same spot
 

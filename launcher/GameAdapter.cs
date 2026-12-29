@@ -14,6 +14,8 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
 {
     public const string GameId = "breath-of-fire-3";
     public const string FolderId = "game.folder", DiscId = "disc.path";
+    /// <summary>In the launcher's own file: what RecompLauncher gave as the disc when the player chose another one here.</summary>
+    private const string GivenDiscId = "disc.given";
     private const string DiscPage = "Disc";
     public static readonly ProfileDescriptor Original = new("original", "USA", "original");
     private static readonly string[] LauncherKeys = { FolderId, DiscId, PlayId, ArchipelagoTools.StoryItemsId, ArchipelagoTools.ProgressionId };
@@ -48,6 +50,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     internal static (string, string) Prepare(string? dataRoot, string? gameFolder)
     {
         var root = Path.GetFullPath(dataRoot ?? Environment.GetEnvironmentVariable("COMPANION_DATA_ROOT") ?? CompanionDataPaths.DesktopRoot());
+        if (gameFolder is null && RecompLauncherHome.Data is { } data) { Directory.CreateDirectory(data); return (root, data); }
         string? saved = null;
         try { saved = Text(new JsonSettingsStore(Path.Combine(Identity.ProfileDirectory(root, GameId, Original), "settings.json")).Read().Values, FolderId); }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException) { }
@@ -56,8 +59,15 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
 
     private static string? SavedDisc(string root)
     {
-        try { return Text(new JsonSettingsStore(Path.Combine(Identity.ProfileDirectory(root, GameId, Original), "settings.json")).Read().Values, DiscId); }
+        try { return DiscIn(new JsonSettingsStore(Path.Combine(Identity.ProfileDirectory(root, GameId, Original), "settings.json")).Read().Values); }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
+    /// <summary>The disc chosen here; else, and after a new choice there, the one chosen in RecompLauncher.</summary>
+    private static string? DiscIn(IReadOnlyDictionary<string, JsonElement> stored)
+    {
+        var own = Text(stored, DiscId);
+        return RecompLauncherHome.Data is null || RecompLauncherHome.Disc is not { Length: > 0 } given || own is { Length: > 0 } && File.Exists(own) && Text(stored, GivenDiscId) == given ? own : given;
     }
 
     /// <summary>The --game folder if given; else the folder this launcher sits in, or one above it, that holds the game;
@@ -72,7 +82,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     }
 
     public static bool HoldsGame(string? folder) =>
-        folder is { Length: > 0 } && Path.IsPathFullyQualified(folder) && File.Exists(Path.Combine(folder, GameProcess.Marker));
+        folder is { Length: > 0 } && Path.IsPathFullyQualified(folder) && File.Exists(Path.Combine(RecompLauncherHome.Shipped(folder), GameProcess.Marker));
     private static bool Usable(string? folder) => folder is { Length: > 0 } && Path.IsPathFullyQualified(folder) && Directory.Exists(folder);
 
     private static GameDefinition BuildDefinition(string root, string folder, GameOptions options, Hacks hacks)
@@ -138,11 +148,11 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     {
         var stored = base.ReadSettings(profile);
         var values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-        var folder = Text(stored.Values, FolderId) ?? StartupFolder;
+        var folder = RecompLauncherHome.Data is null ? Text(stored.Values, FolderId) ?? StartupFolder : StartupFolder;
         // A launcher inside a game folder runs that copy, also after an update or a move.
         if (HoldsGame(StartupFolder) && !HoldsGame(folder)) folder = StartupFolder;
         values[FolderId] = OptionValue.From(folder);
-        values[DiscId] = OptionValue.From(Text(stored.Values, DiscId) ?? "");
+        values[DiscId] = OptionValue.From(DiscIn(stored.Values) ?? "");
         FindPacks(folder);
         if (Usable(folder)) FollowDeadzone(profile, folder);
         foreach (var id in new[] { ArchipelagoTools.StoryItemsId, ArchipelagoTools.ProgressionId }) if (stored.Values.TryGetValue(id, out var kept)) values[id] = kept.Clone();
@@ -177,7 +187,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
 
     public override void ApplySettings(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values, string expectedRevision)
     {
-        values = TakeInPack(TakeIn(HostPlatform.Mobile ? DiscCheck.TakeInDisc(WithHidden(profile, values)) : values));
+        values = TakeInPack(TakeIn(HostPlatform.Mobile ? DiscCheck.TakeInDisc(WithHidden(profile, values)) : RecompLauncherHome.Data is null ? values : WithHidden(profile, values)));
         var errors = OptionValidation.Validate(Definition, values).Concat(ValidateCustom(profile, values)).ToArray();
         if (errors.Length > 0) throw new SettingsValidationException(errors);
         Directory.CreateDirectory(ProfileDirectory(profile));
@@ -190,8 +200,12 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         var json = stored.Values.ToDictionary(pair => pair.Key, pair => pair.Value.Clone(), StringComparer.Ordinal);
         foreach (var key in LauncherKeys.Where(values.ContainsKey))              // a phone lacks some of the rows
             // A value never chosen stays unsaved, so it keeps following the game folder.
-            if (!Same(values[key], current.Values[key])) json[key] = values[key].Clone();
-        var jsonChanged = json.Count != stored.Values.Count || json.Any(pair => !Same(stored.Values[pair.Key], pair.Value));
+            if (!Same(values[key], current.Values[key]))
+            {
+                json[key] = values[key].Clone();
+                if (key == DiscId && RecompLauncherHome.Data is not null && RecompLauncherHome.Disc is { } given) json[GivenDiscId] = OptionValue.From(given);
+            }
+        var jsonChanged = json.Count != stored.Values.Count || json.Any(pair => !stored.Values.TryGetValue(pair.Key, out var old) || !Same(old, pair.Value));
         void WriteJson() { if (jsonChanged) Store(profile).Write(json, stored.Revision); }
 
         var folder = Text(values, FolderId)!;
@@ -311,8 +325,12 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         var verdict = disc.Look(Text(values, DiscId));
         var arguments = new List<string> { "--no-launcher", "--disc", verdict.Mount!, "--data-dir", folder };
         var program = verdict.Country.ExeName;
-        if (!HostPlatform.Mobile && !File.Exists(Path.Combine(folder, program))) throw new InvalidOperationException(TrF($"{program} is missing from the game folder. Unpack the download again, over the folder you have: your saves and settings stay."));
-        if (!HostPlatform.Mobile) return new(Path.Combine(folder, program), folder, arguments, new Dictionary<string, string> { ["BOF3_LOG"] = "1" });
+        var programs = RecompLauncherHome.Shipped(folder);
+        if (!HostPlatform.Mobile && !File.Exists(Path.Combine(programs, program))) throw new InvalidOperationException(TrF($"{program} is missing from the game folder. Unpack the download again, over the folder you have: your saves and settings stay."));
+        var environment = new Dictionary<string, string> { ["BOF3_LOG"] = "1" };
+        // A controller used in RecompLauncher's overlay must not play the game behind it.
+        if (RecompLauncherHome.Data is not null) environment["SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"] = "0";
+        if (!HostPlatform.Mobile) return new(Path.Combine(programs, program), programs, arguments, environment);
         arguments.AddRange(new[] { "--log-file", Path.Combine(folder, "logs", "game.log") });
         return new(verdict.Country.PackageRoute, folder, arguments);
     }
@@ -336,6 +354,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     /// <summary>The game folder in the saved launcher settings (a new one is used once it is saved).</summary>
     public string CurrentFolder(ProfileDescriptor profile)
     {
+        if (RecompLauncherHome.Data is not null) return StartupFolder;
         try
         {
             var folder = Text(base.ReadSettings(profile).Values, FolderId) ?? StartupFolder;
@@ -375,7 +394,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
     public string ControllerConfigurationPath(ProfileDescriptor profile) => Path.Combine(DataRoot, GameId, "controllers.json");
     /// <summary>The guided setup for a controller SDL does not know, beside the game: src/bof3_options.cpp hands it to SDL before that starts.</summary>
     public string? GamepadMappingsPath(ProfileDescriptor profile) => CurrentFolder(profile) is { } folder && Usable(folder) ? Path.Combine(folder, NativeConfig.MappingsFile) : null;
-    public IEnumerable<string> Sdl3SearchDirectories => Usable(StartupFolder) ? new[] { StartupFolder } : Array.Empty<string>();
+    public IEnumerable<string> Sdl3SearchDirectories => Usable(StartupFolder) ? new[] { RecompLauncherHome.Shipped(StartupFolder) } : Array.Empty<string>();
     /// <summary>The 24% the game comes with (game.toml, [controller] deadzone).</summary>
     private const double GameDeadzone = 7849 / 32767.0;
     /// <summary>One stick deadzone; button maps can differ per controller.</summary>

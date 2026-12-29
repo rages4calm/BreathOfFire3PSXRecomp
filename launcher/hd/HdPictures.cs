@@ -25,7 +25,7 @@ public sealed class HdPictures
 
     public HdPictures(string gameFolder)
     {
-        upscaler = Path.Combine(gameFolder, "hd", "realesrgan-ncnn-vulkan" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+        upscaler = Path.Combine(RecompLauncherHome.Shipped(gameFolder), "hd", "realesrgan-ncnn-vulkan" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         folder = Path.Combine(gameFolder, FolderName);
         replacements = Path.Combine(folder, "replacements");
     }

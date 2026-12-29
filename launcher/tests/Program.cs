@@ -887,6 +887,49 @@ try
         finally { Environment.SetEnvironmentVariable(MoveGame.NoteVariable, null); }
     }
 
+    // ---- started by RecompLauncher: the player's files are in the folder it names, the programs beside the launcher
+    {
+        var install = NewGame("recomp-install");
+        var home = Path.Combine(install, "recompdata");
+        void Put(string name, byte[] bytes) { Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(home, name))!); File.WriteAllBytes(Path.Combine(home, name), bytes); }
+        var save = CardWithSave();
+        Put("saves/card1.mcd", save); Put("bof3.ini", "[comfort]\nrun = always\n"u8.ToArray()); Put("settings.toml", "settings_format = 2\n"u8.ToArray());
+        Directory.CreateDirectory(Path.Combine(install, "archipelago")); File.WriteAllText(Path.Combine(install, "archipelago", ArchipelagoTools.WorldFile), "x");
+        var (first, second, own) = (MadeUpDisc.Write(Path.Combine(root, "recomp-disc"), track), MadeUpDisc.Write(Path.Combine(root, "recomp-disc-2"), trackJapan), MadeUpDisc.Write(Path.Combine(root, "recomp-own"), track));
+        string? game = "x";
+        string[] Args(string disc) => RecompLauncherHome.Take(new[] { "--companion", "--launcher", "--disc", disc }, out game);
+        try
+        {
+            Check(Args(first).SequenceEqual(new[] { "--launcher" }) && game is null && RecompLauncherHome.Disc == first, "RecompLauncher's arguments");
+            RecompLauncherHome.Install = install;
+            Check(RecompLauncherHome.Data is null && RecompLauncherHome.Shipped(home) == home, "every other copy is as before");
+            RecompLauncherHome.Pretend = name => name switch { "RECOMPLAUNCHER" => "1", "RECOMPLAUNCHER_DATA" => home, _ => null };
+            GameAdapter Here() => new((home, home), GameOptions.Load(), toml, tomlJapan, tomlFrance, tomlGermany);
+            Check(GameAdapter.Prepare(home, null) == (home, home), "it opens on RecompLauncher's folder");
+            var adapter = Here();
+            // An older Companion's own file, copied in by the library, names a game and a disc somewhere else.
+            Directory.CreateDirectory(Path.GetDirectoryName(Directory.CreateDirectory(Identity.ProfileDirectory(home, GameAdapter.GameId, profile)).FullName)!);
+            new JsonSettingsStore(Path.Combine(Identity.ProfileDirectory(home, GameAdapter.GameId, profile), "settings.json")).Write(new Dictionary<string, JsonElement> { [GameAdapter.FolderId] = On(root), [GameAdapter.DiscId] = On(own) }, new JsonSettingsStore(Path.Combine(Identity.ProfileDirectory(home, GameAdapter.GameId, profile), "settings.json")).Read().Revision);
+            var values = adapter.ReadSettings(profile).Values;
+            Check(values[GameAdapter.DiscId].GetString() == first && values["comfort.run"].GetString() == "always" && adapter.CurrentFolder(profile) == home, "the disc and the settings from there");
+            Check(adapter.Definition.Options.All(row => row.Id != GameAdapter.FolderId), "no Game folder to choose");
+            Check(adapter.Tools.Single(tool => tool.Id == "card.1.export") is not null && adapter.Tools.Single(tool => tool.Id == "card.1.import").Description.Contains("MADE UP SAVE"), "the save is found");
+            void Set(string id, string value) { var now = adapter.ReadSettings(profile); var next = now.Values.Where(pair => pair.Key != GameAdapter.FolderId).ToDictionary(pair => pair.Key, pair => pair.Value); next[id] = On(value); adapter.ApplySettings(profile, next, now.Revision); }
+            Set("comfort.run", "fast");
+            Check(File.ReadAllText(Path.Combine(home, "bof3.ini")).Contains("run = fast") && !File.Exists(Path.Combine(install, "bof3.ini")), "settings are written there");
+            var ready = adapter.PendingCheck(profile, adapter.ReadSettings(profile).Values) is null; if (!ready) adapter.RunCheckAsync(profile, adapter.ReadSettings(profile).Values, null, default).GetAwaiter().GetResult();
+            var plan = adapter.BuildLaunchPlan(profile, adapter.ReadSettings(profile).Values, false);
+            Check(plan.Executable == Path.Combine(install, GameProcess.ExeName) && plan.Arguments.SequenceEqual(new[] { "--no-launcher", "--disc", first, "--data-dir", home }) && plan.Environment!["SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"] == "0", "the game starts with that disc and that folder");
+            Set(GameAdapter.DiscId, own);
+            Check(Here().ReadSettings(profile).Values[GameAdapter.DiscId].GetString() == own, "a disc chosen in the Companion stays");
+            Args(second);
+            Check(Here().ReadSettings(profile).Values[GameAdapter.DiscId].GetString() == second, "until another one is chosen in RecompLauncher");
+            Check(ArchipelagoTools.WorldSource(home) == Path.Combine(install, "archipelago", ArchipelagoTools.WorldFile), "what the release ships is beside the launcher");
+            Check(File.ReadAllBytes(Path.Combine(home, "saves", "card1.mcd")).SequenceEqual(save), "the save was not touched");
+        }
+        finally { RecompLauncherHome.Pretend = null; RecompLauncherHome.Install = AppContext.BaseDirectory; Args(""); }
+    }
+
     // ---- an update keeps everything the player made
     {
         var parent = Path.Combine(root, "installs");

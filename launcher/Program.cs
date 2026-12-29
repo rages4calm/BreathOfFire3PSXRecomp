@@ -6,12 +6,8 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        string? game = null;
-        var rest = new List<string>();
-        for (var i = 0; i < args.Length; i++)
-            if (args[i] == "--game" && i + 1 < args.Length) game = args[++i];
-            else rest.Add(args[i]);
+        var rest = RecompLauncherHome.Take(args, out var game);
         FileWindows.Use();
-        return CompanionApplication.Run(new GameAdapter(gameFolder: game), rest.ToArray());
+        return CompanionApplication.Run(new GameAdapter(gameFolder: game), rest);
     }
 }

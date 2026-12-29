@@ -194,7 +194,7 @@ public static class NativeConfig
     public static double Deadzone(string folder)
     {
         var settings = Toml(Load(folder, SettingsFile).Bytes);
-        var raw = Raw(settings, "p1_deadzone") ?? Raw(settings, "deadzone") ?? Raw(Toml(Load(folder, TitleFile).Bytes, TitleFile), "deadzone");
+        var raw = Raw(settings, "p1_deadzone") ?? Raw(settings, "deadzone") ?? Raw(Toml(Load(RecompLauncherHome.Shipped(folder), TitleFile).Bytes, TitleFile), "deadzone");
         return raw is { } known ? PsxRecompInput.FromRaw(known) : 0.10;
 
         // The game leaves out what is not a whole number from 0 to 32767.
