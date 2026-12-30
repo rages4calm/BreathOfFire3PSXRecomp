@@ -8,13 +8,16 @@
 #include "bof3_where.h"
 #include "bof3_smooth.h"
 #include "bof3_light.h"
+#include "bof3_memory.h"
 #include "bof3_plants.h"
 #include "func_override.h"
 #include "mod_plugins.h"
 #include "cpu_state.h"
+#include "pgxp.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <iterator>
 #include <vector>
 
@@ -34,7 +37,7 @@ constexpr uint32_t kThings[] = {us(0x80156000), us(0x8015642C), us(0x8015684C), 
                                 us(0x8015707C), us(0x80157358), us(0x80157644), us(0x801576A0), us(0x801579A8), us(0x80157CE4), us(0x8015864C)};
 constexpr uint32_t kDrawModel = us(0x8015AD00);        /* a solid thing: carts, barrels, machines */
 constexpr uint32_t kCamera = us(0x801492E8);           /* g_CameraMatrix */
-enum : uint64_t { MODEL = 7ull << 60, TILE = 1ull << 60, WALL_EAST = 2ull << 60, WALL_SOUTH = 3ull << 60, PIECE = 4ull << 60, OWN = 5ull << 60, LAID = 8ull << 60, PART = 6ull << 60, UPPER = PART | 1ull << 56 };
+enum : uint64_t { MODEL = 7ull << 60, TILE = 1ull << 60, WALL_EAST = 2ull << 60, WALL_SOUTH = 3ull << 60, PIECE = 4ull << 60, OWN = 5ull << 60, LAID = 8ull << 60, SWAYS = 9ull << 60, PART = 6ull << 60, UPPER = PART | 1ull << 56 };
 
 uint32_t s_record;                                     /* the thing of the map being drawn and its tile, 0 for an object */
 
@@ -130,12 +133,29 @@ bool writing(uint32_t from) {
 enum { FIELD = 2, MESSAGE = 4, BATTLE = 5, FISHING = 8 };
 bool moving(uint32_t mode) { return mode == FIELD || mode == MESSAGE || mode == BATTLE || mode == FISHING; }
 
+/* As the GTE works it out, in whole steps of the map beside the camera, but between the dots. */
+Bof3Place by_steps(const CPUState *cpu, int x, int y, int down) {
+    const int at[3] = {x, y, down};
+    double v[3];
+    for (uint32_t i = 0; i < 3; ++i) {
+        int64_t sum = 0;
+        for (uint32_t k = 0; k < 3; ++k) sum += (int64_t)(int16_t)psx_mod_read_half(kCamera + 6 * i + 2 * k) * at[k];
+        v[i] = (double)((int32_t)psx_mod_read_word(kCamera + 20 + 4 * i) + (sum >> 12));
+    }
+    if (v[2] < 1) return {0, 0, 0};
+    const double by = (cpu->gte_ctrl[26] & 0xFFFF) / v[2];
+    return {(int32_t)cpu->gte_ctrl[24] / 65536.0 + v[0] * by, (int32_t)cpu->gte_ctrl[25] / 65536.0 + v[1] * by, v[2]};
+}
+Bof3Foot s_plant_foot;                                 /* the plant being drawn, and how many pictures of it there were */
+uint32_t s_plant_picture, s_plant_part;
+
 /* Flat pictures of things that stand on the map: where they stand, for the light. */
 void stand(CPUState *cpu) {
     constexpr uint32_t kScratch = 0x1F800000;
     const uint32_t from = cpu->gpr[31];
     const bool actor = from >= kDrawSprite && from < kDrawSpriteEnd, sprite = from >= us(0x801579A8) && from < us(0x80157CE4), pair = from >= us(0x8015642C) && from < us(0x8015684C);
     if (!actor && !sprite && !pair) return;
+    if (!bof3_exact() && !(pair && bof3_plants_sway())) return;
     bof3_light_camera((int32_t)cpu->gte_ctrl[25] / 65536.0, (int)(cpu->gte_ctrl[26] & 0xFFFF));
     Bof3Foot foot;
     double rest_x = 0, rest_y = 0;
@@ -166,8 +186,66 @@ void stand(CPUState *cpu) {
             }
         }
     }
-    else foot = bof3_light_foot((int32_t)psx_mod_read_word(kScratch), (int32_t)psx_mod_read_word(kScratch + 4), (int32_t)psx_mod_read_word(kScratch + 8)), rest_x = bof3_plants_sway();      /* Area_DrawCellSpritePairs */
+    else {                                             /* Area_DrawCellSpritePairs: the cell, and the height of the top beside the corners */
+        const int x = (int32_t)psx_mod_read_word(kScratch), y = (int32_t)psx_mod_read_word(kScratch + 4), low = (int32_t)psx_mod_read_word(kScratch + 8), high = (int16_t)psx_mod_read_half(kScratch + 0x18);
+        foot = bof3_light_foot(x, y, low);
+        const Bof3Middle middle{by_steps(cpu, x, y, high), by_steps(cpu, x, y, low)};
+        const uint32_t packet = psx_mod_read_word(kCursor);
+        if (foot.y != s_plant_foot.y || foot.depth != s_plant_foot.depth || s_plant_picture != s_picture) s_plant_part = 0;
+        s_plant_foot = foot;
+        s_plant_picture = s_picture;
+        bof3_light_sprite(packet, foot, false, bof3_plants_sway(), 0, move, nullptr, SWAYS | (uint64_t)(s_plant_part++ & 15) << 24 | s_record, &middle);
+        return;
+    }
     bof3_light_sprite(psx_mod_read_word(kCursor), foot, actor, rest_x, rest_y, move, nullptr, name);
+}
+
+/* For the tests: BOF3_STAND_LOG names a file that gets, in every picture, the camera and the corners of everything that stands on
+ * the map, as they are drawn. So a program can ask whether anything changes its size or its foot moves (tools/robot/steady.py). */
+struct Stood { uint32_t at, from; int kind, x, y, place[3], tall; };
+std::vector<Stood> s_stood;
+int s_thing_kind = -1, s_thing_x, s_thing_y;
+uint32_t s_gte[3];                                     /* OFX, OFY, H */
+FILE *stand_log() {
+    static FILE *f = std::getenv("BOF3_STAND_LOG") ? std::fopen(std::getenv("BOF3_STAND_LOG"), "w") : nullptr;
+    return f;
+}
+void note_stood(const CPUState *cpu) {
+    if (s_thing_kind < 0) return;
+    const auto small = [](uint32_t at) { return (int)(int16_t)psx_mod_read_half(at); };
+    Stood s{psx_mod_read_word(kCursor), cpu->gpr[31], s_thing_kind, s_thing_x, s_thing_y, {}, 0};
+    const bool plant = s.from >= kPlant && s.from < us(0x8015684C);
+    for (uint32_t i = 0; i < 3; ++i) s.place[i] = plant ? (int32_t)psx_mod_read_word(0x1F800000 + 4 * i) : small(0x1F800014 + 2 * i);
+    if (plant) s.tall = s.place[2] - small(0x1F800014 + 16 + 4);
+    for (int i = 0; i < 3; ++i) s_gte[i] = cpu->gte_ctrl[24 + i];
+    s_stood.push_back(s);
+}
+void write_stood() {
+    FILE *f = stand_log();
+    if (!f || s_stood.empty()) return;
+    std::fprintf(f, "P %u %u", s_picture, psx_mod_read_half(kArea));
+    for (uint32_t i = 0; i < 9; ++i) std::fprintf(f, " %d", (int16_t)psx_mod_read_half(kCamera + 2 * i));
+    for (uint32_t i = 0; i < 3; ++i) std::fprintf(f, " %d", (int32_t)psx_mod_read_word(kCamera + 20 + 4 * i));
+    std::fprintf(f, " %d %d %u\n", (int32_t)s_gte[0], (int32_t)s_gte[1], s_gte[2] & 0xFFFF);
+    for (const Stood &s : s_stood) {
+        const uint32_t code = psx_mod_read_byte(s.at + 7);
+        std::fprintf(f, "T %x %x %d %d %d %d %d %d %d %x %x", s.at, s.from, s.kind, s.x, s.y, s.place[0], s.place[1], s.place[2], s.tall, code, psx_mod_read_word(s.at + 12));
+        uint32_t last = s.at;                           /* of a plant that is cut (lean_on_dots): its foot is in the last piece */
+        for (const uint32_t own = bof3_packet_memory() & 0xFFFFFF; s.tall && own;) {
+            const uint32_t next = psx_mod_read_word(last) & 0xFFFFFF;
+            if (next - own >= 40 * 12000 || (next - own) / 40 % 6000 < 5600) break;
+            last = 0x80000000u | next;
+        }
+        for (uint32_t i = 0; i < 4 && (code & 0xFC) == 0x2C; ++i) {
+            const uint32_t at = (i & 1 ? last : s.at) + 8 + 8 * i, word = psx_mod_read_word(at);
+            PGXPNativeWord known;
+            const bool exact = pgxp_active() && pgxp_native_capture_words(&at, &word, &known, 1) && known.word.valid && (known.word.flags & PGXP_F_VXY) == PGXP_F_VXY;
+            std::fprintf(f, " %d %d %d", exact, exact ? known.word.x16 : (int32_t)(word << 16), exact ? known.word.y16 : (int32_t)(word & 0xFFFF0000u));
+        }
+        std::fputc('\n', f);
+    }
+    std::fflush(f);
+    s_stood.clear();
 }
 
 struct { uint32_t tile, from; } s_laid = {~0u, 0};     /* the tile the next piece is laid onto, and where in the game's code that was asked */
@@ -177,7 +255,8 @@ int add_prim(CPUState *cpu) {
     /* the same function goes on with the piece right away; anybody else's piece is not laid there */
     const uint32_t laid = cpu->gpr[31] - s_laid.from < 0x800 ? s_laid.tile : ~0u;
     s_laid.tile = ~0u;
-    if (bof3_exact()) stand(cpu);
+    if (stand_log()) note_stood(cpu);
+    if (bof3_exact() || bof3_plants_sway()) stand(cpu);
     if (!psx_mod_draw_interpolation_active()) return 0;
     if (writing(cpu->gpr[31]) || !moving(psx_mod_read_half(kGameMode))) return 0;
     const uint32_t from = cpu->gpr[31], first = psx_mod_read_word(kCursor);
@@ -207,11 +286,14 @@ int add_prim(CPUState *cpu) {
 }
 
 int draw_thing(CPUState *cpu) {
-    if (!psx_mod_draw_interpolation_active()) return 0;
+    if (!stand_log() && !psx_mod_draw_interpolation_active()) return 0;
+    const int kind = s_thing_kind, x = s_thing_x, y = s_thing_y;
+    s_thing_kind = psx_mod_read_byte(cpu->gpr[4] + 3); s_thing_x = (int)cpu->gpr[5]; s_thing_y = (int)cpu->gpr[6];
     const uint32_t before = s_record;                  /* one of these can call another */
     s_record = ((cpu->gpr[4] >> 2) * 31 + cpu->gpr[5] * 0x10001 + cpu->gpr[6] * 0x4F1B) & 0xFFFFFF;
     func_override_call_original(cpu);
     s_record = before;
+    s_thing_kind = kind; s_thing_x = x; s_thing_y = y;
     return 1;
 }
 
@@ -278,6 +360,8 @@ void bof3_smooth_moved(uint32_t first, uint32_t end, const Bof3Move &by) {
 #endif
 }
 void bof3_smooth_forget(uint32_t buffer) { s_own[buffer & 1].clear(); }
+
+void bof3_smooth_drawn() { write_stood(); }
 
 /* From bof3_picture.cpp, at every DrawOTag, before the list is sent. */
 void bof3_smooth_list() {

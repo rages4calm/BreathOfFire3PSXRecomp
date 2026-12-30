@@ -564,6 +564,7 @@ int widen_list(CPUState *cpu) {
     bof3_smooth_list();
     bof3_seams_list(cpu->gpr[4]);
     bof3_light_list(map_on_screen());
+    bof3_smooth_drawn();
     const int32_t wide = psx_mod_widescreen_view_x_margin();
     if (wide <= 0 || !map_on_screen()) return 0;
     auto x = [](uint32_t at) { return (int32_t)(int16_t)psx_mod_read_half(at); };

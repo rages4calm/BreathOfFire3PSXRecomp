@@ -13,7 +13,6 @@
 #include <cmath>
 #include <cstring>
 #include <iterator>
-#include <utility>
 
 namespace {
 constexpr uint32_t kDraw = us(0x8015642C), kDrawEnd = us(0x8015684C), kThreeCorners = us(0x801794F8), kFourCorners = us(0x80179588);
@@ -23,7 +22,7 @@ constexpr uint32_t kCell = 0x1F800000, kVectors = 0x1F800014;      /* scratchpad
 bool s_new, s_wind;
 int s_kind = -1;                                       /* the plant being drawn, 0 to 8 */
 unsigned s_time;                                       /* pictures */
-double s_right[2], s_sway, s_lean;                     /* to the right on the screen, on the map; how far the top is from its place, as a corner for the GTE or for later */
+double s_right[2], s_lean;                             /* to the right on the screen, on the map; how far the top is from its place */
 
 int half(uint32_t at) { return (int16_t)psx_mod_read_half(at); }
 
@@ -52,31 +51,24 @@ void put(int corner, double x, double y) {
     psx_mod_write_half(kVectors + 8 * (uint32_t)corner + 2, (uint16_t)(int16_t)std::lround(y));
 }
 
-/* The middle of the plant, top and foot. */
+/* The middle of the plant, top and foot. How far the wind moves the top is only worked out here. The corners go to the GTE as whole
+ * steps on the map and come back as whole dots, each by itself: a top moved there jerks, and the plant grows and shrinks with it. So all
+ * upper corners are moved together, on the screen, before the list is sent (bof3_light.cpp). */
 int three(CPUState *cpu) {
     if (s_kind < 0 || cpu->gpr[31] < kDraw || cpu->gpr[31] >= kDrawEnd) return 0;
     camera(cpu);
-    const int x = half(kCell), y = half(kCell + 4);
     const uint32_t area = psx_mod_read_half(kArea);
-    s_sway = s_wind && bof3_open_air(area) && !stiff(area, s_kind) ? sway(x, y, half(kHeights + 2 * (uint32_t)s_kind)) : 0;
-    /* The corners go to the GTE as whole steps on the map, and a top that sways through those jerks. With exact places, the
-     * corners are written once more before the list is sent (bof3_light.cpp), and take the sway there, as fine as it is. */
-    s_lean = 0;
-    if (bof3_exact()) std::swap(s_lean, s_sway);
-    if (s_sway) put(2, x + s_right[0] * s_sway, y + s_right[1] * s_sway);
+    s_lean = s_wind && bof3_open_air(area) && !stiff(area, s_kind) ? sway(half(kCell), half(kCell + 4), half(kHeights + 2 * (uint32_t)s_kind)) : 0;
     return 0;
 }
 
-/* The four outer corners of one of the crossing pictures. */
+/* The four outer corners of one of the crossing pictures: the only one of a new plant looks at the camera. */
 int four(CPUState *cpu) {
-    if (s_kind < 0 || cpu->gpr[31] < kDraw || cpu->gpr[31] >= kDrawEnd) return 0;
+    if (!s_new || s_kind < 0 || cpu->gpr[31] < kDraw || cpu->gpr[31] >= kDrawEnd) return 0;
     const uint32_t mine = 12 * (uint32_t)s_kind;
     for (int i = 0; i < 4; ++i) {
-        const double by = i & 1 ? 0 : s_sway;
-        if (s_new) {
-            const double wide = std::hypot(half(kCornerX + mine), half(kCornerY + mine)) * (i < 2 ? BOF3_PLANT_FIRST : -BOF3_PLANT_FIRST);
-            put(i, half(kCell) + s_right[0] * (wide + by), half(kCell + 4) + s_right[1] * (wide + by));
-        } else if (by) put(i, half(kVectors + 8 * (uint32_t)i) + s_right[0] * by, half(kVectors + 8 * (uint32_t)i + 2) + s_right[1] * by);
+        const double wide = std::hypot(half(kCornerX + mine), half(kCornerY + mine)) * (i < 2 ? BOF3_PLANT_FIRST : -BOF3_PLANT_FIRST);
+        put(i, half(kCell) + s_right[0] * wide, half(kCell + 4) + s_right[1] * wide);
     }
     return 0;
 }

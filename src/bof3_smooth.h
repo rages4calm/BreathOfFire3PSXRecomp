@@ -3,6 +3,7 @@
 
 /* Before a list is sent: names what is in it (see bof3_smooth.cpp). */
 void bof3_smooth_list();
+void bof3_smooth_drawn();                                  /* after all changes to the list: the log for the tests */
 
 /* A packet that stays in the lists of one of the two pictures until that picture's tiles are drawn anew, and its name. */
 enum { kSmoothOwn, kSmoothTile, kSmoothSouth, kSmoothEast };      /* name: one of these << 16 | y << 8 | x. A tile of the map and its walls
