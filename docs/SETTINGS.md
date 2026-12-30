@@ -82,7 +82,7 @@ nearly always the original. **¹** only with the American disc: it needs that di
 | Bag in order | **Off** · On | Sorts the bag whenever the menu, a shop or a battle opens: weapons and armour strongest first, the rest by kind. |
 | Masters | **Visit them** · From the menu | From the menu adds a page to the settings menu in the game, where anyone can study with a master you have met and learn what they teach. |
 | New lessons | **Say nothing** · Tell me | Says so when someone has studied long enough for the next lesson from their master. |
-| Things left to find | **Say nothing** · Where it closes for good · On every map | Counts the chests, bags and cupboards you have not emptied, and warns before the one Flower Jewel is sold. |
+| Things left to find | **Say nothing** · Where it closes for good · On every map | Counts the chests, bags, cupboards and dragon genes you have not found yet, and warns before the one Flower Jewel is sold. |
 
 ## Cheats
 

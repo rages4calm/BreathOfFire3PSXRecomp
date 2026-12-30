@@ -214,14 +214,14 @@ std::vector<Bof3GuideRow> bof3_guide_rows(int list) {
     if (list == PLACES)
         for (const int area : been) {
             const Bof3MapText t = bof3_map_text(area);
-            const int all = t.chests.all + t.bags.all + t.cupboards.all + t.spots.all, had = t.chests.had + t.bags.had + t.cupboards.had + t.spots.had;
+            const int all = t.chests.all + t.bags.all + t.cupboards.all + t.spots.all + t.genes.all + t.others.all, had = t.chests.had + t.bags.had + t.cupboards.had + t.spots.had + t.genes.had + t.others.had;
             rows.push_back({t.name, !all ? "" : had == all ? "all found" : std::to_string(all - had) + " left", "Shows its map.", true, kGuidePlace + area});
         }
     if (list != FIRST) return rows;
     const int left = bof3_things_left();
     rows.push_back({"What to do next", "", bof3_guide_next()});
     if (!soon.empty()) rows.push_back({"Before it is gone", std::to_string(soon.size()), "Things you can lose for good at this point of the story.", true, CLOSING});
-    if (left >= 0) rows.push_back({"Things left on this map", left ? std::to_string(left) : "none", "Chests, bags and cupboards you have not emptied yet."});
+    if (left >= 0) rows.push_back({"Things left on this map", left ? std::to_string(left) : "none", "Chests, bags, cupboards and dragon genes you have not found yet."});
     if (!been.empty()) rows.push_back({"Places you have been", std::to_string(been.size()), "Their maps, and where chests, bags and cupboards are still left. The place you are in is on the page Map.", true, PLACES});
     rows.push_back({"Dragon genes", of(genes, (int)std::size(kGenePlaces)), "Where they lie. No gene can be missed for good.", true, GENES});
     rows.push_back({"Masters", of(masters, (int)std::size(kMasterPlaces)), "Where they live and what they ask for.", true, MASTERS});
