@@ -29,7 +29,7 @@ USA_TEXT, USA_TEXT_END, THERE_TEXT = 0x8014AA0C, 0x8017F42C, 0x8014AA0C         
 # Two programs of the game can lie at the same address, at different times. Which one our source means, where the start
 # of a function does not tell already.
 MEANT = {**dict.fromkeys((0x801CEECC, 0x801CFBD8, 0x801D4ADC), "logo"), 0x801D4088: "ETC/SISYOU.EMI", 0x801DA028: "ETC/SHISU.EMI", 0x801F58C0: "AREA075.EMI",
-         **dict.fromkeys((0x801F4DFC, 0x801F4E00, 0x801F4E04, 0x801F4E08, 0x801F38E4), "AREA068.EMI"), 0x801F2E04: "AREA091.EMI", 0x801F6138: "AREA189.EMI", **dict.fromkeys((0x801EEC90, 0x801EF508), "MAGIC065.EMI"), **dict.fromkeys((0x801EECDC, 0x801EF078), "MAGIC216.EMI"), 0x801D1E8C: "BATTLE/BATTLE.EMI",
+         **dict.fromkeys((0x801F4DFC, 0x801F4E00, 0x801F4E04, 0x801F4E08, 0x801F38E4), "AREA068.EMI"), 0x801F2E04: "AREA091.EMI", 0x801F6138: "AREA189.EMI", **dict.fromkeys((0x801EEC90, 0x801EF508), "MAGIC065.EMI"), **dict.fromkeys((0x801EEC28, 0x801F0A98), "MAGIC003.EMI"), **dict.fromkeys((0x801EECDC, 0x801EF078), "MAGIC216.EMI"), 0x801D1E8C: "BATTLE/BATTLE.EMI",
          **dict.fromkeys((0x801E206C, 0x801E2408, 0x801EB4D8, 0x801EB4DC, 0x801EB4E8, 0x801EB4F0, 0x801EB550, 0x801EB5B0, 0x801EB630), "BATTLE/BATTLE.EMI")}
 # What the code does not tell, by hand.
 # japan: the tables of things to carry. A name takes 8 bytes there and not 12, so each record is 4 shorter. 92 items of 14 and

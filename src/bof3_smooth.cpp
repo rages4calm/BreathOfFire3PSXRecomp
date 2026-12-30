@@ -173,6 +173,7 @@ void stand(CPUState *cpu) {
 struct { uint32_t tile, from; } s_laid = {~0u, 0};     /* the tile the next piece is laid onto, and where in the game's code that was asked */
 
 int add_prim(CPUState *cpu) {
+    bof3_window_packet(psx_mod_read_word(kCursor));
     /* the same function goes on with the piece right away; anybody else's piece is not laid there */
     const uint32_t laid = cpu->gpr[31] - s_laid.from < 0x800 ? s_laid.tile : ~0u;
     s_laid.tile = ~0u;

@@ -1,5 +1,10 @@
 # Changes in each version
 
+## 1.2.3
+
+- **Battles in a wide picture: no more flicker while you choose a target** ([#38](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/38), thanks fiasse1). With Heal, Purify, Remedy, a Healing Herb and others, the closed list could stay or flicker at the right edge. The part that moves windows out of a wide picture lost its place among the game's drawing commands. Now and then it even bent the link from one command to the next, so the drawing went on in the wrong place: that explains the striped ground, and very likely the crash in the same report. It happened on Windows, Linux and Android, in every picture wider than 4:3.
+- **Android: Super Combo shows all four buttons.** While it asks for them, the touch buttons carry the PlayStation's signs, circle included, which was missing in battles. For those signs all the time: gear button, **Touch controls**, **Labels**, **PlayStation**.
+
 ## 1.2.2
 
 - **RecompLauncher opens the Companion now**, not the game by itself, so every page and every setting is there too. It takes the disc you chose in RecompLauncher and the saves and settings you have there. On Windows it needs the free .NET 8 Desktop Runtime, as the Companion always does; Windows offers the download if it is missing. Updates still come from RecompLauncher.

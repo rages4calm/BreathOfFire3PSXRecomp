@@ -10,6 +10,7 @@
 #include "bof3_where.h"
 #include "bof3_options.h"
 #include "bof3_touch.h"
+#include "func_override.h"
 #include "host_overlay.h"
 #include "mod_plugins.h"
 #include "psx_sdl.h"
@@ -37,6 +38,14 @@ std::atomic<uint32_t> s_pressed{0}, s_tapped{0};        /* now, and since the ga
 std::atomic<int> s_state{UNKNOWN}, s_run{1}, s_below{0};
 std::atomic<Uint64> s_seen{0};                          /* when the game last read its controller */
 
+/* Super Combo, the attack that asks for one of the four signs after the other: BMagic_SuperComboUpdate(), once for every step of it. */
+constexpr uint32_t kCombo = us(0x801EEC28), kComboSigns = us(0x801F0A98);
+int s_combo = 0;
+int combo(CPUState *) {
+    if (psx_mod_read_word(kComboSigns) == 0x80104020u) s_combo = 3;         /* circle, cross, triangle, square: other magic can lie here too */
+    return 0;
+}
+
 /* The PlayStation's button for a job; `usual` before the game has made its list. */
 uint32_t button(int job, uint32_t usual) {
     const uint32_t mask = psx_mod_read_half(kMasks + 2 * job);
@@ -52,7 +61,9 @@ uint32_t bof3_touch_pad(void) {
     const int mode = psx_mod_read_half(kGameMode);
     const bool title = psx_mod_read_byte(kChapter) == kTitleChapter;
     const bool walking = !title && (mode == 2 || mode == 6);
-    const int state = title ? UNKNOWN : walking ? (psx_mod_read_byte(kAreaFlags) & kWorldMap ? WORLD : FIELD)
+    const bool signs = mode == 5 && s_combo > 0;                    /* all four buttons, each with its sign, and each sends just that */
+    if (s_combo > 0) --s_combo;
+    const int state = title || signs ? UNKNOWN : walking ? (psx_mod_read_byte(kAreaFlags) & kWorldMap ? WORLD : FIELD)
                     : mode == 4 ? DIALOGUE : mode == 3 || mode == 7 || mode == 9 ? IN_MENU : mode == 5 ? BATTLE : UNKNOWN;
     s_state = state;
     s_run = !std::strcmp(bof3_option_get("comfort.run"), "button") ? 1 : 2;
@@ -60,6 +71,7 @@ uint32_t bof3_touch_pad(void) {
     bof3_speed_step();
     const uint32_t tapped = s_tapped.exchange(0), t = s_pressed | (now - before < 250 ? tapped : 0);     /* not one from before a movie */
     if (!t) return 0;
+    if (signs) return (t & A ? 1u << 6 : 0) | (t & B ? 1u << 4 : 0) | (t & X ? 1u << 7 : 0) | (t & Y ? 1u << 5 : 0);
     uint32_t out = 0;
     const auto job = [&](uint32_t pressed, int walk, int menu, uint32_t usual) {
         if (t & pressed) out |= walking ? button(walk, usual) : menu >= 0 ? button(menu, usual) : usual;
@@ -108,7 +120,10 @@ int command(const char *text, char *reply, int cap) {
     return 0;
 }
 struct Register {
-    Register() { psx_mod_register_command("bof3.touch", command); }
+    Register() {
+        psx_mod_register_command("bof3.touch", command);
+        func_override_add("bof3.touch.combo", kCombo, combo, FO_CREDIT_SELF);
+    }
 } s_register;
 }  // namespace
 

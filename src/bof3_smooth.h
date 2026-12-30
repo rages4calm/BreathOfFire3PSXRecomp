@@ -16,3 +16,5 @@ void bof3_smooth_laid(uint32_t tile, uint32_t from);       /* from: where in the
 /* These packets belong to a character that came this far since the last picture. */
 struct Bof3Move { double x, y, depth; };
 void bof3_smooth_moved(uint32_t first, uint32_t end, const Bof3Move &by);
+/* bof3_picture.cpp: the game hands over this packet. */
+void bof3_window_packet(uint32_t at);

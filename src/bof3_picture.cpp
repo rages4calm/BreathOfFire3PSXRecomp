@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 
 #include "bof3_plants.h"
 #include "bof3_where.h"
@@ -564,10 +565,15 @@ int draw_list(CPUState *cpu) {
 constexpr uint32_t kPanels = us(0x80158C80), kPanelTasks = us(0x80148330), kPanelNow = us(0x80148648), kPanelLayer = us(0x8014864C);
 constexpr uint32_t kPanelHandlers = us(0x80149B0C), kPacketCursor = us(0x8014598C), kPanelSize = 0x24, kPanelCount = 22;
 
-/* Every corner of the packets from first to end, by a visitor (address of its x, width to its right). A packet can hold
- * several commands: a letter is often a change of mode with the sprite behind it. */
-template <class Visit> void corners(uint32_t first, uint32_t end, Visit visit) {
-    for (uint32_t at = first; at < end;) {
+/* The packets of the window being drawn. They do not lie one right behind the other: before the ground of a window the game keeps a
+ * rectangle in the same memory. So each is noted when the game hands it over. */
+std::vector<uint32_t> s_window;
+bool s_in_window = false;
+
+/* Every corner of those packets, by a visitor (address of its x, width to its right). A packet can hold several commands: a letter is
+ * often a change of mode with the sprite behind it. */
+template <class Visit> void corners(Visit visit) {
+    for (const uint32_t at : s_window) {
         const uint32_t next = at + 4 + (psx_mod_read_word(at) >> 24) * 4;
         for (uint32_t c = at + 4; c < next;) {
             const uint32_t kind = psx_mod_read_byte(c + 3);
@@ -589,7 +595,6 @@ template <class Visit> void corners(uint32_t first, uint32_t end, Visit visit) {
                 c = more + (size == 0 ? 4 : 0);
             } else c += 4;
         }
-        at = next;
     }
 }
 
@@ -600,19 +605,21 @@ int draw_panels(CPUState *cpu) {
         for (uint32_t i = 0, task = kPanelTasks; i < kPanelCount; ++i, task += kPanelSize) {
             if (!psx_mod_read_byte(task) || psx_mod_read_byte(task + 15) != layer) continue;
             psx_mod_write_word(kPanelNow, task);
-            const uint32_t first = psx_mod_read_word(kPacketCursor);
+            s_window.clear();
+            s_in_window = true;
             psx_mod_call_guest(cpu, psx_mod_read_word(kPanelHandlers + 4 * psx_mod_read_byte(task + 1)), kPanels + 0xDC, 0, 0, 0, 0);
-            const uint32_t end = psx_mod_read_word(kPacketCursor);
-            if (end <= first || end - first > 0x9000) continue;
+            s_in_window = false;
+            const uint32_t end = psx_mod_read_word(kPacketCursor);       /* with its memory full the game leaves a packet out */
+            while (!s_window.empty() && s_window.back() >= end) s_window.pop_back();
             int32_t left = 0x7FFF, right = -0x7FFF;
-            corners(first, end, [&](uint32_t at, int32_t width) {
+            corners([&](uint32_t at, int32_t width) {
                 const int32_t x = (int16_t)psx_mod_read_half(at);
                 left = std::min(left, x);
                 right = std::max(right, x + width);
             });
             if (left > right || (left < 320 && right > 0)) continue;
             const int32_t by = left >= 320 ? wide : -wide;
-            corners(first, end, [&](uint32_t at, int32_t) { psx_mod_write_half(at, (uint16_t)(psx_mod_read_half(at) + by)); });
+            corners([&](uint32_t at, int32_t) { psx_mod_write_half(at, (uint16_t)(psx_mod_read_half(at) + by)); });
         }
     return 1;
 }
@@ -631,5 +638,8 @@ struct Register {
 
 }  // namespace
 
+void bof3_window_packet(uint32_t at) {
+    if (s_in_window && (s_window.empty() || s_window.back() != at)) s_window.push_back(at);
+}
 Bof3TileTexture bof3_tile_texture(uint32_t part) { return texture_of(part); }
 bool bof3_unmade_tile(uint32_t part) { return (part & ~0x40000000u) == 0x01800000; }
