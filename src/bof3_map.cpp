@@ -1,5 +1,5 @@
 /* The map of the Field Guide. It watches where the party walks and remembers what could be seen from there: the
- * game's own tiles, walls and things of every cell that was on the screen, doors, chests, sacks and hiding places. Whether a chest
+ * game's own tiles, walls and things of every cell that was on the screen, doors and what there is to find. Whether a chest
  * is open is read from the game itself.
  *
  * Every playthrough has a folder of its own in saves/maps, named by a number in bytes of the save that the game never
@@ -21,6 +21,7 @@
 #include <fstream>
 #include <chrono>
 #include <cstdlib>
+#include <iterator>
 #include <mutex>
 #include <zlib.h>
 
@@ -30,12 +31,12 @@ namespace {
 constexpr uint32_t kGameMode = us(0x80143B90), kRequest = us(0x80143BB0), kArea = us(0x80143F00), kWorldMap = us(0x80143F02);
 constexpr uint32_t kCodes = us(0x8014931C), kMap = us(0x80104000);                  /* g_AreaMapBundle: width and height come first */
 constexpr uint32_t kLeader = us(0x80145E90), kX = kLeader + 0x36, kY = kLeader + 0x3A;
-constexpr uint32_t kMaps = us(0x8017F974), kExits = 0x20, kRuns = 0x2C, kLastExit = 0x30, kLastRun = 0x31;
-constexpr uint32_t kSave = us(0x801448D8), kSpotFlags = kSave + 0x6EC, kChestFlags = kSave + 0x72C, kRyuLevel = kSave + 0x90 + 6;
-constexpr int FIELD = 2, kAreas = 200, kAlways = 0xFF, kNowhere = 0xFFFF;
+constexpr uint32_t kMaps = us(0x8017F974), kExits = 0x20, kExitLists = 0x24, kExitCounts = 0x28, kLastExit = 0x30;
+constexpr uint32_t kSave = us(0x801448D8), kStory = kSave + 0x5B0, kRyuLevel = kSave + 0x90 + 6;
+constexpr int FIELD = 2, kAreas = 200, kNowhere = 0xFFFF;
 
-struct Door { uint8_t x, y; uint16_t to; uint8_t to_x, to_y; };
-struct Thing { uint8_t x, y, flag, kind; bool open() const { return kind != BOF3_UNSEEN; } };       /* open: in plain sight */
+struct Door { uint8_t x, y; uint16_t to; uint8_t to_x, to_y; bool operator==(const Door &) const = default; };
+struct Thing { uint8_t x, y; uint16_t flag; uint8_t kind; bool operator==(const Thing &) const = default; bool open() const { return kind != BOF3_UNSEEN; } };       /* open: in plain sight */
 struct Place {
     int area = -1, w = 0, h = 0;
     bool world = false, changed = false;
@@ -59,7 +60,7 @@ Frame s_frame;                                         /* the part of it that is
 int s_chosen = -1, s_x = -1, s_y = -1, s_still = 0, s_since = 0;
 
 bool bit(uint32_t at, int n) { return psx_mod_read_byte(at + n / 8) >> (n % 8) & 1; }
-bool taken(const Thing &t) { return bit(t.kind == BOF3_CUPBOARD ? kChestFlags : kSpotFlags, t.flag); }
+bool taken(const Thing &t) { return bof3_thing_taken((Bof3Kind)t.kind, t.flag); }
 
 /* --- files --------------------------------------------------------------------------------------------------------- */
 std::filesystem::path file_of(uint32_t game, int area) {
@@ -73,11 +74,13 @@ void write_place(Place &p) {
     std::string raw;
     const auto put = [&raw](unsigned v) { raw += (char)(v & 255); raw += (char)(v >> 8 & 255); };
     const auto bytes = [&raw](const void *at, size_t n) { raw.append(static_cast<const char *>(at), n); };
-    put((unsigned)p.w); put((unsigned)p.h); put(p.world); put((unsigned)p.doors.size()); put((unsigned)p.things.size());
+    std::vector<Thing> things;                         /* without what will lie somewhere else at the next visit */
+    std::copy_if(p.things.begin(), p.things.end(), std::back_inserter(things), [](const Thing &t) { return t.flag != kBof3Again || t.kind == BOF3_CUPBOARD; });
+    put((unsigned)p.w); put((unsigned)p.h); put(p.world); put((unsigned)p.doors.size()); put((unsigned)things.size());
     put((unsigned)p.scene.textures.size()); put((unsigned)p.scene.pieces.size() & 0xFFFF); put((unsigned)p.scene.pieces.size() >> 16);
     bytes(p.seen.data(), p.seen.size());
     for (const Door &d : p.doors) { put(d.x | d.y << 8); put(d.to); put(d.to_x | d.to_y << 8); }
-    for (const Thing &t : p.things) { put(t.x | t.y << 8); put(t.flag | t.kind << 8); }
+    for (const Thing &t : things) { put(t.x | t.y << 8); put((t.flag & 0xFF) | (t.kind & 7) << 8 | (t.flag >> 8) << 11); }
     for (const Bof3Texture &t : p.scene.textures) { put(t.w | t.h << 8); bytes(t.px.data(), t.px.size() * 2); }
     bytes(p.scene.pieces.data(), p.scene.pieces.size() * sizeof(Bof3Piece));
     uLongf size = compressBound((uLong)raw.size());
@@ -113,7 +116,7 @@ bool read_place(Place &p, int area) {
     p.seen.resize((size_t)(p.w * p.h));
     bytes(p.seen.data(), p.seen.size());
     for (unsigned i = 0; i < doors && whole; ++i) { const unsigned a = get(), b = get(), c = get(); p.doors.push_back({(uint8_t)a, (uint8_t)(a >> 8), (uint16_t)b, (uint8_t)c, (uint8_t)(c >> 8)}); }
-    for (unsigned i = 0; i < things && whole; ++i) { const unsigned a = get(), b = get(); p.things.push_back({(uint8_t)a, (uint8_t)(a >> 8), (uint8_t)b, (uint8_t)(b >> 8)}); }
+    for (unsigned i = 0; i < things && whole; ++i) { const unsigned a = get(), b = get(); p.things.push_back({(uint8_t)a, (uint8_t)(a >> 8), (uint16_t)((b & 0xFF) | (b >> 11) << 8), (uint8_t)(b >> 8 & 7)}); }
     for (unsigned i = 0; i < textures && whole; ++i) {
         const unsigned a = get();
         Bof3Texture t; t.w = (uint8_t)a; t.h = (uint8_t)(a >> 8); t.px.resize((size_t)t.w * t.h);
@@ -155,6 +158,8 @@ void enter(int area) {
     }
     s_here.area = area;
     s_here.world = psx_mod_read_byte(kWorldMap) & 1;
+    const auto doors = std::move(s_here.doors);
+    const auto things = std::move(s_here.things);
     s_here.doors.clear(); s_here.things.clear();
     s_been.set((size_t)area);
     const uint32_t record = pointer(kMaps + 4 * (uint32_t)area);
@@ -170,20 +175,18 @@ void enter(int area) {
                 const int fx = x + (tall ? side : 0), fy = y + (tall ? 0 : side);
                 if (codes && fx >= 0 && fy >= 0 && fx < w && fy < h && (psx_mod_read_byte(codes + (uint32_t)(fy * w + fx)) & 0xF0) == 0xC0) { x = fx; y = fy; break; }
             }
-            const Door d{(uint8_t)x, (uint8_t)y, psx_mod_read_half(at + 2), psx_mod_read_byte(at + 5), psx_mod_read_byte(at + 7)};
+            Door d{(uint8_t)x, (uint8_t)y, psx_mod_read_half(at + 2), psx_mod_read_byte(at + 5), psx_mod_read_byte(at + 7)};
+            if (const int list = psx_mod_read_half(at + 4); d.to == kNowhere) {      /* leads somewhere else as the story goes on: Area_RequestLinkAtCell */
+                const uint32_t counts = pointer(record + kExitCounts), lists = pointer(record + kExitLists);
+                uint32_t row = lists ? pointer(lists + 4 * (uint32_t)list) : 0;
+                for (int n = counts && row ? psx_mod_read_byte(counts + (uint32_t)list) : 0; n > 0 && !bit(kStory + 8u * psx_mod_read_byte(row + 7), psx_mod_read_byte(row + 8)); --n) row += 10;
+                if (row) { d.to = psx_mod_read_half(row); d.to_x = psx_mod_read_byte(row + 3); d.to_y = psx_mod_read_byte(row + 5); }
+            }
             if (std::none_of(s_here.doors.begin(), s_here.doors.end(), [&](const Door &o) { return o.x == d.x && o.y == d.y; })) s_here.doors.push_back(d);
         }
-    bool had[256] = {};
-    if (const uint32_t rows = s_here.world ? 0 : pointer(record + kRuns))
-        for (int i = 0, last = (int8_t)psx_mod_read_byte(record + kLastRun); i <= last; ++i) {      /* as in bof3_notices.cpp */
-            const uint32_t at = rows + 8 * (uint32_t)i;
-            const int flag = psx_mod_read_byte(at + 4), item = psx_mod_read_byte(at + 5), kind = psx_mod_read_byte(at + 6);
-            if (item & 0x80 || !(flag | item | kind) || flag == kAlways || had[flag]) continue;
-            had[flag] = true;
-            s_here.things.push_back({psx_mod_read_byte(at), psx_mod_read_byte(at + 1), (uint8_t)flag, BOF3_CUPBOARD});
-        }
     if (!s_here.world)
-        for (const Bof3Spot &s : bof3_spots()) s_here.things.push_back({(uint8_t)s.x, (uint8_t)s.y, (uint8_t)s.flag, s.kind});
+        for (const Bof3Spot &s : bof3_things()) s_here.things.push_back({(uint8_t)s.x, (uint8_t)s.y, (uint16_t)s.flag, s.kind});
+    s_here.changed = s_here.changed || s_here.doors != doors || s_here.things != things;
 }
 
 #if !defined(PSX_NO_DEBUG_TOOLS)
@@ -232,25 +235,29 @@ bool seen(const Place &p, int x, int y) { return x >= 0 && y >= 0 && x < p.w && 
 
 /* Places without a chest, which the randomizer does not name. */
 const Bof3Map kMoreNames[] = {
+    /* the randomizer calls these otherwise (its names stay as they are, Archipelago games know them) */
+    {6, "Cedar Woods"}, {36, "Yraall Region: the house with the portal"}, {71, "Mount Boumore: the eastern side"}, {99, "Mount Boumore: the quarry side"},
+    {100, "Rhapala Region: the hut by the sea"}, {104, "The shallows before the Legendary Mariner"}, {147, "Caer Xhan: the entrance"},
+    {157, "Station Myria: the way to the sample rooms"}, {170, "Station Myria: HE Shells"},
     {2, "Dauna Mine: the miners"}, {7, "McNeil Village, the beginning"}, {8, "Bunyan's house, the beginning"}, {9, "Cedar Woods, the beginning"},
     {10, "Rei's house, the beginning"}, {11, "Cedar Woods: Balio and Sunder"}, {12, "Rei's house, burnt down"}, {13, "The farm"}, {14, "The farm, the beginning"},
     {16, "Yraall Region"}, {17, "McNeil Manor: the grounds, the beginning"}, {19, "Yraall Road, the beginning"}, {20, "Yraall Region: a clearing"},
-    {29, "Yraall Region: a clearing"}, {32, "Dauna Mine, with Garr"}, {33, "Yraall Region, the beginning"}, {45, "Wyndia Region"}, {55, "Yggdrasil"},
+    {29, "Yraall Region: a clearing"}, {32, "Dauna Mine, with Garr"}, {33, "Yraall Region, the beginning"}, {45, "Central Wyndia"}, {54, "Eastern Wyndia: where the rocket landed"}, {55, "Yggdrasil in Eastern Wyndia"},
     {59, "Durandal"}, {60, "The checkpoint bridge"}, {61, "Mygas"}, {63, "Central Wyndia: a clearing"}, {64, "Eastern Wyndia: a clearing"}, {65, "Eastern Wyndia"},
     {66, "Garr and Deis"}, {72, "Rhapala Region: a clearing"}, {73, "Urkan Region: a clearing"}, {74, "Urkan Tapa"}, {75, "Steel Beach"},
-    {78, "Contest of Champions"}, {85, "Angel Tower: the bottom"}, {87, "Rhapala Region"}, {88, "Urkan Region"}, {92, "Beyd's training"}, {93, "Rhapala: a hut"},
+    {78, "Contest of Champions"}, {85, "Angel Tower: the bottom"}, {87, "Rhapala Region"}, {88, "Urkan Region"}, {92, "Beyd's training"}, {93, "Eastern Wyndia: the road below the mountains"},
     {94, "Rhapala: the dock"}, {96, "Foot of Mount Glaus, the beginning"}, {98, "Deis's room"}, {110, "Dauna Hills: a clearing"}, {113, "Giotto"},
-    {115, "Dauna Hills"}, {116, "Emitai's house"}, {121, "Steel Beach: the way there"}, {122, "Yggdrasil near Wyndia"}, {123, "Yggdrasil near Kombinat"},
-    {124, "Lost Shore: a clearing"}, {126, "Kombinat: the arrival"}, {128, "Machine guild: the dock"}, {131, "Zig's boat"}, {132, "The boat from Junk Town"},
+    {115, "Dauna Hills"}, {116, "Emitai's house"}, {121, "The Middle Sea"}, {122, "Yggdrasil in Central Wyndia"}, {123, "Yggdrasil on the Lost Shore"},
+    {124, "Lost Shore: a clearing"}, {126, "Kombinat: the arrival"}, {128, "Machine Guild: the dock"}, {131, "Zig's boat"}, {132, "The boat from Junk Town"},
     {133, "The boat after the Black Ship"}, {134, "The Black Ship: the ammonite"}, {142, "Ryu's dream: the end"}, {146, "The container yard"},
-    {149, "Caer Xhan: riding the lift"}, {151, "Lost Shore"}, {152, "Dragnier: the land around"}, {155, "Kombinat"}, {156, "Zig's boat: the arrival"},
+    {149, "Caer Xhan: riding the lift"}, {151, "Lost Shore"}, {152, "The desert"}, {155, "Kombinat"}, {156, "Zig's boat: the arrival"},
     {158, "Station Myria: first sample room"}, {159, "Station Myria: second sample room"}, {160, "Station Myria: third sample room"},
     {162, "Station Myria: sample rooms five and six"}, {164, "Station Myria: eighth sample room"}, {165, "Station Myria: ninth sample room"},
     {173, "Station Myria: after the samples"}, {174, "Station Myria: Myria's room"}, {186, "The elevator"}, {188, "The Black Ship"}, {189, "Desert of Death"},
     {195, "Mount Zublo: the entrance, later"}, {196, "Desert of Death: Manmo"}, {197, "Station Myria: the chimera"}, {198, "Station Myria: Myria"},
 };
 /* camps, fishing spots, the title and the like: nothing to explore */
-constexpr uint8_t kNoMap[] = {25, 30, 31, 53, 54, 89, 90, 129, 153, 154, 187, 191, 192, 193, 194, 199};
+constexpr uint8_t kNoMap[] = {25, 30, 31, 53, 89, 90, 129, 153, 154, 187, 191, 192, 193, 194, 199};
 
 bool no_map(int area) { return std::find(std::begin(kNoMap), std::end(kNoMap), area) != std::end(kNoMap); }
 
@@ -334,7 +341,12 @@ Bof3MapText bof3_map_text(int area) {
     if (area == -2 && s_chosen < 0 && !present()) { t.soon = !no_map(psx_mod_read_half(kArea)); return t; }
     if (p.area < 0) return t;
     t.name = bof3_map_name(p.area); t.world = p.world; t.here = p.area == s_here.area && present(); t.empty = false;
-    for (const Thing &g : p.things) { Bof3Found &f = g.kind == BOF3_CHEST ? t.chests : g.kind == BOF3_BAG ? t.bags : g.kind == BOF3_CUPBOARD ? t.cupboards : t.spots; ++f.all; f.had += taken(g); }
+    for (const Thing &g : p.things) {
+        t.kinds |= 1u << g.kind;
+        if (g.flag == kBof3Again) continue;            /* marked, but nobody is ever done with it */
+        Bof3Found &f = g.kind == BOF3_CHEST ? t.chests : g.kind == BOF3_BAG ? t.bags : g.kind == BOF3_CUPBOARD ? t.cupboards : g.kind == BOF3_GENE ? t.genes : g.kind == BOF3_OTHER ? t.others : t.spots;
+        ++f.all; f.had += taken(g);
+    }
     return t;
 }
 
@@ -405,7 +417,7 @@ void bof3_map_draw(std::vector<uint32_t> &px, int w, int h, int size, bool close
             for (int i = 0; i < across; ++i) {
                 const char c = rows[j][i];
                 if (c == ' ') continue;
-                const uint32_t to = c == '#' ? rgb(14, 10, 14) : c == 'g' ? rgb(255, 204, 72) : c == 'b' ? rgb(158, 96, 28) : c == 'w' ? rgb(255, 255, 255) : c == 's' ? rgb(150, 142, 130) : c == 'r' ? rgb(226, 58, 58) : c == 'o' ? rgb(255, 150, 60) : c == 't' ? rgb(214, 160, 100) : c == 'm' ? rgb(120, 214, 120) : rgb(96, 180, 246);
+                const uint32_t to = c == '#' ? rgb(14, 10, 14) : c == 'g' ? rgb(255, 204, 72) : c == 'b' ? rgb(158, 96, 28) : c == 'w' ? rgb(255, 255, 255) : c == 's' ? rgb(150, 142, 130) : c == 'r' ? rgb(226, 58, 58) : c == 'o' ? rgb(255, 150, 60) : c == 't' ? rgb(214, 160, 100) : c == 'm' ? rgb(120, 214, 120) : c == 'p' ? rgb(186, 124, 255) : c == 'q' ? rgb(236, 214, 255) : c == 'y' ? rgb(255, 130, 190) : rgb(96, 180, 246);
                 box(cx + (2 * i - across) * size / 2, cy + (2 * j - down) * size / 2, size, size, to);
             }
     };
@@ -421,6 +433,10 @@ void bof3_map_draw(std::vector<uint32_t> &px, int w, int h, int size, bool close
                       *const kGone[] = {"  ###  ", " #s#s# ", "  ###  ", " #   # ", "#     #", "#     #", " ##### "};
     static const char *const kDrawers[] = {"#######", "#mmmmm#", "#mmwmm#", "#######", "#mmwmm#", "#mmmmm#", "#######"},
                       *const kEmpty[] = {"#######", "#sssss#", "#ss#ss#", "#######", "#ss#ss#", "#sssss#", "#######"};
+    static const char *const kGene[] = {"   #   ", "  #q#  ", " #qpp# ", " #qpp# ", " #ppp# ", "  #p#  ", "   #   "},      /* a crystal */
+                      *const kNoGene[] = {"   #   ", "  #s#  ", " #s#s# ", " #s#s# ", " #s#s# ", "  #s#  ", "   #   "};
+    static const char *const kOther[] = {"   #   ", "  #y#  ", "###y###", "#yywyy#", "###y###", "  #y#  ", "   #   "},
+                      *const kNoOther[] = {"   #   ", "  #s#  ", "###s###", "#ss#ss#", "###s###", "  #s#  ", "   #   "};
     static const char *const kFound[] = {"###", "#s#", "###"};
     static const char *const kParty[] = {"  ###  ", " #www# ", "#wrrrw#", "#wrrrw#", "#wrrrw#", " #www# ", "  ###  "};
     for (const Door &d : p.doors)
@@ -432,16 +448,38 @@ void bof3_map_draw(std::vector<uint32_t> &px, int w, int h, int size, bool close
         if (t.kind == BOF3_CHEST) mark(sx, sy, had ? kOpen : kShut, 9, 7);
         else if (t.kind == BOF3_BAG) mark(sx, sy, had ? kGone : kFull, 7, 7);
         else if (t.kind == BOF3_CUPBOARD) mark(sx, sy, had ? kEmpty : kDrawers, 7, 7);
+        else if (t.kind == BOF3_GENE) mark(sx, sy, had ? kNoGene : kGene, 7, 7);
+        else if (t.kind == BOF3_OTHER) mark(sx, sy, had ? kNoOther : kOther, 7, 7);
         else mark(sx, sy, kFound, 3, 3);
     }
     if (here) { spot(s_x, s_y); mark(sx, sy, kParty, 7, 7); }
 }
 
 #if !defined(PSX_NO_DEBUG_TOOLS)
-/* For tests: "bof3.map" answers with the place it is in, where the party stands and how long it has stood still there. */
-static int command(const char *, char *out, int cap) {
+/* For tests: "bof3.map" answers with the place it is in, where the party stands and how long it has stood still there, then its
+ * doors (x,y,where to,known) and things (x,y,flag,kind,taken). "bof3.map FILE" also writes what the page shows as a picture
+ * with its marks, a dot of the game one dot large, "bof3.map *FILE" the whole place. */
+static int command(const char *file, char *out, int cap) {
+    if (file && *file) {
+        std::vector<uint32_t> px;
+        int w = 0, h = 0, x = 0, y = 0;
+        bof3_map_draw(px, 8, 8, 1, false, &x, &y);     /* so that it is known how large it is */
+        {
+            std::lock_guard<std::mutex> lock(s_lock);
+            if (*file == '*') { ++file; s_frame = {0, 0, s_picture.w, s_picture.h}; }
+            w = s_frame.w; h = s_frame.h;
+        }
+        bof3_map_draw(px, std::max(w, 1), std::max(h, 1), 1, false, &x, &y);
+        std::ofstream to(std::filesystem::u8path(file), std::ios::binary);
+        to << "P6\n" << std::max(w, 1) << " " << std::max(h, 1) << "\n255\n";
+        for (const uint32_t c : px) to << (char)(c & 255) << (char)(c >> 8 & 255) << (char)(c >> 16 & 255);
+    }
     std::lock_guard<std::mutex> lock(s_lock);
-    std::snprintf(out, (size_t)cap, "%d %d %d %d %d", s_here.area, s_x, s_y, s_still, present());
+    std::string say = std::to_string(s_here.area) + " " + std::to_string(s_x) + " " + std::to_string(s_y) + " " + std::to_string(s_still) + " " + std::to_string(present()) + " |";
+    for (const Door &d : s_here.doors) say += " " + std::to_string(d.x) + "," + std::to_string(d.y) + "," + std::to_string(d.to) + "," + std::to_string(d.to == s_here.area ? seen(s_here, d.to_x, d.to_y) : d.to < kAreas && s_been[d.to]);
+    say += " |";
+    for (const Thing &t : s_here.things) say += " " + std::to_string(t.x) + "," + std::to_string(t.y) + "," + std::to_string(t.flag) + "," + std::to_string(t.kind) + "," + std::to_string(taken(t));
+    std::snprintf(out, (size_t)cap, "%s", say.c_str());
     return 0;
 }
 [[maybe_unused]] static const int s_command = psx_mod_register_command("bof3.map", command);

@@ -427,7 +427,7 @@ void paint_map(int x, int right, int top, int low, int) {
     const Bof3MapText t = bof3_map_text();
     const bool beside = right - x >= 400 && m.w > m.h;
     const int column = beside ? 150 : right - x, text_x = beside ? right - column + 12 : x + 10;
-    const int kinds = !!t.chests.all + !!t.bags.all + !!t.cupboards.all + !!t.spots.all;
+    const int kinds = !!t.chests.all + !!t.bags.all + !!t.cupboards.all + !!t.spots.all + !!t.genes.all + !!t.others.all;
     int y = beside ? top + 10 : low - 22 - 12 * std::max(3, kinds);
     g_map = {x, top, beside ? right - column - x : right - x + 10, (beside ? low : y - 6) - top};
     if (t.empty) { g_map.w = 0; write(x + 10, top + 12, m.host && bof3_map_places().empty() ? "Walk around in a game, and it fills in." : t.soon ? "It starts once you walk around here." : "Nothing to show here.", kDim); return; }
@@ -441,15 +441,18 @@ void paint_map(int x, int right, int top, int low, int) {
         write(beside ? right - width(n) : text_x + 120, y, n, f.had == f.all ? kDim : kText);
         y += 12;
     };
-    count("Chests", t.chests); count("Bags", t.bags); count("Cupboards", t.cupboards); count("Hidden", t.spots);
+    count("Chests", t.chests); count("Bags", t.bags); count("Cupboards", t.cupboards); count("Hidden", t.spots); count("Dragon genes", t.genes); count("Other things", t.others);
     if (!beside) return;
     y += 8;
     const auto sign = [&](uint32_t c, const char *what) { if (y + 12 > low) return; fill(text_x, y - 1, 9, 9, kBar); fill(text_x + 1, y, 7, 7, c); write(text_x + 16, y, what, kDim); y += 13; };
     if (t.here) sign(rgba(226, 58, 58), "You");
-    if (t.chests.all) sign(rgba(255, 204, 72), "Chest");
-    if (t.bags.all) sign(rgba(214, 160, 100), "Bag");
-    if (t.cupboards.all) sign(rgba(120, 214, 120), "Cupboard");
-    if (t.chests.all || t.bags.all || t.cupboards.all) sign(rgba(150, 142, 130), "Emptied");
+    const auto any = [&](Bof3Kind k) { return t.kinds >> k & 1; };
+    if (any(BOF3_CHEST)) sign(rgba(255, 204, 72), "Chest");
+    if (any(BOF3_BAG)) sign(rgba(214, 160, 100), "Bag");
+    if (any(BOF3_CUPBOARD)) sign(rgba(120, 214, 120), "Cupboard");
+    if (any(BOF3_GENE)) sign(rgba(186, 124, 255), "Dragon gene");
+    if (any(BOF3_OTHER)) sign(rgba(255, 130, 190), "Other thing");
+    if (t.chests.all || t.bags.all || t.cupboards.all || t.genes.all || t.others.all) sign(rgba(150, 142, 130), "Emptied, taken");
     sign(rgba(255, 150, 60), "New way"); sign(rgba(96, 180, 246), "Known way");
 }
 
