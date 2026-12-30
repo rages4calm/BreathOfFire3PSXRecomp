@@ -88,7 +88,7 @@ struct Choice {
 };
 Choice s_battle_speed{"comfort.battle_speed"}, s_text{"comfort.text_speed"}, s_encounters{"comfort.encounters"},
     s_enemy_hp{"comfort.enemy_hp"}, s_equip{"comfort.equipment"}, s_party{"comfort.party"}, s_exp{"comfort.exp"}, s_zenny{"comfort.zenny"},
-    s_run{"comfort.run"}, s_bag{"comfort.bag"}, s_share{"comfort.share"};
+    s_run{"comfort.run"}, s_bag{"comfort.bag"}, s_share{"comfort.share"}, s_camp{"comfort.camp"};
 
 /* The bag in order: things in the game's own order, weapons and armour by strength, armour and accessories by kind.
  * Done as the menu, a shop or a battle opens, before anything points at a place in the bag. */
@@ -384,6 +384,19 @@ int glyphs(CPUState *cpu) {
     return 0;
 }
 
+/* A night at camp like one at an inn. Both end in Shop_RestoreParty(inn?), and only the inn takes away the fatigue that
+ * every fall in battle leaves: a tenth less of the maximum HP each time. The routine works the numbers out anew right after.
+ * On the way through the Desert of Death the fatigue is the story's own: people talk about it, so those camps are left alone. */
+constexpr uint32_t kRestoreParty = us(0x801D68D0);
+constexpr uint32_t kRestorePartyCode[] = {code(0x801D68D0, 0, 0x27BDFFD8), code(0x801D68D0, 1, 0xAFB40020), code(0x801D68D0, 2, 0x0080A021), code(0x801D68D0, 3, 0xAFB20018)};
+constexpr uint32_t kFatigue = 0x1A, kEveryone = 8;
+int restore_party(CPUState *cpu) {
+    const int area = psx_mod_read_half(kArea);
+    if (cpu->gpr[4] & 0xFF || !s_camp.now() || area == 189 || (area >= 191 && area <= 193)) return 0;
+    for (uint32_t who = 0; who < kEveryone; ++who) psx_mod_write_byte(kCharacters + who * kCharacterSize + kFatigue, 0);
+    return 0;
+}
+
 /* Party change anywhere: the menu itself can do it everywhere, and the game loads the new members when the menu closes.
  * It only asks first whether this is the world map. Members the story holds on to stay put as always. */
 int party_command(CPUState *cpu) {
@@ -523,6 +536,7 @@ struct Register {
         func_override_add("bof3.comfort.party.menu", kMenuReturn, menu_return, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.party.dress", kSetMode, set_mode, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.party.scene", kSetupParty, setup_party, FO_CREDIT_SELF);
+        func_override_add_guarded("bof3.comfort.camp", kRestoreParty, restore_party, kRestorePartyCode, 4, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.run", kWalkSpeed, walk_speed, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.share", kGiveExp, give_exp, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.rewards", kExpSplit, exp_split, FO_CREDIT_SELF);

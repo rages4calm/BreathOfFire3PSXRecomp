@@ -80,6 +80,7 @@ nearly always the original. **¹** only with the American disc: it needs that di
 | Change the party | **World map** · Anywhere | Where the menu lets you swap party members. The game itself only allows it on the world map. Where the story needs somebody who is not along, they step in by themselves. |
 | Warp | **Off** · On | On the world map, the first page of the in-game settings (Esc) can take you to a town you have been to. No magic needed. It is closed where the story needs you to stay. |
 | Bag in order | **Off** · On | Sorts the bag whenever the menu, a shop or a battle opens: weapons and armour strongest first, the rest by kind. |
+| A night at camp | **Original** · Like an inn | Whoever falls in battle has a lower maximum HP afterwards, and a night at an inn brings it back. Like an inn lets a night at camp do that too. The camps on the way through the desert stay as they are: the story counts on it. |
 | Masters | **Visit them** · From the menu | From the menu adds a page to the settings menu in the game, where anyone can study with a master you have met and learn what they teach. |
 | New lessons | **Say nothing** · Tell me | Says so when someone has studied long enough for the next lesson from their master. |
 | Things left to find | **Say nothing** · Where it closes for good · On every map | Counts the chests, bags, cupboards and dragon genes you have not found yet, and warns before the one Flower Jewel is sold. |
