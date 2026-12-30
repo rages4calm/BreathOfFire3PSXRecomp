@@ -15,7 +15,9 @@ Bof3Foot bof3_light_foot(int x, int y, int down);          /* of a place on the 
 /* A flat picture that stands upright there: a piece of a character, a tree. actor: the game gave it whole dots, and it belongs this
  * much further (rest). Anything else keeps the exact corners it has, and its top is rest_x further to the right, on the map: wind. */
 struct Bof3Box { double left, top, right, low; };        /* the exact edges of a picture the game put on whole dots; name: for a second piece of it, in the pictures in between; of a piece of a character: the character */
-void bof3_light_sprite(uint32_t packet, Bof3Foot foot, bool actor, double rest_x, double rest_y, Bof3Move move, const Bof3Box *box = nullptr, uint64_t name = 0);
+struct Bof3Place { double x, y, depth; };                /* on the screen */
+struct Bof3Middle { Bof3Place top, foot; };              /* where the pictures of a plant cross */
+void bof3_light_sprite(uint32_t packet, Bof3Foot foot, bool actor, double rest_x, double rest_y, Bof3Move move, const Bof3Box *box = nullptr, uint64_t name = 0, const Bof3Middle *middle = nullptr);
 void bof3_light_list(bool map);                           /* at every DrawOTag, before the list is sent */
 void bof3_light_camera(double centre_down, int width);       /* the GTE's OFY and H, before anything is drawn */
 void bof3_light_who(uint32_t actor);                    /* a character that is in the picture */

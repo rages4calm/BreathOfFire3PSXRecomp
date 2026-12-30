@@ -295,7 +295,7 @@ void tell_camera() {
 }
 
 /* ---- characters, plants and other flat pictures that stand on the map ---- */
-struct Sprite { uint32_t at; Bof3Foot foot; bool actor; double rest_x, rest_y; Bof3Move move; bool boxed; Bof3Box box; uint64_t name; };
+struct Sprite { uint32_t at; Bof3Foot foot; bool actor; double rest_x, rest_y; Bof3Move move; bool boxed; Bof3Box box; uint64_t name; bool plant; Bof3Middle middle; };
 std::vector<Sprite> s_sprites;
 std::vector<uint32_t> s_there;                         /* the characters in this picture */
 /* Each keeps its number from one picture to the next: the pictures in between take the middle of number 3 and number 3. */
@@ -366,59 +366,6 @@ bool in_sun(uint32_t who) {
     const auto cell = [&](uint32_t at) { return (uint32_t)std::clamp((int32_t)psx_mod_read_word(who + at) / 65536, 0, kOpen - 1); };
     const size_t at = 2 * ((size_t)cell(0x38) * kOpen + cell(0x34)) + 1;
     return at < s_mesh.open.size() && s_mesh.open[at] > 127;
-}
-
-/* The exact corners of plants, signs and such. The game copies the corners in the middle of a plant in a way that loses the exact
- * place, and leaves them on whole dots while the outer ones glide. The middle lies halfway between the outer two. */
-struct PlantCorner { uint32_t at; double foot, depth; int x, y; int32_t x16, y16; uint16_t z; bool known; };
-std::vector<PlantCorner> s_corners;
-std::unordered_map<uint32_t, uint64_t> s_put;          /* what was put there last if it was not the game's own, in both of the game's buffers: found again, it is no news from the game */
-
-uint64_t both(int32_t x16, int32_t y16) { return (uint64_t)(uint32_t)x16 << 32 | (uint32_t)y16; }
-
-void find_corners() {
-    s_corners.clear();
-    if (!pgxp_active()) return;
-    for (const Sprite &s : s_sprites) {
-        if (s.actor || s.boxed || psx_mod_read_word(s.at) >> 24 != 9 || (psx_mod_read_word(s.at + 4) >> 24 & 0xFC) != 0x2C) continue;
-        for (uint32_t i = 0; i < 4; ++i) {
-            const uint32_t at = s.at + 8 + 8 * i, word = psx_mod_read_word(at);
-            PlantCorner c{at, s.foot.y, s.foot.depth, (int16_t)word, (int16_t)(word >> 16), 0, 0, 0, false};
-            PGXPNativeWord known;
-            if (pgxp_native_capture_words(&at, &word, &known, 1) && known.word.valid && (known.word.flags & PGXP_F_VXY) == PGXP_F_VXY) {
-                const auto put = s_put.find(at);             /* as many as there are packets, no more */
-                c.known = put == s_put.end() || put->second != both(known.word.x16, known.word.y16);
-                c.x16 = known.word.x16;
-                c.y16 = known.word.y16;
-                c.z = known.word.flags & PGXP_F_VZ ? (uint16_t)known.word.z : 0;
-            }
-            s_corners.push_back(c);
-        }
-    }
-    const size_t count = s_corners.size();
-    for (size_t i = 0; i < count; ++i) {
-        PlantCorner &c = s_corners[i];
-        if (c.known) continue;
-        c.x16 = c.x * 65536;
-        c.y16 = c.y * 65536;
-        c.z = 0;
-        const size_t from = i > 32 ? i - 32 : 0, to = std::min(count, i + 32);       /* a plant's pictures follow each other */
-        const auto beside = [&](const PlantCorner &o) { return o.known && o.foot == c.foot && o.depth == c.depth && std::abs(o.y - c.y) <= 1; };
-        bool found = false;
-        for (size_t a = from; a < to && !found; ++a) {
-            if (!beside(s_corners[a]) || s_corners[a].x >= c.x) continue;
-            for (size_t b = from; b < to && !found; ++b) {
-                if (!beside(s_corners[b]) || s_corners[b].x <= c.x) continue;
-                const PlantCorner &l = s_corners[a], &r = s_corners[b];
-                const int32_t x16 = (int32_t)(((int64_t)l.x16 + r.x16) / 2), y16 = (int32_t)(((int64_t)l.y16 + r.y16) / 2);
-                if (std::abs(x16 - c.x16) > 98304 || std::abs(y16 - c.y16) > 98304) continue;
-                c.x16 = x16;
-                c.y16 = y16;
-                c.z = l.z && r.z ? (uint16_t)((l.z + r.z) / 2) : 0;
-                found = true;
-            }
-        }
-    }
 }
 
 /* The game marks many pictures as see-through that have no see-through colour at all: a jar, for example. Drawn as such they leave no
@@ -608,22 +555,82 @@ void place_rectangle(const Sprite &s, Packets &room, const Bend &bend, int line,
     psx_mod_write_word(s.at, first & 0xFFFFFF);
 }
 
-/* Trees, bushes, signs. Their corners are the game's; the wind leans the upper ones. */
-void place_plant(const Sprite &s, size_t &turn, bool light) {
-    int middle = 0;
-    for (uint32_t i = 0; i < 4; ++i) middle += whole(s.at + 10 + 8 * i);
-    const double lean = s.foot.depth >= 1 ? s.rest_x * s_eye.width / s.foot.depth : 0;
+/* A corner of a plant, a sign and such as it is drawn: the exact place where it has one. */
+struct PlantCorner { int32_t x16, y16; uint16_t z; };
+PlantCorner plant_corner(const Sprite &s, uint32_t i, uint32_t word) {
+    const uint32_t at = s.at + 8 + 8 * i;
+    PlantCorner c{(int16_t)word * 65536, (int16_t)(word >> 16) * 65536, 0};
+    if (s.plant && i > 1) {
+        /* The middle, which all pictures of a plant share. The game copies it from one place to the other, and its exact place is lost on
+         * the way: on whole dots, while the outer corners glide, the plant would change its shape with every step. */
+        const Bof3Place &p = i & 1 ? s.middle.foot : s.middle.top;
+        if (p.depth >= 1 && std::abs(p.x - 0.5 - (int16_t)word) < 1.6 && std::abs(p.y - 0.5 - (int16_t)(word >> 16)) < 1.6) return {fixed(p.x), fixed(p.y), (uint16_t)std::min(p.depth, 65535.0)};
+        return c;
+    }
+    PGXPNativeWord known;
+    if (pgxp_native_capture_words(&at, &word, &known, 1) && known.word.valid && (known.word.flags & PGXP_F_VXY) == PGXP_F_VXY)
+        c = {known.word.x16, known.word.y16, known.word.flags & PGXP_F_VZ ? (uint16_t)known.word.z : (uint16_t)0};
+    return c;
+}
+
+double lean_of(const Sprite &s) { return s.plant && s.foot.depth >= 1 ? s.rest_x * s_eye.width / s.foot.depth : 0; }
+
+/* Trees, bushes, signs. Their corners are the game's; the wind moves all upper ones by the same, so the plant keeps its size. */
+void place_plant(const Sprite &s, bool light) {
+    const double lean = lean_of(s);
     for (uint32_t i = 0; i < 4; ++i) {
         const uint32_t at = s.at + 8 + 8 * i, word = psx_mod_read_word(at);
-        const int x = (int16_t)word, y = (int16_t)(word >> 16);
-        const PlantCorner *exact = turn < s_corners.size() && s_corners[turn].at == at ? &s_corners[turn++] : nullptr;
-        int32_t x16 = exact ? exact->x16 : x * 65536, y16 = exact ? exact->y16 : y * 65536;
-        const bool leans = lean != 0 && y * 4 < middle;
-        if (leans) x16 += fixed(lean);
-        const bool ours = leans || (exact && !exact->known);
-        if (exact && ours) s_put[at] = both(x16, y16);
-        else if (exact) s_put.erase(at);
-        if (light || ours) bof3_seams_corner(at, ours ? dot_of(x16, y16) : word, x16, y16, light ? depth_at(s.foot, y16 / 65536.0) : exact ? exact->z : 0);
+        PlantCorner c = plant_corner(s, i, word);
+        const bool leans = lean != 0 && !(i & 1), ours = leans || (s.plant && i > 1);
+        if (leans) c.x16 += fixed(lean);
+        if (light || ours) bof3_seams_corner(at, ours ? dot_of(c.x16, c.y16) : word, c.x16, c.y16, light ? depth_at(s.foot, c.y16 / 65536.0) : c.z);
+    }
+}
+
+/* The wind without exact places: a corner can only lie on a whole dot, and a treetop that sways by two or three of them would jump.
+ * So a plant is cut where its lean comes to one dot, two dots and so on. There the corners are right, and as the wind changes the cuts
+ * wander up and down the plant instead. */
+void lean_on_dots(const Sprite &s, Packets &room) {
+    const double lean = lean_of(s), wide = std::abs(lean);
+    const int side = lean < 0 ? -1 : 1, top = (int)std::lround(wide);
+    if (!top) { psx_mod_draw_owner_range(s.at, s.at + Packets::kSize, s.name, 0); return; }
+    int x[4], y[4];
+    uint32_t uv[4];
+    for (uint32_t i = 0; i < 4; ++i) { x[i] = whole(s.at + 8 + 8 * i); y[i] = whole(s.at + 10 + 8 * i); uv[i] = psx_mod_read_word(s.at + 12 + 8 * i); }
+    const auto part = [&](uint32_t i, int shift) { return (int)(uv[i] >> shift & 255); };
+    /* from top to foot in the texture: one of the two, a plant may be stored lying down */
+    const int du = part(1, 0) - part(0, 0), dv = part(1, 8) - part(0, 8), rows = std::max(std::abs(du), std::abs(dv));
+    const bool cuts = rows > 8 && (!du || !dv) && part(3, 0) - part(2, 0) == du && part(3, 8) - part(2, 8) == dv && room.holds((uint32_t)wide);
+    const auto between = [&](uint32_t i, int row) { return std::pair<double, double>{x[i] + (double)(x[i + 1] - x[i]) * row / rows, y[i] + (double)(y[i + 1] - y[i]) * row / rows}; };
+    const auto off = [](double v) { return std::abs(v - std::round(v)); };
+    struct Cut { int row, by; };
+    std::vector<Cut> at{{0, top}};
+    if (cuts) for (int by = (int)wide; by > 0; --by) {
+        /* of the rows close by, the one whose place in the middle of the plant is nearest to a whole dot: the same for all its pictures */
+        const int want = (int)std::lround(rows * (1 - by / wide));
+        int best = 0;
+        double least = 9;
+        for (int row = std::max(at.back().row + 2, want - 2); row <= std::min(rows - 2, want + 2); ++row)
+            if (const double much = off(between(2, row).second) + 0.05 * std::abs(row - want); much < least) { least = much; best = row; }
+        if (best) at.push_back({best, by});
+    }
+    at.push_back({rows, 0});
+    const uint32_t tag = psx_mod_read_word(s.at), word = psx_mod_read_word(s.at + 4);
+    uint32_t to = s.at;
+    for (size_t n = 0; n + 1 < at.size(); ++n) {
+        const bool last = n + 2 == at.size();
+        const uint32_t next = last ? tag & 0xFFFFFF : room.take();
+        psx_mod_write_word(to, 9u << 24 | (next & 0xFFFFFF));
+        if (n) psx_mod_write_word(to + 4, word);
+        for (uint32_t i = 0; i < 4; ++i) {
+            const Cut &c = at[n + (i & 1)];
+            const auto [px, py] = between(i & 2, c.row);
+            const uint32_t step = !rows ? 0 : (uint32_t)(du * c.row / rows) + ((uint32_t)(dv * c.row / rows) << 8);
+            psx_mod_write_word(to + 8 + 8 * i, (uint32_t)(uint16_t)(std::lround(px) + side * c.by) | (uint32_t)(uint16_t)std::lround(py) << 16);
+            psx_mod_write_word(to + 12 + 8 * i, (uv[i] & 0xFFFF0000u) | ((uv[i & 2] + step) & 0xFFFF));
+        }
+        psx_mod_draw_owner_range(to, to + Packets::kSize, s.name | (uint64_t)at[n + 1].by << 44, 0);       /* a cut keeps its name while it wanders */
+        to = next;
     }
 }
 
@@ -634,13 +641,12 @@ void place_sprites(bool light) {
     ++s_pictures;
     static uint32_t area = ~0u;                        /* other pictures in the same memory */
     if (const uint32_t now = half(kArea); now != area) { area = now; for (auto &all : s_known) all.clear(); }
-    find_corners();
     s_below.clear();
-    size_t turn = 0;
     for (const Sprite &s : s_sprites) {
         const uint32_t length = psx_mod_read_word(s.at) >> 24, kind = psx_mod_read_word(s.at + 4) >> 24 & 0xFC;
         const bool corners = length == 9 && kind == 0x2C, rectangle = length == 4 && kind == 0x64;
         if (!corners && !rectangle) continue;
+        if (!bof3_exact()) { if (corners && s.plant) lean_on_dots(s, room); continue; }
         const Bend bend = s.actor && light ? bend_of(s.foot) : Bend{0, 0, 0, 0, 1e9};
         const int line = (int)std::lround(std::clamp(bend.line - s.rest_y, -30000.0, 30000.0));      /* the row the pieces are cut at */
         if (s.actor && light) {
@@ -653,7 +659,7 @@ void place_sprites(bool light) {
         if (straight) straighten(s.at);
         if (s.boxed) place_box(s, room, light);
         else if (s.actor) place_stretched(s, room, bend, line, light);
-        else place_plant(s, turn, light);
+        else place_plant(s, light);
     }
     s_sprites.clear();
 }
@@ -721,7 +727,7 @@ Bof3Foot bof3_light_foot(int x, int y, int down) {
     if (depth < 1) return {0, 0};
     return {s_eye.middle + low * s_eye.width / depth, depth};
 }
-void bof3_light_sprite(uint32_t packet, Bof3Foot foot, bool actor, double rest_x, double rest_y, Bof3Move move, const Bof3Box *box, uint64_t name) { if (foot.depth >= 1 && s_eye.width > 0) s_sprites.push_back({packet, foot, actor, rest_x, rest_y, move, box != nullptr, box ? *box : Bof3Box{}, name}); }
+void bof3_light_sprite(uint32_t packet, Bof3Foot foot, bool actor, double rest_x, double rest_y, Bof3Move move, const Bof3Box *box, uint64_t name, const Bof3Middle *middle) { if (foot.depth >= 1 && s_eye.width > 0) s_sprites.push_back({packet, foot, actor, rest_x, rest_y, move, box != nullptr, box ? *box : Bof3Box{}, name, middle != nullptr, middle ? *middle : Bof3Middle{}}); }
 
 void bof3_light_who(uint32_t who) {
     if (std::find(s_there.begin(), s_there.end(), who) == s_there.end()) s_there.push_back(who);
@@ -739,7 +745,7 @@ void bof3_light_camera(double centre_down, int width) {
 void bof3_light_list(bool map) {
     leave_out_circles(bof3_light_on());
     if (!bof3_light_needed()) {
-        /* only Steady 3D: characters and plants go to their exact places, like the ground under them */
+        /* only Steady 3D: characters and plants go to their exact places, like the ground under them; without it, only the wind */
         if (map) place_sprites(false);
         s_sprites.clear();
         s_there.clear();
