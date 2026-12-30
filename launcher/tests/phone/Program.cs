@@ -125,7 +125,7 @@ internal static class Program
             }
             else Console.WriteLine("NOT RUN: changing the disc on the page Disc (set BOF3_OTHER_TRACK1 to another country's disc, .bin)");
             Press("play");
-            Check(launches.Plans.Single() is { Executable: var program } plan && program == Country.America.PackageRoute && plan.WorkingDirectory == game && plan.Arguments.Contains("--disc") && plan.Arguments.Contains("--data-dir") && plan.Arguments[plan.Arguments.Count - 1].EndsWith("game.log"), "Play starts the game with it");
+            Check(launches.Plans.Single() is { Executable: var program } plan && program == Country.All.Single(country => Ready().Contains(country.Disc)).PackageRoute && plan.WorkingDirectory == game && plan.Arguments.Contains("--disc") && plan.Arguments.Contains("--data-dir") && plan.Arguments[plan.Arguments.Count - 1].EndsWith("game.log"), "Play starts the game with it");
 
             foreach (var id in new[] { GameAdapter.FolderId, "video.fullscreen", "video.window_width", "game.mouse", "voice.name", "keys.up", ArchipelagoTools.StoryItemsId })
                 Check(controller.Definition.Options.All(option => option.Id != id), id + " is not shown on a phone");
