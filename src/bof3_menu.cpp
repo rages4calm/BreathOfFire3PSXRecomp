@@ -441,7 +441,7 @@ void paint_map(int x, int right, int top, int low, int) {
         write(beside ? right - width(n) : text_x + 120, y, n, f.had == f.all ? kDim : kText);
         y += 12;
     };
-    count("Chests", t.chests); count("Bags", t.bags); count("Cupboards", t.cupboards); count("Hidden", t.spots); count("Dragon genes", t.genes); count("Other things", t.others);
+    count("Chests", t.chests); count("Bags", t.bags); count("Cupboards", t.cupboards); count("Hidden", t.spots); count("Genes", t.genes); count("Others", t.others);
     if (!beside) return;
     y += 8;
     const auto sign = [&](uint32_t c, const char *what) { if (y + 12 > low) return; fill(text_x, y - 1, 9, 9, kBar); fill(text_x + 1, y, 7, 7, c); write(text_x + 16, y, what, kDim); y += 13; };

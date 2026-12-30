@@ -39,11 +39,11 @@ constexpr Extra kExtras[] = {
 };
 constexpr int kIdCardArea = 135, kIdCardX = 3, kIdCardY = 154, kIdCard = kKeyItem + 6;      /* in a slot of the Black Ship: a thing to examine */
 
-/* In the clearings one sack lies about at each visit, another one at another place every time: it has no bit, and its record
- * does not say where. Who was made from such a record (9) and is still there says it. */
-uint32_t again() {
+/* Who was made from a record for a chest or a sack (9) with this flag and is still there. In the clearings one sack lies about
+ * at each visit, another one at another place every time: it has no bit, and its record does not say where. */
+uint32_t standing(int flag) {
     for (uint32_t a = kActors, i = 0; i < 32; ++i, a += 0x98)
-        if (byte(a) & 1 && byte(a + 6) == 9 && byte(a + 0x7A) == kBof3Again) return a;
+        if (byte(a) & 1 && byte(a + 6) == 9 && byte(a + 5) == flag) return a;
     return 0;
 }
 
@@ -86,12 +86,13 @@ struct Reader {
     void record() {
         static constexpr uint8_t kSize[] = {17, 16, 19, 18, 17, 18, 16, 17, 12, 13, 14, 14, 2, 4, 7};       /* s_ScriptOpcodeLengths */
         const int type = byte(at) >> 4;
-        if (type == 9 && there()) {
+        /* or it was there when the map was loaded, and what happened since stands for the next visit (Eden) */
+        if (const uint32_t a = type == 9 ? standing(byte(at + 8)) : 0; type == 9 && (a || there())) {
             /* How it starts (bit 0: out of sight) at 11, whether it is gone once taken at 12. A chest stays, open. */
             const int x = byte(at + 5), y = byte(at + 7), flag = byte(at + 8);
             const Bof3Kind kind = byte(at + 11) & 1 ? BOF3_UNSEEN : byte(at + 12) & 1 ? BOF3_BAG : BOF3_CHEST;
             if (flag != kBof3Again) put(x, y, flag, kind);
-            else if (const uint32_t a = again()) put(psx_mod_read_half(a + 0x36), psx_mod_read_half(a + 0x3A), flag, kind);
+            else if (a) put(psx_mod_read_half(a + 0x36), psx_mod_read_half(a + 0x3A), flag, kind);
         } else if (type <= 5) {
             const int sprite = byte(at + 1) << 8 | byte(at + 2), x = byte(at + 7), y = byte(at + 9);
             if (sprite == kGeneSprite)
@@ -144,7 +145,7 @@ struct Reader {
 } // namespace
 
 bool bof3_thing_taken(Bof3Kind kind, int flag) {
-    if (flag == kBof3Again) return kind != BOF3_CUPBOARD && !again();
+    if (flag == kBof3Again) return kind != BOF3_CUPBOARD && !standing(flag);
     if (kind == BOF3_GENE) {                           /* what the map itself is told: see is_gene_found in bof3_rando.cpp */
         if (const int found = bof3_ap_is_gene_found(flag); found >= 0) return found;
         return bit(kGenes, bof3_rando_gene(flag));

@@ -179,7 +179,7 @@ void enter(int area) {
             if (const int list = psx_mod_read_half(at + 4); d.to == kNowhere) {      /* leads somewhere else as the story goes on: Area_RequestLinkAtCell */
                 const uint32_t counts = pointer(record + kExitCounts), lists = pointer(record + kExitLists);
                 uint32_t row = lists ? pointer(lists + 4 * (uint32_t)list) : 0;
-                for (int n = counts && row ? psx_mod_read_byte(counts + (uint32_t)list) : 0; n > 0 && !bit(kStory + 8u * psx_mod_read_byte(row + 7), psx_mod_read_byte(row + 8)); --n) row += 10;
+                for (int n = counts && row ? psx_mod_read_byte(counts + (uint32_t)list) : 0; n > 0 && !bit(kStory + 8u * psx_mod_read_byte(row + 6), psx_mod_read_byte(row + 7)); --n) row += 10;
                 if (row) { d.to = psx_mod_read_half(row); d.to_x = psx_mod_read_byte(row + 3); d.to_y = psx_mod_read_byte(row + 5); }
             }
             if (std::none_of(s_here.doors.begin(), s_here.doors.end(), [&](const Door &o) { return o.x == d.x && o.y == d.y; })) s_here.doors.push_back(d);
@@ -418,7 +418,7 @@ void bof3_map_draw(std::vector<uint32_t> &px, int w, int h, int size, bool close
                 const char c = rows[j][i];
                 if (c == ' ') continue;
                 const uint32_t to = c == '#' ? rgb(14, 10, 14) : c == 'g' ? rgb(255, 204, 72) : c == 'b' ? rgb(158, 96, 28) : c == 'w' ? rgb(255, 255, 255) : c == 's' ? rgb(150, 142, 130) : c == 'r' ? rgb(226, 58, 58) : c == 'o' ? rgb(255, 150, 60) : c == 't' ? rgb(214, 160, 100) : c == 'm' ? rgb(120, 214, 120) : c == 'p' ? rgb(186, 124, 255) : c == 'q' ? rgb(236, 214, 255) : c == 'y' ? rgb(255, 130, 190) : rgb(96, 180, 246);
-                box(cx + (2 * i - across) * size / 2, cy + (2 * j - down) * size / 2, size, size, to);
+                box(cx - across * size / 2 + i * size, cy - down * size / 2 + j * size, size, size, to);
             }
     };
     const auto spot = [&](int x, int y) {
@@ -433,8 +433,8 @@ void bof3_map_draw(std::vector<uint32_t> &px, int w, int h, int size, bool close
                       *const kGone[] = {"  ###  ", " #s#s# ", "  ###  ", " #   # ", "#     #", "#     #", " ##### "};
     static const char *const kDrawers[] = {"#######", "#mmmmm#", "#mmwmm#", "#######", "#mmwmm#", "#mmmmm#", "#######"},
                       *const kEmpty[] = {"#######", "#sssss#", "#ss#ss#", "#######", "#ss#ss#", "#sssss#", "#######"};
-    static const char *const kGene[] = {"   #   ", "  #q#  ", " #qpp# ", " #qpp# ", " #ppp# ", "  #p#  ", "   #   "},      /* a crystal */
-                      *const kNoGene[] = {"   #   ", "  #s#  ", " #s#s# ", " #s#s# ", " #s#s# ", "  #s#  ", "   #   "};
+    static const char *const kGene[] = {"   #   ", "  #q#  ", "  #q#  ", " #qpp# ", " #qpp# ", "#qpppp#", "#######"},      /* a crystal, as it stands in the game */
+                      *const kNoGene[] = {"   #   ", "  #s#  ", "  #s#  ", " #s#s# ", " #s#s# ", "#s###s#", "#######"};
     static const char *const kOther[] = {"   #   ", "  #y#  ", "###y###", "#yywyy#", "###y###", "  #y#  ", "   #   "},
                       *const kNoOther[] = {"   #   ", "  #s#  ", "###s###", "#ss#ss#", "###s###", "  #s#  ", "   #   "};
     static const char *const kFound[] = {"###", "#s#", "###"};
