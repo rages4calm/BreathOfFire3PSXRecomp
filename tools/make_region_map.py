@@ -36,11 +36,14 @@ MEANT = {**dict.fromkeys((0x801CEECC, 0x801CFBD8, 0x801D4ADC), "logo"), 0x801D40
 # 16 key items of 12 end where the first weapon is, 83 weapons of 20 where the first armor is, 68 of 18 where the first accessory
 # is. The last one is a name: the 57th item, where the fish begin.
 KNOWN = {"japan": {0x801C8964: 0x801C995C, 0x801C90DC: 0x801C9F24, 0x801C98A4: 0x801CA5A0, 0x801C9E7C: 0x801CAA68, 0x801C8D54: 0x801C9C6C},
-         "france": {}, "germany": {}}
+         "france": {}, "germany": {}, "britain": {}}
 # The disc as the preservation lists have it: the first track alone.
 REGIONS = {"japan": {"id": "SLPS-00990", "exe": "SLPS_009.90", "say": "Japanese", "disc": "Breath of Fire III (Japan)", "track": 442768704},
            "france": {"id": "SLES-01319", "exe": "SLES_013.19", "say": "French", "disc": "Breath of Fire III (France)", "track": 442716960},
-           "germany": {"id": "SLES-01320", "exe": "SLES_013.20", "say": "German", "disc": "Breath of Fire III (Germany)", "track": 442862784}}
+           "germany": {"id": "SLES-01320", "exe": "SLES_013.20", "say": "German", "disc": "Breath of Fire III (Germany)", "track": 442862784},
+           "britain": {"id": "SLES-01304", "exe": "SLES_013.04", "say": "British", "disc": "Breath of Fire III (Europe)", "track": 442806336,
+                       # The copy redump.org lists, disc 2325: just as long, with one faulty sector. Ours has none.
+                       "also": {"md5": "382a17c57b6c9c2fab40893628528861", "sha1": "9ce923228ddb90fbc16310a7f1a49c5e4f2dc6ec", "crc32": "53a45e38"}}}
 LOGO_LOAD = 0x801CE000
 
 
@@ -344,7 +347,7 @@ def main():
     settings = {"name": '"Breath of Fire III"', "id": f'"{about["id"]}"', "exe": f'"{folder}/{exe}"', "disc": f'"{folder}/{about["disc"]}.cue"',
                 "load_address": f'"{there_load:#x}"', "text_size": f'"{len(program) - SECTOR:#x}"', "out_dir": None,
                 "bin_name": f'"{track}"', "cue_name": f'"{about["disc"]}.cue"', "boot_exe": f'"{exe}"',
-                "known_sizes": f"[{there.size()}]", **{"known_" + k: f'["{v}"]' for k, v in sums.items()}, "seeds": f'"seeds/{region}_funcs.txt"',
+                "known_sizes": f"[{there.size()}]", **{"known_" + k: str([v, *([about["also"][k]] if k in about.get("also", {}) else [])]).replace("'", '"') for k, v in sums.items()}, "seeds": f'"seeds/{region}_funcs.txt"',
                 "window_title": '"Breath of Fire III"'}
     section, lines = "", [f"# Written by tools/make_region_map.py from game.toml: the {about['say']} game, {about['id']}. Do not edit."]
     for line in (ROOT / "game.toml").read_text(encoding="utf-8").splitlines():

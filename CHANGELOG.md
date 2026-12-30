@@ -1,5 +1,11 @@
 # Changes in each version
 
+## 1.3.0
+
+- **The British disc works** (SLES-01304, asked for in [#37](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/37)). It is the whole game in English, with a program of its own beside the others, at the speed of the American game. **Speed of the European disc** on the page **Comfort** gives the original 50 pictures a second back. What still needs the American disc: the page **Definitive**, the randomizer, Archipelago, RetroAchievements, read aloud and clear descriptions.
+- **Hacks and translations for other discs than the American one.** Until now a patch only worked with the American disc. Now it works with the disc it was made for: choose that disc, then add the patch on the page **Hacks & languages**. It has saves of its own.
+- **Fixed:** after changing to a disc of another country, a hack or translation you had chosen stayed switched on for a game it was not made for.
+
 ## 1.2.3
 
 - **Battles in a wide picture: no more flicker while you choose a target** ([#38](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/38), thanks fiasse1). With Heal, Purify, Remedy, a Healing Herb and others, the closed list could stay or flicker at the right edge. The part that moves windows out of a wide picture lost its place among the game's drawing commands. Now and then it even bent the link from one command to the next, so the drawing went on in the wrong place: that explains the striped ground, and very likely the crash in the same report. It happened on Windows, Linux and Android, in every picture wider than 4:3.

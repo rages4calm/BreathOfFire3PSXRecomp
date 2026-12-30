@@ -1,4 +1,4 @@
-"""Addresses. Those written here are the American game's; with BOF3_REGION=japan, france or germany the robot drives that one and finds them in
+"""Addresses. Those written here are the American game's; with BOF3_REGION=japan, france, germany or britain the robot drives that one and finds them in
 src/<region>_where.inc and, for what only the robot reads, the file of that name beside this one (tools/make_region_map.py writes both)."""
 import os
 from pathlib import Path

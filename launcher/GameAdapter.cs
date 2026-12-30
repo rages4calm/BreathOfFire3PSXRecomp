@@ -213,7 +213,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         if (!SamePath(folder, Text(current.Values, FolderId))) { WriteJson(); return; }
         var (edits, changed) = readProblem is not null || !Usable(folder) ? (Array.Empty<FileEdit>(), values.Any(pair => !LauncherKeys.Contains(pair.Key) && !Same(pair.Value, current.Values[pair.Key])))
             : NativeConfig.Plan(folder, options, current.Values, values, Playing(values)?.SaveFolder);
-        changed |= !Same(values[PlayId], current.Values[PlayId]);
+        changed |= !Same(values[PlayId], current.Values[PlayId]) || Playing(values)?.Id != Playing(current.Values)?.Id;      // the second: another disc
         if (changed) RequireWritable(folder);
         // Only filling in defaults can wait: choosing a disc works while the game runs.
         else if (!HoldsGame(folder) || GameProcess.IsRunning(folder)) edits = Array.Empty<FileEdit>();
@@ -270,8 +270,7 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
         foreach (var (id, note) in notes) answer.Note(id, note);
         var country = CountryOf(values);
         foreach (var entry in options.All.Where(entry => entry.NotIn.Contains(country.Id)))
-            answer.Disable(entry.Id, entry.NotIn.Contains(Country.America.Id) ? "Only for the French and the German disc." : "Only in the American game: it needs the English texts or the numbers of that disc.");
-        if (!country.American) answer.Disable(PlayId, "Hacks and translations are made for the American disc.");
+            answer.Disable(entry.Id, entry.NotIn.Contains(Country.America.Id) ? "Only for the European discs: French, German and British." : "Only in the American game: it needs the English texts or the numbers of that disc.");
         if (Cheating(values)) answer.Note("retroachievements.enabled", "Nothing unlocks while Party health, AP, Max stats, Enemies or Add items and skills on the page Cheats is changed.");
         if (Shuffled(values)) answer.Disable("retroachievements.enabled", "Achievements are off with the randomizer.");
         if (InRoom(values)) { answer.Disable("retroachievements.enabled", "Achievements are off in an Archipelago room."); answer.Disable("randomizer.enabled", "The room decides what lies where: turn Archipelago off first."); }
@@ -337,8 +336,8 @@ public sealed partial class GameAdapter : JsonGameAdapterBase, IControllerAwareG
 
     private Country CountryOf(IReadOnlyDictionary<string, JsonElement> values) => disc.Look(Text(values, DiscId)).Country;
 
-    /// <summary>The memory card of the game this disc belongs to: the Japanese, the French and the German game have a save folder of their own.</summary>
-    private string CardPath(string folder, int card) => NativeConfig.CardPath(folder, card, disc.Look(SavedDisc(DataRoot)).Country);
+    /// <summary>The memory card of the game this disc belongs to: those of other countries have a save folder of their own.</summary>
+    private string CardPath(string folder, int card) => NativeConfig.CardPath(folder, card, disc.Look(SavedDisc(DataRoot)).Country, Playing(ReadSettings(Original).Values) is not null);
 
     internal const string WriteTest = ".write-test";
     /// <summary>The game ends at once in a folder it cannot save in, and could not even write down why.</summary>

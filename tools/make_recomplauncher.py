@@ -3,7 +3,7 @@
 
     python tools/make_recomplauncher.py OUT.json
 
-RecompLauncher checks the player's disc by its size and CRC32 (game.toml, game_japan.toml, game_france.toml, game_germany.toml), then opens
+RecompLauncher checks the player's disc by its size and CRC32 (game.toml, game_japan.toml, game_france.toml, game_germany.toml, game_britain.toml), then opens
 the Breath of Fire III Companion with it. The player's files stay in RecompLauncher's data folder, which an update never replaces. It shows no
 settings of its own: they are all in the Companion and in the game (Esc). The file with the RetroAchievements sign-in is not listed as a save,
 because saves can be uploaded.
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main(out):
     discs = {name: tomllib.loads((ROOT / file).read_text(encoding="utf-8"))["prepare_disc"]
-             for name, file in (("USA", "game.toml"), ("Japan", "game_japan.toml"), ("France", "game_france.toml"), ("Germany", "game_germany.toml"))}
+             for name, file in (("USA", "game.toml"), ("Japan", "game_japan.toml"), ("France", "game_france.toml"), ("Germany", "game_germany.toml"), ("Europe", "game_britain.toml"))}
     options = json.loads((ROOT / "options/options.json").read_text(encoding="utf-8"))
     options = {o["id"]: o for o in options["options"]}
 
@@ -36,11 +36,11 @@ def main(out):
         "inputs": [{
             "id": "game",
             "label": "Your own copy of the Breath of Fire III disc for the PlayStation, American (SLUS-00422), Japanese "
-                     "(SLPS-00990), French (SLES-01319) or German (SLES-01320): pick the .cue file, with its .bin tracks beside it. It is only read. "
-                     "Other European and patched discs do not work here.",
+                     "(SLPS-00990), French (SLES-01319), German (SLES-01320) or British (SLES-01304): pick the .cue file, with its .bin tracks beside it. It is only read. "
+                     "Patched discs do not work here.",
             "formats": [{"type": "file", "extensions": ["cue"]}],
             "check": {"iso9660": "SYSTEM.CNF"},                 # on every PlayStation disc; the game itself says when it is another one
-            "dumps": [{"name": name, "size": disc["known_sizes"][0], "crc32": disc["known_crc32"][0]} for name, disc in discs.items()],
+            "dumps": [{"name": name, "size": disc["known_sizes"][0], "crc32": crc} for name, disc in discs.items() for crc in disc["known_crc32"]],
         }],
         "start": {
             # The Companion, never the game itself: every setting is there. It finds the player's files in {data} by itself

@@ -22,7 +22,10 @@ public sealed partial class GameAdapter
             "Your download: .xdelta, .ppf, .zip or .7z, or a disc you patched.");
     }
 
-    private Hacks.Entry? Playing(IReadOnlyDictionary<string, JsonElement> values) => Text(values, PlayId) is { } id && id != Unchanged && CountryOf(values).American ? hacks.Find(id) : null;
+    private Hacks.Entry? Chosen(IReadOnlyDictionary<string, JsonElement> values) => Text(values, PlayId) is { } id && id != Unchanged ? hacks.Find(id) : null;
+    /// <summary>The chosen one, unless it was made for the disc of another country: then the original game is played.</summary>
+    private Hacks.Entry? Playing(IReadOnlyDictionary<string, JsonElement> values) =>
+        Chosen(values) is { } entry && (Text(values, FolderId) is not { } folder || Hacks.MadeFor(folder, entry.Id) is not { } made || made == CountryOf(values).Serial) ? entry : null;
 
     /// <summary>Takes in the file on the Add row, and returns the values with it chosen and the row empty again.</summary>
     private IReadOnlyDictionary<string, JsonElement> TakeIn(IReadOnlyDictionary<string, JsonElement> values)
@@ -57,7 +60,7 @@ public sealed partial class GameAdapter
         var entry = Playing(values)!;
         try
         {
-            hacks.Make(entry, DiscImage.Open(verdict.Mount!), Text(values, FolderId)!, disc.Sha256, progress is null ? null : new Forward(progress, TrF($"Preparing {entry.Name}…")), cancel);
+            hacks.Make(entry, DiscImage.Open(verdict.Mount!), Text(values, FolderId)!, verdict.Country, verdict.Country.American ? disc.Sha256 : null, progress is null ? null : new Forward(progress, TrF($"Preparing {entry.Name}…")), cancel);
             hackProblems.Remove(entry.Id);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException) { hackProblems[entry.Id] = error.Message; throw; }
@@ -73,7 +76,11 @@ public sealed partial class GameAdapter
 
     private void CheckHackOptions(OptionAvailability answer, IReadOnlyDictionary<string, JsonElement> values)
     {
-        if (Playing(values) is not { } entry) return;
+        if (Playing(values) is not { } entry)
+        {
+            if (Chosen(values) is { } other) answer.Note(PlayId, TrF($"{other.Name} was made for another disc, so the original game is played with this one."));
+            return;
+        }
         answer.Note(PlayId, string.Join(' ', new[] { entry.Author.Length > 0 ? TrF($"By {entry.Author}.") : "", GameText(entry.Note), GameText(hackProblems.GetValueOrDefault(entry.Id, "")) }.Where(part => part.Length > 0)));
         foreach (var option in options.All.Where(option => option.Clash == "any" || (option.Clash == "translation" && entry.Kind != "hack"))) answer.Disable(option.Id, TrF($"Only for the original English game. You are playing {entry.Name}."));
         var changes = options.All.Where(option => option.Clash == "hack").ToArray();
@@ -87,7 +94,7 @@ public sealed partial class GameAdapter
         yield return new("hack.remove", "Remove the hack or translation you chose", "Takes it out of the list and deletes what the launcher made for it. Its saves stay.", context =>
         {
             var values = ReadSettings(context.Profile);
-            if (Playing(values.Values) is not { } entry) return Task.FromResult(LauncherToolResult.Failure(Tr("Choose it under Play on the Hacks & languages page first.")));
+            if (Chosen(values.Values) is not { } entry) return Task.FromResult(LauncherToolResult.Failure(Tr("Choose it under Play on the Hacks & languages page first.")));
             var folder = CurrentFolder(context.Profile);
             RequireWritable(folder);
             var next = new Dictionary<string, JsonElement>(values.Values, StringComparer.Ordinal) { [PlayId] = OptionValue.From(Unchanged) };

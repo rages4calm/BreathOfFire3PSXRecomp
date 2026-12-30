@@ -5,6 +5,7 @@
     python tools/build.py --region japan --disc "path/to/Breath of Fire III (Japan).cue"
     python tools/build.py --region france --disc "path/to/Breath of Fire III (France).cue"
     python tools/build.py --region germany --disc "path/to/Breath of Fire III (Germany).cue"
+    python tools/build.py --region britain --disc "path/to/Breath of Fire III (Europe).cue"
 
 The disc is only read. The toolkit's own `title.py` is not used: it adds
 recomp-ui, and its normal disc preparation copies the whole disc into the
@@ -66,7 +67,7 @@ def main():
     p.add_argument("--jobs", type=int, default=8)
     p.add_argument("--linux", action="store_true", help="the Linux game, made on another system: cmake/linux_x64_toolchain.cmake")
     p.add_argument("--android", action="store_true", help="the Android app's library; needs NDK 28 (ANDROID_NDK_HOME, or the newest in the Android SDK)")
-    p.add_argument("--region", choices=("japan", "france", "germany"), help="the game of another country, from its own disc")
+    p.add_argument("--region", choices=("japan", "france", "germany", "britain"), help="the game of another country, from its own disc")
     p.add_argument("--step", choices=("all", "generate", "build"), default="all")
     p.add_argument("--train", action="store_true", help="a build that counts what the game does while it is played, for --profile")
     p.add_argument("--profile", type=Path, help="what --train counted, merged with llvm-profdata: the compiler then favours what is really used (README.md, Building)")

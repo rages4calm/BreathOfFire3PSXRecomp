@@ -12,7 +12,6 @@ using System.Text;
 public static class DiscChanges
 {
     private const int Raw = 2352, Data = 2048, Head = 0x800;
-    public const string Program = "SLUS_004.22";
 
     /// <summary>Where the files are. A file inside a folder is "BIN/WORLD00/AREA000.EMI".</summary>
     private static SortedDictionary<string, (int Sector, int Size)> Files(IDiscBytes disc)
@@ -63,14 +62,16 @@ public static class DiscChanges
     public sealed record Result(int Sectors, int ProgramPieces);
 
     /// <summary>Writes the package into <paramref name="folder"/>, which must be new. Throws when nothing differs or when it cannot be done.</summary>
+    /// <param name="country">Whose disc the player has.</param>
     /// <param name="discSha256">The SHA-256 of the player's data track: the game refuses the package on any other disc.</param>
-    public static Result Write(IDiscBytes own, IDiscBytes changed, string folder, string id, string name, string author, string kind, string discSha256, IProgress<double>? progress, CancellationToken cancel)
+    public static Result Write(IDiscBytes own, IDiscBytes changed, string folder, string id, string name, string author, string kind, Country country, string discSha256, IProgress<double>? progress, CancellationToken cancel)
     {
         SortedDictionary<string, (int Sector, int Size)> before = Files(own), after = Files(changed);
-        if (!after.ContainsKey(Program)) throw new InvalidDataException("The changed disc is not the American version, which this game is made from.");
+        var boot = country.Boot;
+        if (!before.ContainsKey(boot) || !after.ContainsKey(boot)) throw new InvalidDataException(OtherDisc);
         var byFile = before.Keys.ToHashSet().SetEquals(after.Keys) && before.All(file => Sectors(after[file.Key].Size) <= Sectors(file.Value.Size));
         // A file grew or was added: then it can only work if the changed disc is used as it lies.
-        if (!byFile && before[Program].Sector != after[Program].Sector) throw new InvalidDataException("This hack rebuilds the disc in a way the game cannot follow yet.");
+        if (!byFile && before[boot].Sector != after[boot].Sector) throw new InvalidDataException("This hack rebuilds the disc in a way the game cannot follow yet.");
 
         var sectors = new SortedDictionary<int, byte[]>();
         byte[] a = new byte[Raw], b = new byte[Raw];
@@ -84,7 +85,7 @@ public static class DiscChanges
             a.AsSpan(0, 16).CopyTo(kept);
             sectors[here] = kept;
         }
-        var program = before[Program];
+        var program = before[boot];
         var moved = new Dictionary<uint, uint>();
         if (byFile)
         {
@@ -93,7 +94,7 @@ public static class DiscChanges
             {
                 var other = after[path];
                 if (sector != other.Sector) moved[(uint)sector] = (uint)other.Sector;
-                if (path == Program) continue;
+                if (path == boot) continue;
                 for (var i = 0; i < Sectors(other.Size); i++)
                 {
                     Compare(sector + i, other.Sector + i);
@@ -112,7 +113,7 @@ public static class DiscChanges
             }
         }
 
-        byte[] mine = ReadFile(own, program), theirs = ReadFile(changed, after[Program]);
+        byte[] mine = ReadFile(own, program), theirs = ReadFile(changed, after[boot]);
         if (theirs.Length != mine.Length) throw new InvalidDataException("This hack changes the size of the game's program, which the game cannot follow yet.");
         var load = BinaryPrimitives.ReadUInt32LittleEndian(mine.AsSpan(0x18));
         var pieces = new List<(int At, int Length)>();
@@ -130,7 +131,7 @@ public static class DiscChanges
         void Line(FormattableString line) => text.Append(line.ToString(CultureInfo.InvariantCulture)).Append('\n');
         Line($"# Made by the launcher from the player's own patch and disc. It holds only what the patch changes.");
         Line($"format_version = 11\nid = \"{id}\"\nversion = \"{PackageVersion}\"\nname = {Quote(name)}\nauthor = {Quote(author)}\ndescription = \"{kind}\"\nlicense = \"See the hack's own notes\"\nresolver = \"declarative\"\n");
-        Line($"[[target]]\ngame_id = \"SLUS-00422\"\ndisc_sha256 = \"{discSha256}\"\n");
+        Line($"[[target]]\ngame_id = \"{country.Serial}\"\ndisc_sha256 = \"{discSha256}\"\n");
         Line($"[[feature]]\nid = \"{Feature}\"\nname = {Quote(name)}\ndescription = \"{kind}\"\ndefault_enabled = false");
         foreach (var (at, length) in pieces)
             Line($"\n[[patch]]\nfeature = \"{Feature}\"\ntarget = \"main_exe\"\naddress = 0x{load + (uint)(at - Head):X8}\nexpected = \"{Hex(mine, at, length)}\"\nreplace = \"{Hex(theirs, at, length)}\"");
@@ -150,6 +151,7 @@ public static class DiscChanges
         return new(sectors.Count, pieces.Count);
     }
 
+    internal const string OtherDisc = "The changed disc is another version of the game than the disc you chose. Each patch is made for one of them.";
     public const string Feature = "hack", PackageVersion = "1.0.0";
     private static string Hex(byte[] data, int at, int length) => string.Join(' ', data.AsSpan(at, length).ToArray().Select(value => value.ToString("x2", CultureInfo.InvariantCulture)));
     private static string Quote(string text) => "\"" + string.Concat(text.Where(c => c >= ' ')).Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";

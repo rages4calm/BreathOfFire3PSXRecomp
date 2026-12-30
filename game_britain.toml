@@ -1,0 +1,47 @@
+# Written by tools/make_region_map.py from game.toml: the British game, SLES-01304. Do not edit.
+
+[game]
+name = "Breath of Fire III"
+id = "SLES-01304"
+players = 1
+exe = "build/disc_britain/SLES_013.04"
+disc = "build/disc_britain/Breath of Fire III (Europe).cue"
+load_address = "0x80096800"
+entry_pc = "0x8014AA0C"
+text_size = "0x160800"
+stack_base = "0x801FFFF0"
+
+[prepare_disc]
+out_dir = "build/disc_britain"
+bin_name = "Breath of Fire III (Europe) (Track 1).bin"
+cue_name = "Breath of Fire III (Europe).cue"
+boot_exe = "SLES_013.04"
+known_sizes = [442806336]
+known_md5 = ["bfaff833c0120e58581848902de7ce2c", "382a17c57b6c9c2fab40893628528861"]
+known_sha1 = ["43c44794e1efc180cae069b3348e9cbc92e5fc0a", "9ce923228ddb90fbc16310a7f1a49c5e4f2dc6ec"]
+known_sha256 = ["fa7545e1ea69d939c6f9b0c665b5fcfd9c8d9de75481569f606774c3ccb825fd"]
+known_crc32 = ["08a881dc", "53a45e38"]
+
+[recompiler]
+seeds = "seeds/britain_funcs.txt"
+out_dir = "build/generated/britain"
+strict = true
+
+[runtime]
+window_title = "Breath of Fire III"
+memcard_dir = "saves"
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+pgxp_tolerance = -1.0
+pgxp_position_fallback = false
+
+[controller]
+default_mode = "digital"
+deadzone = 7849
+
+[widescreen.cull]
+bias_sites = ["0x8014C734", "0x80153660", "0x8015633C", "0x80156564", "0x80156808", "0x80157CBC"]
+range_sites = ["0x8014C73C", "0x80153668", "0x80156344", "0x8015656C", "0x80156810", "0x80157CC4"]

@@ -1,6 +1,6 @@
-/* The addresses in this source are those of the American game. The Japanese, the French and the German one are the same program with
+/* The addresses in this source are those of the American game. The Japanese, French, German and British ones are the same program with
  * everything a little further along: us(...) says where a thing lies in the game this is built for, and code(...) what an
- * instruction there reads. Both are looked up while compiling, in src/japan_where.inc, src/france_where.inc and src/germany_where.inc; one that is
+ * instruction there reads. Both are looked up while compiling, in src/japan_where.inc and the files like it; one that is
  * not in it does not compile. After adding one, run tools/make_region_map.py for each. */
 #pragma once
 #include <cstdint>
@@ -12,23 +12,32 @@ inline constexpr uint32_t kNameBytes = 8;
 inline constexpr uint32_t kNameBytes = 12;
 #endif
 
-enum : int { GAME_USA = 1, GAME_JAPAN = 2, GAME_FRANCE = 4, GAME_GERMANY = 8 };       /* Bof3Option::not_in */
+enum : int { GAME_USA = 1, GAME_JAPAN = 2, GAME_FRANCE = 4, GAME_GERMANY = 8, GAME_BRITAIN = 16 };       /* Bof3Option::not_in */
 #if defined(BOF3_JAPAN)
 inline constexpr int kGame = GAME_JAPAN;
 #define BOF3_REGION "japan"             /* the folder of its saves */
+#define BOF3_SERIAL "SLPS-00990"
 #elif defined(BOF3_FRANCE)
 inline constexpr int kGame = GAME_FRANCE;
 #define BOF3_REGION "france"
+#define BOF3_SERIAL "SLES-01319"
 #define BOF3_EUROPE
 #elif defined(BOF3_GERMANY)
 inline constexpr int kGame = GAME_GERMANY;
 #define BOF3_REGION "germany"
+#define BOF3_SERIAL "SLES-01320"
+#define BOF3_EUROPE
+#elif defined(BOF3_BRITAIN)
+inline constexpr int kGame = GAME_BRITAIN;
+#define BOF3_REGION "britain"
+#define BOF3_SERIAL "SLES-01304"
 #define BOF3_EUROPE
 #else
 inline constexpr int kGame = GAME_USA;
 #define BOF3_REGION ""
+#define BOF3_SERIAL "SLUS-00422"
 #endif
-inline constexpr bool kJapan = kGame == GAME_JAPAN, kEurope = kGame == GAME_FRANCE || kGame == GAME_GERMANY;
+inline constexpr bool kJapan = kGame == GAME_JAPAN, kEurope = kGame == GAME_FRANCE || kGame == GAME_GERMANY || kGame == GAME_BRITAIN;
 
 #ifdef BOF3_JAPAN
 /* Which face button says yes, runs, opens the menu and goes back, as long as the player has not moved them. */
@@ -46,8 +55,10 @@ inline constexpr Place kPlaces[] = {
 #include "japan_where.inc"
 #elif defined(BOF3_FRANCE)
 #include "france_where.inc"
-#else
+#elif defined(BOF3_GERMANY)
 #include "germany_where.inc"
+#else
+#include "britain_where.inc"
 #endif
 };
 inline constexpr Instruction kInstructions[] = {
@@ -55,8 +66,10 @@ inline constexpr Instruction kInstructions[] = {
 #include "japan_code.inc"
 #elif defined(BOF3_FRANCE)
 #include "france_code.inc"
-#else
+#elif defined(BOF3_GERMANY)
 #include "germany_code.inc"
+#else
+#include "britain_code.inc"
 #endif
 };
 }  // namespace bof3_where

@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 
-GAMES = {"usa": 1, "japan": 2, "france": 4, "germany": 8}                    # src/bof3_where.h
+GAMES = {"usa": 1, "japan": 2, "france": 4, "germany": 8, "britain": 16}                    # src/bof3_where.h
 
 
 def text(value):

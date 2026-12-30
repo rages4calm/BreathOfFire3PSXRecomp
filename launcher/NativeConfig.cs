@@ -176,7 +176,7 @@ public static class NativeConfig
     /// <summary>The room password the game would send.</summary>
     public static string StoredPassword(string folder) => Load(folder, RoomFile).Bytes is { Length: > 4 } bytes ? Dpapi.Unprotect(System.Text.Encoding.ASCII.GetString(bytes).Trim()) : "";
 
-    private static readonly System.Text.RegularExpressions.Regex HackFolder = new(@"[\\/]hacks[\\/][^\\/]+$"), SeedFolder = new(@"[\\/](rando|ap)[\\/][^\\/]+$"), CountryFolder = new(@"[\\/](japan|france|germany)$");
+    private static readonly System.Text.RegularExpressions.Regex HackFolder = new(@"[\\/]hacks[\\/][^\\/]+$"), SeedFolder = new(@"[\\/](rando|ap)[\\/][^\\/]+$"), CountryFolder = new(@"[\\/](japan|france|germany|britain)$");
 
     private static TomlValue Number(GameOptions.Entry entry, string text)
     {
@@ -213,15 +213,15 @@ public static class NativeConfig
     }
 
     /// <summary>The file of memory card 1 or 2: saves/card1.mcd, unless settings.toml names another. The Japanese game keeps its own in the folder japan
-    /// below that, the French one in france, the German one in germany; it writes so in settings.toml when it starts, and the American game takes it out again.</summary>
-    public static string CardPath(string folder, int card, Country? country = null)
+    /// below that, the French one in france, the German one in germany, the British one in britain; it writes so in settings.toml when it starts, and the American game takes it out again.</summary>
+    public static string CardPath(string folder, int card, Country? country = null, bool hack = false)
     {
         TomlDocument settings;
         try { settings = Toml(Load(folder, SettingsFile).Bytes); }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException) { settings = TomlDocument.Parse(""); }
         string? Named(string key) => settings.Get("memcard", key) is { Kind: TomlKind.String, Text.Length: > 0 } value ? value.Text : null;
         var saves = CountryFolder.Replace(Named("dir") ?? "saves", "");
-        if (country is { American: false }) saves = HackFolder.Replace(SeedFolder.Replace(saves, ""), "") + country.Saves;
+        if (country is { American: false }) saves = (hack ? SeedFolder.Replace(saves, "") : HackFolder.Replace(SeedFolder.Replace(saves, ""), "")) + country.Saves;
         return Path.GetFullPath(Path.Combine(folder, Named("card" + card) ?? Path.Combine(saves, $"card{card}.mcd")));
     }
 }

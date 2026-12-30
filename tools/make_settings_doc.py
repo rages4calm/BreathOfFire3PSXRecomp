@@ -11,7 +11,7 @@ def text():
     data = json.loads((ROOT / "options/options.json").read_text(encoding="utf-8"))
     out = ["# Every setting", "",
            "All of them are in the Companion and in the menu of the game (**Esc**). The choice in **bold** is the one it starts with, and it is",
-           "nearly always the original. **¹** only with the American disc: it needs that disc's English texts or numbers. **²** only with the French and the German disc. This page is written by `tools/make_settings_doc.py`.", ""]
+           "nearly always the original. **¹** only with the American disc: it needs that disc's English texts or numbers. **²** only with the European discs (French, German, British). This page is written by `tools/make_settings_doc.py`.", ""]
     for page in data["pages"]:
         rows = [o for o in data["options"] if o["page"] == page["id"]]
         if not rows:

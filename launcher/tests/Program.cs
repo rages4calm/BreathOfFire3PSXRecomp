@@ -27,6 +27,8 @@ var trackFrance = MadeUpDisc.Track("SLES_013.19")[..^4704];
 var tomlFrance = MadeUpDisc.GameToml(trackFrance, "SLES-01319");
 var trackGermany = MadeUpDisc.Track("SLES_013.20").Concat(new byte[2352]).ToArray();
 var tomlGermany = MadeUpDisc.GameToml(trackGermany, "SLES-01320");
+var trackBritain = MadeUpDisc.Track("SLES_013.04").Concat(new byte[4704]).ToArray();
+var tomlBritain = MadeUpDisc.GameToml(trackBritain, "SLES-01304");
 string NewGame(string name)
 {
     var folder = Path.Combine(root, name);
@@ -34,7 +36,7 @@ string NewGame(string name)
     foreach (var country in Country.All) File.WriteAllText(Path.Combine(folder, country.ExeName), "not a program");
     return folder;
 }
-GameAdapter Adapter(string folder, string data = "data", GameOptions? options = null, string? game = null) => new((Path.Combine(root, data), folder), options ?? GameOptions.Load(), game ?? toml, tomlJapan, tomlFrance, tomlGermany);
+GameAdapter Adapter(string folder, string data = "data", GameOptions? options = null, string? game = null) => new((Path.Combine(root, data), folder), options ?? GameOptions.Load(), game ?? toml, tomlJapan, tomlFrance, tomlGermany, tomlBritain);
 JsonElement On(string value) => OptionValue.From(value);
 
 try
@@ -265,7 +267,7 @@ try
         Check(With(japan) is { Ready: true } right && right.Summary.Contains("(Japan)"), "the Japanese disc is right: " + With(japan).Summary);
         Check(adapter.BuildLaunchPlan(profile, values, false) is var plays && plays.Executable == Path.Combine(folder, Country.Japan.ExeName) && plays.Arguments[2] == japan, "it starts the Japanese program");
         var without = adapter.CheckOptions(profile, values);
-        Check(new[] { "voice.read", "comfort.descriptions", "definitive.levels", "randomizer.enabled", "archipelago.enabled", GameAdapter.PlayId }.All(id => without.Options.ContainsKey(id)) && !without.Options.ContainsKey("picture.shape"), "what needs the American disc is greyed out");
+        Check(new[] { "voice.read", "comfort.descriptions", "definitive.levels", "randomizer.enabled", "archipelago.enabled" }.All(id => without.Options.ContainsKey(id)) && !without.Options.ContainsKey(GameAdapter.PlayId) && !without.Options.ContainsKey("picture.shape"), "what needs the American disc is greyed out");
         Check(NativeConfig.CardPath(folder, 1, Country.Japan) == Path.Combine(folder, "saves", "japan", "card1.mcd") && NativeConfig.CardPath(folder, 1) == Path.Combine(folder, "saves", "card1.mcd"), "each game has its own memory cards");
         File.Delete(Path.Combine(folder, Country.Japan.ExeName));
         Check(Fails(() => adapter.BuildLaunchPlan(profile, values, false), "a missing program").Contains(Country.Japan.ExeName), "a missing Japanese program is named");
@@ -298,6 +300,14 @@ try
         without = adapter.CheckOptions(profile, values);
         Check(!without.Options.ContainsKey("comfort.europe_speed") && without.Options.ContainsKey("randomizer.enabled"), "the German game has its speed and not the randomizer");
         Check(NativeConfig.CardPath(folder, 1, Country.Germany) == Path.Combine(folder, "saves", "germany", "card1.mcd"), "and its own memory cards");
+        // The British disc.
+        With(MadeUpDisc.Write(Path.Combine(root, "disc-british"), trackBritain));
+        await adapter.RunCheckAsync(profile, values, null, default);
+        Check(adapter.CheckReady(profile, values) is { Ready: true } british && british.Summary.Contains("(Europe)"), "the British disc is right: " + adapter.CheckReady(profile, values).Summary);
+        Check(adapter.BuildLaunchPlan(profile, values, false).Executable == Path.Combine(folder, Country.Britain.ExeName), "it starts the British program");
+        without = adapter.CheckOptions(profile, values);
+        Check(!without.Options.ContainsKey("comfort.europe_speed") && without.Options.ContainsKey("randomizer.enabled"), "the British game has its speed and not the randomizer");
+        Check(NativeConfig.CardPath(folder, 1, Country.Britain) == Path.Combine(folder, "saves", "britain", "card1.mcd"), "and its own memory cards");
         whole[19 * 2352 + 1000] ^= 1;
         await Refused("french-patched", whole, "patch");
         Check(!With(Path.Combine(root, "nothing.cue")).Ready, "a file that is gone");
@@ -310,7 +320,7 @@ try
         // The real files can be read.
         _ = new DiscCheck(Country.Tomls(), new FileHashCache(Path.Combine(root, "x.json")));
 
-        foreach (var name in new[] { "BOF3_DISC_JAPAN", "BOF3_DISC_FRANCE", "BOF3_DISC_GERMANY" })
+        foreach (var name in new[] { "BOF3_DISC_JAPAN", "BOF3_DISC_FRANCE", "BOF3_DISC_GERMANY", "BOF3_DISC_BRITAIN" })
         {
             if (Environment.GetEnvironmentVariable(name) is not { Length: > 0 } real) continue;
             var own = new GameAdapter((Path.Combine(root, "real-" + name), folder), GameOptions.Load(), Country.Tomls());
@@ -454,7 +464,7 @@ try
         string Refuse(string name, byte[] bytes) => Fails(() => controller.Commit(GameAdapter.AddId, On(Put(name, bytes))), name);
         Check(Refuse("notes.txt", "just words"u8.ToArray()).Contains("not a patch"), "not a patch");
         Check(Refuse("packed.rar", "Rar!...."u8.ToArray()).Contains(".rar"), "a .rar");
-        Check(Fails(() => controller.Commit(GameAdapter.AddId, On(MadeUpDisc.Write(Path.Combine(root, "eu-disc"), MadeUpDisc.Track("SLES_111.11")))), "a European disc").Contains("American"), "a disc of another country");
+        Check(Fails(() => controller.Commit(GameAdapter.AddId, On(MadeUpDisc.Write(Path.Combine(root, "eu-disc"), MadeUpDisc.Track("SLES_111.11")))), "a European disc").Contains("the game can play"), "a disc of another game");
         Check(Now() == "original", "nothing was chosen");
         async Task Bad(string name, byte[] bytes, string says)
         {
@@ -467,6 +477,31 @@ try
         await Bad("nothing.xdelta", MadeUpDisc.Delta(plain, plain), "changes nothing");
         var broken = MadeUpDisc.Delta(plain, changed);
         await Bad("cut.xdelta", broken[..(broken.Length / 2)], "damaged");
+        // A patch belongs to one disc: made for the British one it plays there, with saves of its own, and the American disc plays the original game.
+        {
+            var third = NewGame("hack-game-3");
+            byte[] British(int shift = 0, Action<byte[]>? exe = null, Action<byte[]>? file = null) => MadeUpDisc.Game(shift, exe, file, "SLES_013.04");
+            var uk = British();
+            var both = new GameAdapter((Path.Combine(root, "hack-data-3"), third), GameOptions.Load(), MadeUpDisc.GameToml(plain), tomlJapan, tomlFrance, tomlGermany, MadeUpDisc.GameToml(uk, "SLES-01304"));
+            var window = new LauncherController(both);
+            var ukCue = MadeUpDisc.Write(Path.Combine(root, "hack-disc-uk"), uk);
+            async Task<string> Make() { try { await both.RunCheckAsync(profile, window.Snapshot.Values, null, default); return ""; } catch (InvalidDataException error) { return error.Message; } }
+            window.Commit(GameAdapter.DiscId, On(ukCue));
+            await Make();
+            window.Commit(GameAdapter.AddId, On(Put("spanish.xdelta", MadeUpDisc.Delta(uk, British(0, Change, Area)))));
+            var why = await Make();
+            var spanish = window.Snapshot.Values[GameAdapter.PlayId].GetString()!;
+            Check(why == "" && Hacks.MadeFor(third, spanish) == "SLES-01304" && both.CheckReady(profile, window.Snapshot.Values) is { Ready: true } ok && ok.Summary.Contains("spanish"), $"a patch for the British disc: {why} " + both.CheckReady(profile, window.Snapshot.Values).Summary);
+            Check(File.ReadAllText(Path.Combine(Hacks.PackageFolder(third, spanish), "manifest.toml")).Contains($"disc_sha256 = \"{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(uk)).ToLowerInvariant()}\""), "for exactly this copy of it");
+            Check(both.BuildLaunchPlan(profile, window.Snapshot.Values, false).Executable == Path.Combine(third, Country.Britain.ExeName) && File.ReadAllText(Path.Combine(third, "mods", "state.toml")).Contains(spanish), "the British program plays it");
+            Check(NativeConfig.CardPath(third, 1, Country.Britain, hack: true) is var card && card.Contains(Path.Combine("saves", "hacks", "spanish-")) && card.EndsWith(Path.Combine("britain", "card1.mcd")), "with saves of its own: " + card);
+            window.Commit(GameAdapter.DiscId, On(cue));
+            await Make();
+            Check(both.CheckReady(profile, window.Snapshot.Values) is { Ready: true } plainly && !plainly.Summary.Contains("spanish") && !File.ReadAllText(Path.Combine(third, "mods", "state.toml")).Contains(spanish), "with the American disc the original game is played");
+            Check(both.CheckOptions(profile, window.Snapshot.Values).Notes[GameAdapter.PlayId].Contains("another disc"), "and the page says why");
+            window.Commit(GameAdapter.DiscId, On(ukCue));
+            Check(both.CheckReady(profile, window.Snapshot.Values).Summary.Contains("spanish") && File.ReadAllText(Path.Combine(third, "mods", "state.toml")).Contains(spanish), "back with the British disc it is there again");
+        }
         var chd = Path.Combine(root, "hack.chd");
         File.WriteAllBytes(chd, MadeUpDisc.Chd(plain.Length / 2352));
         controller.Commit(GameAdapter.DiscId, On(chd));
@@ -700,7 +735,7 @@ try
         // The room is measured where the pictures go, not at the root of the path: on SteamOS that is another partition, and full.
         var asked = new List<string>();
         long? room = (4L << 30) - 1;
-        var roomy = new GameAdapter((Path.Combine(root, "packs-data"), folder), GameOptions.Load(), toml, tomlJapan, tomlFrance, tomlGermany) { FreeRoom = where => { asked.Add(where); return room; } };
+        var roomy = new GameAdapter((Path.Combine(root, "packs-data"), folder), GameOptions.Load(), toml, tomlJapan, tomlFrance, tomlGermany, tomlBritain) { FreeRoom = where => { asked.Add(where); return room; } };
         var rightDisc = MadeUpDisc.Write(Path.Combine(root, "hd-disc"), track);
         var values = new Dictionary<string, JsonElement>(controller.Snapshot.Values) { [GameAdapter.DiscId] = OptionValue.From(rightDisc) };
         await roomy.RunCheckAsync(profile, values, null, default);
@@ -904,7 +939,7 @@ try
             RecompLauncherHome.Install = install;
             Check(RecompLauncherHome.Data is null && RecompLauncherHome.Shipped(home) == home, "every other copy is as before");
             RecompLauncherHome.Pretend = name => name switch { "RECOMPLAUNCHER" => "1", "RECOMPLAUNCHER_DATA" => home, _ => null };
-            GameAdapter Here() => new((home, home), GameOptions.Load(), toml, tomlJapan, tomlFrance, tomlGermany);
+            GameAdapter Here() => new((home, home), GameOptions.Load(), toml, tomlJapan, tomlFrance, tomlGermany, tomlBritain);
             Check(GameAdapter.Prepare(home, null) == (home, home), "it opens on RecompLauncher's folder");
             var adapter = Here();
             // An older Companion's own file, copied in by the library, names a game and a disc somewhere else.

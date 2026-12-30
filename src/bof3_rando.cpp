@@ -90,10 +90,10 @@ bool save_folder(const std::string &asked) {
     our_folder().clear();
     for (const std::string own : {"/rando/", "/ap/"})
         if (const auto mark = dir.rfind(own); mark != std::string::npos && dir.find('/', mark + own.size()) == std::string::npos) dir.erase(mark);
-    /* Save states are named after the place where the program starts, which is the same in all the games: the Japanese, the French and the German one have a folder of their own. */
-    for (const std::string own : {"/japan", "/france", "/germany"})
+    /* Save states are named after the place where the program starts, which is the same in all the games: those of other countries have a folder of their own. */
+    for (const std::string own : {"/japan", "/france", "/germany", "/britain"})
         if (const auto mark = dir.rfind(own); mark != std::string::npos && mark + own.size() == dir.size()) dir.erase(mark);
-    if (kGame != GAME_USA)
+    if (kGame != GAME_USA && !bof3_hack_on())
         if (const auto mark = dir.rfind("/hacks/"); mark != std::string::npos && dir.find('/', mark + 7) == std::string::npos) dir.erase(mark);
     if (!sub.empty()) dir = (dir.empty() ? "saves" : dir) + "/" + sub;
     if (dir == before || (before.empty() && dir == "saves")) { our_folder() = sub; return true; }
@@ -219,7 +219,7 @@ void check_save_folder() {
     const bool seed = taken.rfind("rando/", 0) == 0 && taken.size() == 6 + 8, room = taken.rfind("ap/", 0) == 0 && taken.find('-') != std::string::npos;
     if (!seed && !room) {
         taken = last == std::string::npos ? "" : root.substr(last + 1);
-        if (taken != "japan" && taken != "france" && taken != "germany") taken.clear();
+        if (taken != "japan" && taken != "france" && taken != "germany" && taken != "britain") taken.clear();
     }
     if (taken == our_folder()) return;
     const char *title = "Breath of Fire III", *text =

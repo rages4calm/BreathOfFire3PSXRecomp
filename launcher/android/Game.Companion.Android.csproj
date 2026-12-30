@@ -39,6 +39,7 @@
     <EmbeddedResource Include="../../game_japan.toml" LogicalName="game_japan.toml" />
     <EmbeddedResource Include="../../game_france.toml" LogicalName="game_france.toml" />
     <EmbeddedResource Include="../../game_germany.toml" LogicalName="game_germany.toml" />
+    <EmbeddedResource Include="../../game_britain.toml" LogicalName="game_britain.toml" />
     <EmbeddedResource Include="../scene.jpg" LogicalName="scene.jpg" />
     <Compile Include="../*.cs;../hd/*.cs" Exclude="../Program.cs" Link="Shared/%(Filename)%(Extension)" />
     <PackageReference Include="Companion.Launcher.Core" Version="[0.31.0]" />
@@ -56,7 +57,7 @@
     <AndroidJavaSource Include="java/*.java" Bind="false" />
     <AndroidJavaSource Include="$(SdlJava)/org/libsdl/app/*.java" Bind="false" />
     <AndroidNativeLibrary Remove="native/**/*.so" />
-    <AndroidNativeLibrary Include="native/$(Abi)/libmain.so;native/$(Abi)/libjapan.so;native/$(Abi)/libfrance.so;native/$(Abi)/libgermany.so" Abi="$(Abi)" />
+    <AndroidNativeLibrary Include="native/$(Abi)/libmain.so;native/$(Abi)/libjapan.so;native/$(Abi)/libfrance.so;native/$(Abi)/libgermany.so;native/$(Abi)/libbritain.so" Abi="$(Abi)" />
     <AndroidAsset Include="package/**/*" Link="game/%(RecursiveDir)%(Filename)%(Extension)" LogicalName="game/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <Target Name="CleanKitPaths" AfterTargets="ResolvePackageAssets" Condition="'$(Configuration)'=='Release'">

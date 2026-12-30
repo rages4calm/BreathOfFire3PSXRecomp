@@ -1,4 +1,4 @@
-/* The French and the German disc at the speed of the American game.
+/* The French, the German and the British disc at the speed of the American game.
  *
  * European televisions showed 50 pictures a second. Capcom switched the game to that, moved the picture 24 lines down and
  * changed little else, so everything that counts pictures ran a sixth slower. With the option "Speed of the European disc" on

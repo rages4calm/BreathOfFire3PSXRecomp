@@ -1,4 +1,4 @@
-/* The Japanese, the French and the German disc have a program of their own beside this one. The Companion picks the right one; started any
+/* The Japanese, French, German and British discs have a program of their own beside this one. The Companion picks the right one; started any
  * other way (from RecompLauncher, a shortcut, a terminal) with such a disc, this program starts the other with the same words, waits for it
  * and ends the way it ended.
  *
@@ -7,7 +7,7 @@
 #include "bof3_options.h"
 #include "bof3_where.h"
 
-#if !defined(BOF3_JAPAN) && !defined(BOF3_FRANCE) && !defined(BOF3_GERMANY) && !defined(__ANDROID__)
+#if !defined(BOF3_JAPAN) && !defined(BOF3_FRANCE) && !defined(BOF3_GERMANY) && !defined(BOF3_BRITAIN) && !defined(__ANDROID__)
 #include "disc_identity.h"
 #include "psx_sdl.h"
 
@@ -55,7 +55,7 @@ const char *program_for(fs::path disc) {
     std::string start(64 * 2352, '\0');
     in.read(start.data(), (std::streamsize)start.size());
     start.resize((size_t)std::max<std::streamsize>(0, in.gcount()));
-    for (const auto &[file, program] : {std::pair{"SLPS_009.90", "BreathOfFire3Japan"}, std::pair{"SLES_013.19", "BreathOfFire3France"}, std::pair{"SLES_013.20", "BreathOfFire3Germany"}})
+    for (const auto &[file, program] : {std::pair{"SLPS_009.90", "BreathOfFire3Japan"}, std::pair{"SLES_013.19", "BreathOfFire3France"}, std::pair{"SLES_013.20", "BreathOfFire3Germany"}, std::pair{"SLES_013.04", "BreathOfFire3Britain"}})
         if (start.find(file) != std::string::npos) return program;
     return nullptr;
 }
@@ -81,10 +81,8 @@ void say_why(const fs::path &disc, const char *program) {
     const auto &number = id.detected_serial;
     std::string text;
     if (program) text = "This disc needs the program " + std::string(program) + ", which is not beside the game. Please unpack the whole download again.";
-    else text = (number == "SLES-01304" ? "This is the British disc (SLES-01304). It does not work yet: it is another build of the game."
-                 : number.empty()       ? "This is not a disc the game can play."
-                                        : "This disc is " + number + ".") +
-        std::string("\n\nThe game needs one of these discs of Breath of Fire III:\nAmerican, SLUS-00422\nJapanese, SLPS-00990\nFrench, SLES-01319\nGerman, SLES-01320");
+    else text = (number.empty() ? "This is not a disc the game can play." : "This disc is " + number + ".") +
+        std::string("\n\nThe game needs one of these discs of Breath of Fire III:\nAmerican, SLUS-00422\nJapanese, SLPS-00990\nFrench, SLES-01319\nGerman, SLES-01320\nBritish, SLES-01304");
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Breath of Fire III: this disc does not work", text.c_str(), nullptr);
 }
 }  // namespace

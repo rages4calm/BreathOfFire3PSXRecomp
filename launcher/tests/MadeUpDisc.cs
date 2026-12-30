@@ -32,7 +32,7 @@ static class MadeUpDisc
 
     /// <summary>A disc with a program and one data file, each sector raw. <paramref name="shift"/> puts the data file that many sectors
     /// further on, and the program's own list of places with it, as a disc builder does.</summary>
-    public static byte[] Game(int shift = 0, Action<byte[]>? program = null, Action<byte[]>? file = null)
+    public static byte[] Game(int shift = 0, Action<byte[]>? program = null, Action<byte[]>? file = null, string bootFile = "SLUS_004.22")
     {
         const int Sectors = 40, Exe = 20, Size = 3 * 2048;
         var data = new byte[Sectors][];
@@ -48,7 +48,7 @@ static class MadeUpDisc
         file?.Invoke(content);
         for (var i = 0; i < Size; i++) data[Exe + i / 2048][i % 2048] = exe[i];
         for (var i = 0; i < content.Length; i++) data[25 + shift + i / 2048][i % 2048] = content[i];
-        var boot = "BOOT = cdrom:\\SLUS_004.22;1\r\n"u8.ToArray();
+        var boot = Encoding.ASCII.GetBytes($"BOOT = cdrom:\\{bootFile};1\r\n");
         boot.CopyTo(data[19], 0);
         data[16][0] = 1;
         "CD001"u8.CopyTo(data[16].AsSpan(1));
@@ -56,7 +56,7 @@ static class MadeUpDisc
         var root = Record("\0", 18, 2048, 2);
         root.CopyTo(data[16], 156);
         var at = 0;
-        foreach (var record in new[] { root, Record("BIN", 17, 2048, 2), Record("SLUS_004.22;1", Exe, Size, 0), Record("SYSTEM.CNF;1", 19, boot.Length, 0) }) { record.CopyTo(data[18], at); at += record.Length; }
+        foreach (var record in new[] { root, Record("BIN", 17, 2048, 2), Record(bootFile + ";1", Exe, Size, 0), Record("SYSTEM.CNF;1", 19, boot.Length, 0) }) { record.CopyTo(data[18], at); at += record.Length; }
         root.CopyTo(data[17], 0);
         Record("AREA.EMI;1", 25 + shift, content.Length, 0).CopyTo(data[17], root.Length);
         var raw = new byte[Sectors * 2352];

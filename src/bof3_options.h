@@ -42,6 +42,7 @@ int bof3_note_set(const char *id, const char *value);    /* as bof3_option_set *
 
 /* The hack or translation the launcher switched on (mods/state.toml), or "" for the original game. */
 const char *bof3_hack_name(void);
+int bof3_hack_on(void);
 int bof3_hack_blocks(const Bof3Option *option);
 
 /* Called every step of the game: see bof3_descriptions.cpp. */

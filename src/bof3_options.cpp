@@ -268,9 +268,10 @@ const Hack &hack() {
         }
         if (on.empty() || on.find('/') != std::string::npos) return h;
         std::ifstream in(mods + "installed/" + on + "/1.0.0/manifest.toml");
-        while (std::getline(in, line) && line.rfind("[[", 0) != 0) {
+        while (std::getline(in, line)) {                    /* its name comes first, then the disc it is for */
             if (line.rfind("name", 0) == 0) h.name = quoted(line);
-            if (line.rfind("description", 0) == 0) h.kind = quoted(line) == "hack" ? 2 : 1;
+            else if (line.rfind("description", 0) == 0) h.kind = quoted(line) == "hack" ? 2 : 1;
+            else if (line.rfind("game_id", 0) == 0) { if (quoted(line) != BOF3_SERIAL) h = {}; break; }
         }
         return h;
     }();
@@ -315,6 +316,7 @@ const Bof3Option *bof3_option_find(const char *id) {
     return nullptr;
 }
 const char *bof3_hack_name(void) { return bof3_ap_on() ? "Archipelago" : bof3_rando_on() && !hack().kind ? "the randomizer" : hack().name.c_str(); }
+int bof3_hack_on(void) { return hack().kind != 0; }
 int bof3_hack_blocks(const Bof3Option *o) {
     if (o->not_in & kGame) return 1;
     if ((bof3_rando_on() || bof3_ap_on()) && !std::strcmp(o->id, "retroachievements.enabled")) return 1;

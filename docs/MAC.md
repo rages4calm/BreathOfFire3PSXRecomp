@@ -31,4 +31,4 @@ Tried on one Mac (M5 Ultra, macOS 27) with the American disc: the start of the g
 
 - **Read aloud** uses the Mac's own voice (`say`).
 - **HD pictures** are made by the Companion, so they cannot be made on the Mac.
-- **Not tried:** Macs with an Intel processor, the Japanese, French and German disc, controllers, RetroAchievements and Archipelago.
+- **Not tried:** Macs with an Intel processor, the Japanese, French, German and British disc, controllers, RetroAchievements and Archipelago.

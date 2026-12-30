@@ -1,12 +1,12 @@
 <h1 align="center"><img src="docs/images/logo.png" alt="Breath of Fire III Recomp" width="720"></h1>
 
-**Breath of Fire III** (PlayStation, **American, Japanese, French or German disc**) as a native game for Windows, Linux and Android: loading in moments, widescreen up to 48:9, 3D up to 16 times
+**Breath of Fire III** (PlayStation, **American, British, Japanese, French or German disc**) as a native game for Windows, Linux and Android: loading in moments, widescreen up to 48:9, 3D up to 16 times
 sharper, smooth motion, save anywhere, rewind, a Field Guide with a map, a randomizer, Archipelago, music and picture packs, hacks and translations, and about a
 hundred settings, all changed in the launcher or **while you play with Esc**. It is built on [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) from your own disc.
 
 **It plays like the original until you turn something on. Only the PlayStation's waiting is gone,** and even that you can have [back](#less-waiting). You never edit a file.
 
-[**Download**](https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/latest) · [**Is it supported?**](#is-it-supported) · [**Android**](#android) · [Quick start](#quick-start) · [Japanese disc](#the-japanese-disc) · [French and German disc](#the-french-and-the-german-disc) · [Esc menu](#the-in-game-menu-press-esc) ·
+[**Download**](https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/latest) · [**Is it supported?**](#is-it-supported) · [**Android**](#android) · [Quick start](#quick-start) · [Japanese disc](#the-japanese-disc) · [French, German and British disc](#the-french-the-german-and-the-british-disc) · [Esc menu](#the-in-game-menu-press-esc) ·
 [Features](#features) · [Controls](#controls) · [Launcher](#the-companion-launcher) · [**FAQ**](#faq) · [Every setting](docs/SETTINGS.md) · [Report a bug](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/new/choose)
 
 **Discord:** `chrono.trigger` (project author) · [**R.A.I.D. — Retro AI Development**](https://discord.gg/Ad9BwSzctP)
@@ -74,12 +74,11 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 >
 > | Language | How |
 > |---|---|
-> | **English** | American disc, SLUS-00422 |
+> | **English** | American disc, SLUS-00422, or British disc, SLES-01304 |
 > | **Japanese** | Japanese disc, SLPS-00990 |
 > | **French** | French disc, SLES-01319 |
 > | **German** | German disc, SLES-01320 |
-> | **Any other** | A fan translation you have, made for the American disc |
-> | British disc | Not yet |
+> | **Any other** | A fan translation you have, with the disc it was made for |
 >
 > The menus we added are in English. There is **no download with the game in it**, and please don't ask for one.
 
@@ -101,9 +100,9 @@ hundred settings, all changed in the launcher or **while you play with Esc**. It
 | **RetroAchievements** | **Built in, Casual only** | No real unlock has been earned with it yet |
 | **Controllers** | **Yes** | Xbox, PlayStation and others. Plug in and play, or change the buttons in the launcher. An old or unusual USB joystick: the page **Controller** sets it up with you, button by button |
 | **Japanese disc** (SLPS-00990) | **Yes, new: please test** | The whole game in Japanese. [What is not in it yet](#the-japanese-disc) |
-| **French disc** (SLES-01319) | **Yes, new: please test** | The whole game in French, at the speed of the American one. [What is not in it yet](#the-french-and-the-german-disc) |
-| **German disc** (SLES-01320) | **Yes, new: please test** | The whole game in German, at the speed of the American one. [What is not in it yet](#the-french-and-the-german-disc) |
-| **British disc** | **No** | |
+| **French disc** (SLES-01319) | **Yes, new: please test** | The whole game in French, at the speed of the American one. [What is not in it yet](#the-french-the-german-and-the-british-disc) |
+| **German disc** (SLES-01320) | **Yes, new: please test** | The whole game in German, at the speed of the American one. [What is not in it yet](#the-french-the-german-and-the-british-disc) |
+| **British disc** (SLES-01304) | **Yes, new: please test** | The whole game in English, at the speed of the American one. [What is not in it yet](#the-french-the-german-and-the-british-disc) |
 
 ### What works together
 
@@ -126,15 +125,15 @@ Put a Japanese disc in on the page **Disc** and press **Play**: the launcher see
 guide, timer and the rest work as they do with the American disc. Its saves are kept apart, in `saves/japan`. Buttons are as on that disc: **circle** says yes and **cross** goes back,
 and **Yes and back buttons** on the page **Game** changes that.
 
-**Only with the American disc for now:** hacks and translations, the page **Definitive**, randomizer, Archipelago, RetroAchievements, read aloud and clear descriptions. They need the
+**Only with the American disc for now:** the page **Definitive**, randomizer, Archipelago, RetroAchievements, read aloud and clear descriptions. They need the
 English texts or the numbers of that disc, so they are greyed out. The menus we added are in English.
 
-## The French and the German disc
+## The French, the German and the British disc
 
-They work the same way: choose your French (SLES-01319) or German disc (SLES-01320) on the page **Disc** and press **Play**. The saves are in `saves/france` and `saves/germany`, and what is only for the American disc is the same list as above.
+They work the same way: choose your French (SLES-01319), German (SLES-01320) or British disc (SLES-01304) on the page **Disc** and press **Play**. The saves are in `saves/france`, `saves/germany` and `saves/britain`, and what is only for the American disc is the same list as above.
 A copy with everything in one `.bin` works too.
 
-**They run at full speed.** European televisions showed 50 pictures a second, so on a French or German PlayStation the whole game ran a sixth slower than in America. Here they have the American speed from the
+**They run at full speed.** European televisions showed 50 pictures a second, so on a European PlayStation the whole game ran a sixth slower than in America. Here they have the American speed from the
 start. **Speed of the European disc** on the page **Comfort** gives the original 50 back.
 
 **Not together:** the randomizer and Archipelago, and achievements with either of them. **You don't have to remember this:** what does not fit
@@ -144,7 +143,7 @@ your choice is **greyed out and says why**. Each hack, translation, seed and roo
 
 1. Download `breathoffire3-x.y.z-windows-x64.zip` from the [**latest release**](https://github.com/rages4calm/BreathOfFire3PSXRecomp/releases/latest) and unzip it into a folder of its own, one you can
    write to (not Program Files).
-2. Run **Breath of Fire III Companion.exe**, choose your own **Breath of Fire III** disc (American, Japanese, French or German) and press **Play**. The disc is a `.cue` file with its `.bin`
+2. Run **Breath of Fire III Companion.exe**, choose your own **Breath of Fire III** disc (American, British, Japanese, French or German) and press **Play**. The disc is a `.cue` file with its `.bin`
    files beside it, or a `.chd`. It is checked once and never changed.
 3. In the game press **Esc** (on a controller the **guide button**, or **both sticks pressed in**). Try **Picture shape: 16:9**, **3D sharpness: 4x** and
    **Smooth motion** first.
@@ -394,7 +393,7 @@ Keys and buttons can be changed in the Companion, on the pages **Keyboard** and 
 
 ### Getting it running
 
-**Which disc works?** The American version, SLUS-00422, the Japanese one, SLPS-00990, the French one, SLES-01319, or the German one, SLES-01320 ([exact numbers](#disc-identity)). A `.cue` with its `.bin` files, or a `.chd`. The launcher checks it and
+**Which disc works?** The American version, SLUS-00422, the Japanese one, SLPS-00990, the French one, SLES-01319, the German one, SLES-01320, or the British one, SLES-01304 ([exact numbers](#disc-identity)). A `.cue` with its `.bin` files, or a `.chd`. The launcher checks it and
 says what is wrong with any other. Please don't ask where to find one.
 
 **I only have an `.iso`, `.pbp`, `.ecm` or `.img`.** These don't work. Make a `.cue` and `.bin`, or a `.chd`, from your own disc.
@@ -462,11 +461,13 @@ a copy** does the opposite. Save states from emulators don't work.
 
 **Can I play in Japanese?** Yes, with your own [Japanese disc](#the-japanese-disc).
 
-**In French?** Yes, with your own [French disc](#the-french-and-the-german-disc).
+**In French?** Yes, with your own [French disc](#the-french-the-german-and-the-british-disc).
 
-**In German?** Yes, with your own [German disc](#the-french-and-the-german-disc).
+**In German?** Yes, with your own [German disc](#the-french-the-german-and-the-british-disc).
 
-**From the British disc?** Not yet: it is another build of the game. A fan translation made for the USA disc can be added.
+**With the British disc?** Yes, with your own [British disc](#the-french-the-german-and-the-british-disc), SLES-01304.
+
+**Can I add a fan translation?** Yes, on the page **Hacks & languages**. Each one is made for one version of the disc: choose that disc first, then add the patch. One made for the British disc does not work with the American one.
 
 **Do achievements work?** They are built in, in Casual mode, and were tested with a stand-in for the site only. Hardcore is not possible with save states and rewind. If one unlocks for you, please tell us.
 
@@ -503,14 +504,14 @@ The form also asks for your version, your device and how to make it happen: with
 
 ## Disc identity
 
-| | American | Japanese | French | German |
-|---|---|---|---|---|
-| Disc | Breath of Fire III (USA), SLUS-00422 | Breath of Fire III (Japan), SLPS-00990 | Breath of Fire III (France), SLES-01319 | Breath of Fire III (Germany), SLES-01320 |
-| Publisher | Capcom | Capcom | Capcom | Capcom |
-| Data track (Track 1) | 442938048 bytes | 442768704 bytes | 442716960 bytes | 442862784 bytes |
-| CRC32 | `4d5b0d4b` | `5a25c36d` | `1b1d4284` | `6d3536ac` |
-| SHA-1 | `5745d9dde965ed0ec673ba071deb762355fa3e1a` | `28175659e1cfdc5855cf306888eae367a5898adc` | `a3bbddbf9f638481759a7459e89fe6a5c18e69de` | `3cbb6d99dc29c9ad039aca04c6c47f9fc713b0b3` |
-| SHA-256 | `94835d58c8b19c39b551039010ee9669861f1421958002b2f6927bb2d50f2f55` | `b676d60dd5e8a8007f14227c1c5f168401032c04e1f27e96571d4c30cf7bd901` | `3f9ee19ac8adf3113520df1e304aa50559fe387394f9dce52441fb7908ffbb41` | `2835767c8acf6aa3571067b63289feebce6322b9589dc762443d972ede938304` |
+| | American | Japanese | French | German | British |
+|---|---|---|---|---|---|
+| Disc | Breath of Fire III (USA), SLUS-00422 | Breath of Fire III (Japan), SLPS-00990 | Breath of Fire III (France), SLES-01319 | Breath of Fire III (Germany), SLES-01320 | Breath of Fire III (Europe), SLES-01304 |
+| Publisher | Capcom | Capcom | Capcom | Capcom | Capcom |
+| Data track (Track 1) | 442938048 bytes | 442768704 bytes | 442716960 bytes | 442862784 bytes | 442806336 bytes |
+| CRC32 | `4d5b0d4b` | `5a25c36d` | `1b1d4284` | `6d3536ac` | `53a45e38` or `08a881dc` |
+| SHA-1 | `5745d9dde965ed0ec673ba071deb762355fa3e1a` | `28175659e1cfdc5855cf306888eae367a5898adc` | `a3bbddbf9f638481759a7459e89fe6a5c18e69de` | `3cbb6d99dc29c9ad039aca04c6c47f9fc713b0b3` | `9ce923228ddb90fbc16310a7f1a49c5e4f2dc6ec` or `43c44794e1efc180cae069b3348e9cbc92e5fc0a` |
+| SHA-256 | `94835d58c8b19c39b551039010ee9669861f1421958002b2f6927bb2d50f2f55` | `b676d60dd5e8a8007f14227c1c5f168401032c04e1f27e96571d4c30cf7bd901` | `3f9ee19ac8adf3113520df1e304aa50559fe387394f9dce52441fb7908ffbb41` | `2835767c8acf6aa3571067b63289feebce6322b9589dc762443d972ede938304` | `fa7545e1ea69d939c6f9b0c665b5fcfd9c8d9de75481569f606774c3ccb825fd` (the second) |
 
 ## All documents
 
@@ -530,8 +531,8 @@ python tools/build.py --disc "path/to/Breath of Fire III (USA).cue"
 
 Your disc is only read, never copied or changed. No BIOS file is needed: the build uses the toolkit's free OpenBIOS. The game is written to `build/release`.
 
-The Japanese, the French and the German game are programs of their own from the same source: the same command with `--region japan`, `france` or `germany` and that disc, written to
-`build/release-japan` and so on. `tools/package.py` needs all four.
+The Japanese, French, German and British games are programs of their own from the same source: the same command with `--region japan`, `france`, `germany` or `britain` and that disc, written to
+`build/release-japan` and so on. `tools/package.py` needs all five.
 
 **A little less work for the processor (PGO).** Our Windows and Linux games for the American disc are built with it: the same command with `--train` writes a game to `build/train` that counts what it does while you play. Close it normally, merge its `.profraw` file with `llvm-profdata merge -o usa.profdata FILE`, and build again with `--profile usa.profdata`. In our measurements the game then needs about a tenth less processor time. Without a profile the game is the same, only not as well sorted. Merge the whole profile: with `-sparse` the program grows by half.
 

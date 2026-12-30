@@ -104,7 +104,7 @@ public sealed class Hacks(string folder)
         try { (track, game) = DiscImage.Open(path).DataTrack is { } found ? (found, PlayStationDisc.Read(found)) : (null, null); }
         catch (DiscImageException error) { throw new InvalidDataException(error.Message, error); }
         if (track is null || game is null) throw new InvalidDataException("This is not a PlayStation disc.");
-        if (game.Serial != "SLUS-00422") throw new InvalidDataException("This is not a changed copy of the American disc. The game is made from that version, so only changes to it can work.");
+        if (Country.All.All(country => country.Serial != game.Serial)) throw new InvalidDataException("This is not a changed copy of a disc the game can play.");
         var file = new FileInfo(track.FilePath);
         return new(Id(SHA256.HashData(Encoding.UTF8.GetBytes($"{file.FullName}|{file.Length}|{file.LastWriteTimeUtc.Ticks}"))), Title(Path.GetFileName(path)), "", "unknown", "", track.FilePath);
     }
@@ -145,8 +145,16 @@ public sealed class Hacks(string folder)
     public static string PackageFolder(string game, string id) => Path.Combine(game, "mods", "installed", id, DiscChanges.PackageVersion);
     public static bool Made(string game, string id) => File.Exists(Path.Combine(PackageFolder(game, id), "manifest.toml"));
 
+    /// <summary>The serial of the disc it was made for, which is the only one it works with; null as long as it is not made.</summary>
+    public static string? MadeFor(string game, string id)
+    {
+        try { return File.ReadLines(Path.Combine(PackageFolder(game, id), "manifest.toml")).FirstOrDefault(line => line.StartsWith("game_id = \"", StringComparison.Ordinal))?.Split('"')[1]; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     /// <summary>Makes the package from the player's disc. Reads both whole, so it takes a moment.</summary>
-    public void Make(Entry entry, DiscImage disc, string game, string discSha256, IProgress<double>? progress, CancellationToken cancel)
+    /// <param name="discSha256">Of the data track, or null when it is not known: then it is read.</param>
+    public void Make(Entry entry, DiscImage disc, string game, Country country, string? discSha256, IProgress<double>? progress, CancellationToken cancel)
     {
         var work = Path.Combine(game, "mods", "making");
         if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
@@ -157,7 +165,7 @@ public sealed class Hacks(string folder)
             using var own = new DiscFiles(track.FilePath);
             using var changed = Changed(entry, disc, own, Path.Combine(work, "disc.tmp"), Part(progress, 0, 0.6), cancel);
             var package = Path.Combine(work, "package");
-            DiscChanges.Write(own, changed, package, entry.Id, entry.Name, entry.Author, entry.Kind, discSha256, Part(progress, 0.6, 1), cancel);
+            DiscChanges.Write(own, changed, package, entry.Id, entry.Name, entry.Author, entry.Kind, country, discSha256 ?? Sha256(track.FilePath), Part(progress, 0.6, 1), cancel);
             var place = PackageFolder(game, entry.Id);
             Directory.CreateDirectory(Path.GetDirectoryName(place)!);
             if (Directory.Exists(place)) Directory.Delete(place, recursive: true);
@@ -165,6 +173,8 @@ public sealed class Hacks(string folder)
         }
         finally { try { Directory.Delete(work, recursive: true); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { } }
     }
+
+    private static string Sha256(string path) { using var file = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(file)).ToLowerInvariant(); }
 
     /// <summary>Windows does not move a folder while a virus scanner looks through its new files.</summary>
     internal static void MoveFolder(string from, string to)
