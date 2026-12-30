@@ -2,7 +2,7 @@
 
 ## 1.3.2
 
-- **New option: A night at camp** (page **Comfort**, asked for in [#40](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/40), thanks SuperNabas). Whoever falls in battle has a lower maximum HP afterwards, and a night at an inn brings it back. **Like an inn** lets a night at camp do that too, for everyone, also those who wait at camp. It is off until you choose it. The camps on the way through the Desert of Death stay as they are: the story counts on how tired everyone is there.
+- **New option: A night at camp** (page **Comfort**, asked for in [#40](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/40), thanks SuperNabas). Whoever falls in battle has a lower maximum HP afterwards, and a night at an inn brings it back. **Like an inn** lets a night at camp do that too, for everyone. It is off until you choose it. The camps on the way through the Desert of Death stay as they are: the story counts on how tired everyone is there.
 
 ## 1.3.1
 
