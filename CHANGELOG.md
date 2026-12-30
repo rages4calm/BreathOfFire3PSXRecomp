@@ -1,14 +1,19 @@
 # Changes in each version
 
-## Next version
+## 1.3.1
 
-- **The map of the Field Guide shows everything there is to find** ([#6](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/6), thanks SuperNabas). We went through all 200 maps of the game by program instead of one report at a time.
+Three reports from SuperNabas ([#6](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/6)). This time we went through the whole game by program for each of them, not only the places in the reports.
+
+- **The map of the Field Guide shows everything there is to find.** We checked all 200 maps of the game against its own lists.
   - **Dragon genes** have a mark of their own, a count and a line in the legend, before and after you take them. That is all 13 that lie somewhere.
   - **Other things the story puts somewhere** are marked too: the parts of the ship, the Flower Jewel, the gear for Beyd and a few more. So are the bags and the cupboard that fill up again with every visit.
-  - Chests and bags are there at once for all rooms of a place, and also after loading a save state made somewhere else. Before, a room counted only once you had been in it.
+  - Chests and bags are counted at once for all rooms of a place, and also after loading a save state made somewhere else. Before, a room counted only once you had been in it.
   - Ways that lead somewhere else as the story goes on count as known once you have taken them.
   - Eighteen places had a wrong, misleading or missing name: the road below the mountains in Eastern Wyndia was called "Rhapala: a hut", for example.
+  - A place you visited with an older version shows its genes the next time you go there.
 - **Things left to find** counts dragon genes too.
+- **Spells can no longer spoil the ground.** Silence, Barrier, Sleep, Iceblast and others draw coloured lines, and the game leaves one byte of those lines unset. With bad luck the picture chip read the rest of such a line as other commands, which could change the ground until you left the area. This comes from the original game. We cast every ability of the game that can be cast, visited 199 areas and ran through all 55 set fights: no faulty drawing command is left.
+- **Trees keep their shape** while you walk with **Steady 3D**: the middle of a tree did not move along exactly with its edges. And with **Wind in the trees** but without Steady 3D, trees no longer pulse while you stand still.
 
 ## 1.3.0
 
