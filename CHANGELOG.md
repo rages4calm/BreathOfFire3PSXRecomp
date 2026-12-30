@@ -1,5 +1,15 @@
 # Changes in each version
 
+## Next version
+
+- **The map of the Field Guide shows everything there is to find** ([#6](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/6), thanks SuperNabas). We went through all 200 maps of the game by program instead of one report at a time.
+  - **Dragon genes** have a mark of their own, a count and a line in the legend, before and after you take them. That is all 13 that lie somewhere.
+  - **Other things the story puts somewhere** are marked too: the parts of the ship, the Flower Jewel, the gear for Beyd and a few more. So are the bags and the cupboard that fill up again with every visit.
+  - Chests and bags are there at once for all rooms of a place, and also after loading a save state made somewhere else. Before, a room counted only once you had been in it.
+  - Ways that lead somewhere else as the story goes on count as known once you have taken them.
+  - Eighteen places had a wrong, misleading or missing name: the road below the mountains in Eastern Wyndia was called "Rhapala: a hut", for example.
+- **Things left to find** counts dragon genes too.
+
 ## 1.3.0
 
 - **The British disc works** (SLES-01304, asked for in [#37](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/37)). It is the whole game in English, with a program of its own beside the others, at the speed of the American game. **Speed of the European disc** on the page **Comfort** gives the original 50 pictures a second back. What still needs the American disc: the page **Definitive**, the randomizer, Archipelago, RetroAchievements, read aloud and clear descriptions.

@@ -18,3 +18,6 @@ Everything goes into `diagnostics`. With Vulkan a mark has no pictures.
 | `check_playtest.py` | Tests all of this: hidden, silent, in about 20 seconds |
 
 Marks and save states hold game data. Keep them out of this repository.
+
+`check_map.py things|places` checks the map of the Field Guide in all 200 areas against the game's own lists: everything there is to
+find, taken and not taken, and where the party and the doors are. It needs a saved game in its work folder; see the top of the file.
