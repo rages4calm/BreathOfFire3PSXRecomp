@@ -5,6 +5,7 @@
  * drawn, so menus and movies keep their shape), how many columns of tiles the game goes through, and the people it
  * would leave out. Without a wide picture nothing here does anything. Names are from bof3-decomp. */
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
@@ -509,9 +510,56 @@ void repeat_piece(uint32_t at, int32_t by) {
     psx_mod_write_word(at, (psx_mod_read_word(at) & 0xFF000000u) | (copy & 0xFFFFFF));
 }
 
+#if !defined(PSX_NO_DEBUG_TOOLS)
+/* For tests, with BOF3_CHECK_LIST=1: is every drawing command sent whole? A link that leads astray, or a packet whose commands do not
+ * add up to its length, makes the picture chip draw what is no drawing, and that can stay in the picture memory for good.
+ * "bof3.list" answers with the lists looked at, the faulty ones, and fills and copies, which the game does not send this way. */
+struct { unsigned lists = 0, faulty = 0, fills = 0, longest = 0; char first[160] = ""; } s_checked;
+void check_list(uint32_t node, const char *when) {
+    static const bool on = std::getenv("BOF3_CHECK_LIST") != nullptr;
+    if (!on) return;
+    ++s_checked.lists;
+    const auto wrong = [&](uint32_t at, uint32_t c, const char *what) {
+        if (!s_checked.faulty++) std::snprintf(s_checked.first, sizeof s_checked.first, "%s: %s, packet %08X tag %08X, word %08X at %08X, area %d", when, what, at, psx_mod_read_word(at), psx_mod_read_word(c), c, psx_mod_read_half(kArea));
+        if (s_checked.faulty < 40) std::fprintf(stderr, "[list] %s: %s, packet %08X tag %08X, word %08X at %08X\n", when, what, at, psx_mod_read_word(at), psx_mod_read_word(c), c);
+    };
+    unsigned n = 0;
+    for (; n < 20000; ++n) {
+        const uint32_t at = 0x80000000u | (node & 0xFFFFFF), tag = psx_mod_read_word(at & ~3u), next = at + 4 + (tag >> 24) * 4;
+        if (at & 3 || (at >= 0x80200000u && (at < arena(0) || at >= arena(0) + 0x200000u))) { wrong(at & ~3u, at & ~3u, "a link to nowhere"); return; }
+        for (uint32_t c = at + 4; c < next;) {
+            const uint32_t word = psx_mod_read_word(c), kind = word >> 24;
+            uint32_t words = 0;
+            if (kind <= 1 || (kind >= 0xE1 && kind <= 0xE6)) words = 1;
+            else if (kind >= 0x20 && kind < 0x40) words = 1 + (kind & 8 ? 4 : 3) * (1 + (kind >> 2 & 1)) + (kind & 0x10 ? (kind & 8 ? 3 : 2) : 0);
+            else if (kind >= 0x40 && kind < 0x60) {
+                if (!(kind & 8)) words = kind & 0x10 ? 4 : 3;
+                else for (uint32_t w = c + 4; w < next && !words; w += 4) if ((psx_mod_read_word(w) & 0xF000F000u) == 0x50005000u) words = (w - c) / 4 + 1;
+            } else if (kind >= 0x60 && kind < 0x80) words = 2 + (kind >> 2 & 1) + (kind >> 3 & 3 ? 0 : 1);
+            else if (kind == 2 || (kind >= 0x80 && kind < 0xE0)) { ++s_checked.fills; words = kind == 2 ? 3 : 4; if (kind >= 0xA0) { wrong(at, c, "a picture sent in a list"); break; } }
+            if (!words) { wrong(at, c, "no such command"); break; }
+            if (c + words * 4 > next) { wrong(at, c, "cut short"); break; }
+            c += words * 4;
+        }
+        if ((tag & 0xFFFFFF) == 0xFFFFFF) break;
+        node = tag;
+    }
+    if (n >= 20000) wrong(0x80000000u | (node & 0xFFFFFC), 0x80000000u | (node & 0xFFFFFC), "a list without an end");
+    s_checked.longest = std::max(s_checked.longest, n);
+}
+int checked(const char *, char *out, int cap) {
+    std::snprintf(out, (size_t)cap, "%u %u %u %u %s", s_checked.lists, s_checked.faulty, s_checked.fills, s_checked.longest, s_checked.first);
+    s_checked = {};
+    return 0;
+}
+[[maybe_unused]] const int s_checked_command = psx_mod_register_command("bof3.list", checked);
+#else
+void check_list(uint32_t, const char *) {}
+#endif
+
 /* Skies, fades, flashes and dark bars are plain rectangles as wide as the old screen, made in many places of the game.
  * All of them pass here: those are made as wide as the picture. */
-int draw_list(CPUState *cpu) {
+int widen_list(CPUState *cpu) {
     bof3_plants_picture();
     bof3_smooth_list();
     bof3_seams_list(cpu->gpr[4]);
@@ -557,6 +605,13 @@ int draw_list(CPUState *cpu) {
         if ((tag & 0xFFFFFF) == 0xFFFFFF) break;
         node = tag;
     }
+    return 0;
+}
+
+int draw_list(CPUState *cpu) {
+    check_list(cpu->gpr[4], "from the game");
+    widen_list(cpu);
+    check_list(cpu->gpr[4], "sent");
     return 0;
 }
 

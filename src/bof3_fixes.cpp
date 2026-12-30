@@ -82,6 +82,19 @@ int run_steps(CPUState *cpu) {
     return 1;
 }
 
+/* A bent line that changes its colour (Silence, Barrier, Sleep, Iceblast, the sparks of many spells) has a spare byte with every
+ * colour after the first. The game never fills it in, and what was there before stays: together with some colours that is the sign
+ * for the end of the line. The picture chip then takes the rest of the line for commands, and one that fills or copies can spoil the
+ * ground until the area is left. The spare bytes are 0 now. Always on. */
+constexpr uint32_t kLine3 = us(0x8017AAC8), kLine4 = us(0x8017AB08);           /* SetLineG3, SetLineG4 */
+
+int plain_line(CPUState *cpu, uint32_t colours) {
+    for (uint32_t i = 1; i < colours; ++i) psx_mod_write_byte(cpu->gpr[4] + 7 + 8 * i, 0);
+    return 0;
+}
+int line_3(CPUState *cpu) { return plain_line(cpu, 3); }
+int line_4(CPUState *cpu) { return plain_line(cpu, 4); }
+
 /* The steps to the next battle are doubled for the Holy Mantle, but only the lowest eight bits are kept: in the quietest
  * places, which start at 120, some rolls come out as 2 to 46 steps in place of 258 to 302. The Bell Collar halves them. */
 constexpr uint32_t kRollSteps = us(0x801B3CCC);            /* Area_EncounterRollThreshold(only shorten) */
@@ -177,6 +190,8 @@ struct Register {
     Register() {
         func_override_add("bof3.fixes.desert.walk", kEnterArea, enter_area, FO_CREDIT_SELF);
         func_override_add("bof3.fixes.missing_steps", kRunSteps, run_steps, FO_CREDIT_SELF);
+        func_override_add("bof3.fixes.line_3", kLine3, line_3, FO_CREDIT_SELF);
+        func_override_add("bof3.fixes.line_4", kLine4, line_4, FO_CREDIT_SELF);
         func_override_add("bof3.fixes.holy_mantle", kRollSteps, roll_steps, FO_CREDIT_SELF);
         func_override_add("bof3.fixes.group_heal.40", kHealParty[0], heal_40, FO_CREDIT_SELF);
         func_override_add("bof3.fixes.group_heal.120", kHealParty[1], heal_120, FO_CREDIT_SELF);
