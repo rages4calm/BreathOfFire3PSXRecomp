@@ -12,7 +12,9 @@ People, monsters, bosses, dragons, places (with their moving water and lava, and
 
 You do this once. An update of the game keeps them.
 
-**Made them with version 0.9.0?** Press **Make the HD pictures** once more. Only the new ones are made, in a few minutes: the menus, the letters, the title screen, the spells and the sparks of every hit, things that stand about on the maps, and the bosses that glow.
+**Made them before version 1.3.3?** Press **Make the HD pictures** once more, for clear letters, numbers and icons. Only those are made again, in less than a minute on a fast card.
+
+**Made them with version 0.9.0?** Do the same. It takes a few minutes, because more is new since then: the menus, the letters, the title screen, the spells and the sparks of every hit, things that stand about on the maps, and the bosses that glow.
 
 ## What you need
 
@@ -40,3 +42,5 @@ They are made from the game's art, which belongs to Capcom. Please don't share t
 ## How it works
 
 The Companion reads the pictures from your disc, puts each figure together as you see it in the game, enlarges it with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (the model for drawings), and then pulls the result back to the original's colours and shapes, so that nobody gets a new face. Then it cuts the figures apart again, the way the game wants them. Nothing on your disc is changed.
+
+Letters, numbers, icons and the frames of windows are lines one dot wide, and the upscaler smears those. They are enlarged by a method of our own, which keeps every line and only makes it smooth.

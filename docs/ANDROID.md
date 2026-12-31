@@ -48,6 +48,14 @@ The game saves on its memory cards, as on Windows. Going to the home screen paus
 **Uninstalling the app deletes its saves.** On the Companion's **Saves** page, *Save a copy elsewhere…* first; *Add a backup from a file…* brings
 them back. A newer APK over the old one keeps saves and settings.
 
+## A fan translation (Spanish, for example)
+
+1. In the Companion, page **Disc**: choose the disc the translation was made for. For most European ones that is the British disc, SLES-01304. The American one does not work with them.
+2. Page **Hacks & languages**: add the file of the translation, `.xdelta`, `.ppf`, or a `.zip` or `.7z` with one inside. A disc you already patched on a PC can be added there too.
+3. **Play**. Your own disc file is not changed, and the translation has saves of its own.
+
+No translation comes with the app, and we cannot send you one.
+
 ## What is different from Windows
 
 Not there: window and mouse settings, choosing the reading voice, and making an Archipelago room (joining one works). Movies, widescreen, 3D

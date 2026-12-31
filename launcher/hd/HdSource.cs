@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 /// <summary>Finds the pictures in the game's files, and cuts the enlarged ones into the pieces the game loads, under the names the toolkit looks for.</summary>
 internal static class HdSource
 {
-    private const string Faces = "BIN/ETC/STATUS.EMI", Screens = "Screen ", Things = "Things of ", Spells = "Effects of ", Fights = "BIN/BATTLE/BATTLE.EMI", Sparks = "BIN/BATTLE/BATL_SE.EMI";
+    private const string Faces = "BIN/ETC/STATUS.EMI", Screens = "Clear screen ", Things = "Things of ", Spells = "Effects of ", Fights = "BIN/BATTLE/BATTLE.EMI", Sparks = "BIN/BATTLE/BATL_SE.EMI";
 
     /// <summary>What there is to do, faces and party first: a run that is stopped early then has what is seen most.</summary>
     public static IEnumerable<string> Units(HdDisc disc) => disc.Names
@@ -998,13 +998,13 @@ internal static class HdSource
         var common = HdDisc.Parts(first);
         if (sheet is { X: 960, Y: 256, File: "BIN/ETC/FIRST.EMI" } && !common.Any(part => part.Type == 0 && part.Address == 0x8002b800)) return;
         var area = new Area(common.Where(part => part.Type == 0).Concat(sheet.Also is not null && disc.Get(sheet.Also) is { } also ? HdDisc.Parts(also).Where(part => part.Type == 0) : Array.Empty<HdDisc.Part>()).Concat(HdDisc.Parts(own)).ToList());
-        Sheet(area, sheet, unit, pack, (_, _) => true);
+        Sheet(area, sheet, unit, pack, (_, _) => true, lines: sheet.Few);
     }
 
     private static bool Whole(byte[] dots) => dots.Length > 0 && dots.AsSpan().IndexOfAnyExcept((byte)255) < 0;
 
     /// <param name="mine">Whether the piece there (in words and rows of the sheet) still is this sheet's.</param>
-    private static void Sheet(Area area, ScreenSheet sheet, HdPictures.Unit unit, HdPictures pack, Func<int, int, bool> mine, bool forms = false)
+    private static void Sheet(Area area, ScreenSheet sheet, HdPictures.Unit unit, HdPictures pack, Func<int, int, bool> mine, bool forms = false, bool lines = false)
     {
         int each = sheet.Few ? 4 : 2, width = sheet.Wide * each, high = sheet.High, size = sheet.Few ? 16 : 256;
         var dots = new byte[width * high];
@@ -1029,7 +1029,7 @@ internal static class HdSource
                     if (!some) continue;
                     var source = Xxh3.Name(area.Words(sheet.X + x / each, sheet.Y + y, 32, 32));
                     var pictures = others.Prepend(palettes[x / part]).Select(colours => (Name: $"P{(sheet.Few ? 4 : 8)}-{source}-{Xxh3.Name(Bytes(colours))}-32x32-0-0-{32 * each}x32-P0-{size - 1}.png", Colours: colours))
-                        .Where(picture => !Whole(pack.Enlarged("texupload-" + picture.Name))).ToArray();
+                        .Where(picture => lines || !Whole(pack.Enlarged("texupload-" + picture.Name))).ToArray();
                     if (pictures.Length > 0) pieces.Add((x, y, pictures));
                 }
             if (pieces.Count == 0) continue;
@@ -1037,10 +1037,11 @@ internal static class HdSource
             var solid = new bool[width * high];
             for (var y = 0; y < high; y++) for (var x = 0; x < width; x++) { var at = y * width + x; Colour(Of(x, y), rgba, at * 4); solid[at] = Of(x, y) != 0; rgba[at * 4 + 3] = (byte)(solid[at] ? 255 : 0); }
             byte[] big = Array.Empty<byte>();
-            unit.Jobs.Add(new(rgba, width, high, done => big = done));
+            unit.Jobs.Add(new(rgba, width, high, done => big = done, lines));
             var grid = Grid(sheet);
             var apart = new byte[grid.Length][];
-            for (var n = 0; n < grid.Length; n++) if (grid[n].How != Lie.Close) { var at = n; unit.Jobs.Add(Apart(grid[n], rgba, width, done => apart[at] = done)); }
+            // The cloth in the windows, the only part without end, is a picture and not lines.
+            for (var n = 0; n < grid.Length; n++) if (grid[n].How != Lie.Close) { var at = n; unit.Jobs.Add(Apart(grid[n], rgba, width, done => apart[at] = done) with { Lines = lines && grid[n].How != Lie.Endless }); }
             unit.Finish.Add(() =>
             {
                 var inside = HdArt.Outline(solid, width, high);
@@ -1061,10 +1062,10 @@ internal static class HdSource
                         {
                             var some = (byte[])picture.Clone();
                             SeeThrough(some, 32 * each, 32, (x, y) => dots[(py + y) * width + px + x], palette);
-                            pack.Save("texupload-ST" + name, some, w, 128);
-                            pack.Save("texupload-" + name, picture, w, 128);
+                            pack.Save("texupload-ST" + name, some, w, 128, instead: lines);
+                            pack.Save("texupload-" + name, picture, w, 128, instead: lines);
                         }
-                        else pack.Save("texupload-ST" + name, picture, w, 128, twin: "texupload-" + name);
+                        else pack.Save("texupload-ST" + name, picture, w, 128, twin: "texupload-" + name, instead: lines);
                 }
                 big = Array.Empty<byte>();
             });

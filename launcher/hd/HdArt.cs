@@ -1,5 +1,6 @@
 /// <summary>A picture of the game that is to be enlarged: colour and what is see-through, and who takes the result.</summary>
-internal sealed record HdJob(byte[] Rgba, int Width, int Height, Action<byte[]> Done);
+/// <param name="Lines">Letters, icons and frames: strokes of one dot. The upscaler makes smears of them, so they get <see cref="HdArt.Crisp"/> instead.</param>
+internal sealed record HdJob(byte[] Rgba, int Width, int Height, Action<byte[]> Done, bool Lines = false);
 
 /// <summary>What happens to a picture before and after the upscaler, so that it stays the drawing it was.</summary>
 internal static class HdArt
@@ -135,6 +136,51 @@ internal static class HdArt
         var done = new byte[job.Width * 4 * job.Height * 4 * 3];
         for (var y = 0; y < job.Height * 4; y++)
             for (var i = 0; i < job.Width * 4 * 3; i++) done[y * job.Width * 4 * 3 + i] = (byte)MathF.Round(x[y * W * 3 + i]);
+        return done;
+    }
+
+    /// <summary>Four times the size, for strokes of one dot. Between dots the colour runs evenly, which makes round shapes round; then it is
+    /// drawn towards the lightest or the darkest dot near it, which makes the edges sharp again.</summary>
+    public static byte[] Crisp(HdJob job, byte[] original, int w, int h)
+    {
+        const float Pull = 3.5f;
+        int W = job.Width * 4, H = job.Height * 4;
+        var full = MathF.Tanh(Pull);
+        var done = new byte[W * H * 3];
+        float[] soft = new float[3], sharp = new float[3];
+        var (columns, rows) = (Bicubic(w), Bicubic(h));
+        float[] least = new float[w * h * 3], most = new float[w * h * 3];
+        for (var y = 0; y < h; y++)
+            for (var i = 0; i < w * 3; i++)
+            {
+                int low = 255, high = 0;
+                for (var up = Math.Max(0, y - 1); up <= Math.Min(h - 1, y + 1); up++)
+                    for (var side = i % 3 + Math.Max(0, i / 3 - 1) * 3; side <= Math.Min(w - 1, i / 3 + 1) * 3 + 2; side += 3) { int c = original[up * w * 3 + side]; low = Math.Min(low, c); high = Math.Max(high, c); }
+                least[y * w * 3 + i] = low; most[y * w * 3 + i] = high;
+            }
+        // The two limits run evenly from dot to dot as well, or the dots would show again.
+        static (int A, int B, float Part) Between(int at, int size) { var middle = (at + .5f) / 4 - .5f; var a = (int)MathF.Floor(middle); return (Math.Clamp(a, 0, size - 1), Math.Clamp(a + 1, 0, size - 1), middle - a); }
+        for (var y = 0; y < H; y++)
+        {
+            var (down, share) = rows[y];
+            var (top, bottom, lower) = Between(y, h);
+            for (var x = 0; x < W; x++)
+            {
+                var (across, part) = columns[x];
+                var (left, right, further) = Between(x, w);
+                float clear = 0;                                            // weak differences are shading, not an edge, and stay even
+                for (var k = 0; k < 3; k++)
+                {
+                    float even = 0;
+                    for (var j = 0; j < share.Length; j++) { float line = 0; for (var i = 0; i < part.Length; i++) line += part[i] * original[((down + j) * w + across + i) * 3 + k]; even += share[j] * line; }
+                    float Limit(float[] of) => (of[(top * w + left) * 3 + k] * (1 - further) + of[(top * w + right) * 3 + k] * further) * (1 - lower) + (of[(bottom * w + left) * 3 + k] * (1 - further) + of[(bottom * w + right) * 3 + k] * further) * lower;
+                    float low = Limit(least), high = Limit(most), middle = (low + high) / 2, half = Math.Max(1, high - low) / 2;
+                    clear = Math.Max(clear, Math.Clamp((half - 10) / 24, 0, 1));
+                    (soft[k], sharp[k]) = (even, middle + half * MathF.Tanh(Math.Clamp((even - middle) / half, -1, 1) * Pull) / full);
+                }
+                for (var k = 0; k < 3; k++) done[(y * W + x) * 3 + k] = (byte)Math.Clamp(MathF.Round(soft[k] + (sharp[k] - soft[k]) * clear), 0, 255);
+            }
+        }
         return done;
     }
 

@@ -72,6 +72,7 @@ nearly always the original. **¹** only with the American disc: it needs that di
 | Colour filter | **None** · Red-blind (protanopia) · Green-blind (deuteranopia) · Blue-blind (tritanopia) · See as red-blind · See as green-blind · See as blue-blind | Moves colours that are hard to tell apart. The last three show others what it is like. |
 | Filter strength | 25% · 50% · 75% · **100%** | How far the colours are moved. |
 | Text speed | **Original** · Fast · Instant | How fast people talk. Pauses in a scene stay as they were written. |
+| Auto-advance text | **Off** · After 1 second · After 2 seconds · After 3 seconds · After 5 seconds | Talks go on by themselves, this long after a page is written out. A button still goes on at once, and questions wait for your answer. With Read text aloud it waits for the voice too. |
 | Battle speed | **Original** · 2x · 3x · 4x | How fast attacks and magic play out. Choosing commands and the music keep their speed. |
 | Enemy HP | **Original** · Always a bar · Number | The game shows a ? until you have beaten that kind of enemy once. |
 | New equipment shows | **The new value** · The change | In shops and when changing equipment: what attack, defence and agility would become, or how much they go up or down. |

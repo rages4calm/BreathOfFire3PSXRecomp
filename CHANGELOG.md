@@ -1,5 +1,11 @@
 # Changes in each version
 
+## 1.3.3
+
+- **New option: Auto-advance text** (page **Comfort**, asked for in [#41](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/41), thanks hyperspeedgx). Talks go on by themselves 1, 2, 3 or 5 seconds after a page is written out, so you can lean back and watch. A button still goes on at once, and questions wait for your answer. With **Read text aloud** it also waits for the voice. It is off until you choose it.
+- **HD pictures: clear letters, numbers and icons** ([#42](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/42), thanks ppatt2013). The upscaler smeared lines that are only one dot wide. Letters, numbers, icons and window frames are now enlarged in another way, which keeps every line and makes it smooth. **If you have the HD pictures already:** page **Picture**, press **Make the HD pictures** once more. Only these are made again, in less than a minute on a fast card.
+- **How to add a fan translation on Android** is now in the [Android guide](docs/ANDROID.md#a-fan-translation-spanish-for-example) ([#43](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/43)).
+
 ## 1.3.2
 
 - **New option: A night at camp** (page **Comfort**, asked for in [#40](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/40), thanks SuperNabas). Whoever falls in battle has a lower maximum HP afterwards, and a night at an inn brings it back. **Like an inn** lets a night at camp do that too, for everyone. It is off until you choose it. The camps on the way through the Desert of Death stay as they are: the story counts on how tired everyone is there.

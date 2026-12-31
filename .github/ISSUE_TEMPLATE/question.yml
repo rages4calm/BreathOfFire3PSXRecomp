@@ -20,7 +20,7 @@ body:
     attributes:
       label: Version
       description: The number at the bottom left of the Companion. If you do not have the game yet, write "none".
-      placeholder: "1.3.2"
+      placeholder: "1.3.3"
     validations: { required: true }
   - type: dropdown
     id: system

@@ -226,7 +226,7 @@ Changes show at once. The menu has nearly everything the launcher has; choosing 
 |---|---|
 | **Picture** | [Widescreen up to 48:9](#picture) · 3D up to 16x · steady 3D · smooth motion · old-screen looks · colour-blind filters |
 | **Less waiting** | [Fast loading and short fades](#less-waiting), on from the start · battles and text at any speed · straight to the title |
-| **Play** | [Always run](#play) · fast or instant text · battle speed to 4x · random battles from none to 4x · experience and zenny to 16x · mouse |
+| **Play** | [Always run](#play) · fast or instant text · [text that goes on by itself](#play) · battle speed to 4x · random battles from none to 4x · experience and zenny to 16x · mouse |
 | **Cheats** | [Nobody falls](#cheats) · endless AP · max stats · one-hit battles · items that stay · sure finds and thefts · any item or skill |
 | **Saving and time** | [12 save states with pictures](#saving-and-time) · rewind · fast-forward · speedrun timer · lifetime numbers |
 | **Help** | [Field Guide and map](#help) · warp to towns · compass for the Desert of Death · help with the small games · clear descriptions · enemy HP · things left to find |
@@ -286,6 +286,7 @@ The PlayStation read everything from a disc, bit by bit, behind a black picture.
 
 - **Always run,** or twice as fast. The original makes you hold the button.
 - **Text** fast or instant, **battles** 2x to 4x. The music keeps its speed.
+- **Auto-advance text:** talks go on by themselves after 1, 2, 3 or 5 seconds, so you can lean back and watch. Questions wait for you.
 - **Random battles:** none, a quarter, half, twice or four times as many. **Experience and zenny** from none to 16x.
 - **Shared experience** for members who stay out, **changing the party** anywhere, a **bag that keeps itself in order**.
 - **Study with masters** from the menu once you have met them.
@@ -464,6 +465,8 @@ a copy** does the opposite. Save states from emulators don't work.
 **In French?** Yes, with your own [French disc](#the-french-the-german-and-the-british-disc).
 
 **In German?** Yes, with your own [German disc](#the-french-the-german-and-the-british-disc).
+
+**In Spanish?** The game never came out in Spanish. With a fan translation you have, and the disc it was made for (usually the British one, SLES-01304), yes: on Windows, Linux and Android. See the next two answers.
 
 **With the British disc?** Yes, with your own [British disc](#the-french-the-german-and-the-british-disc), SLES-01304.
 

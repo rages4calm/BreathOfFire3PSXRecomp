@@ -31,6 +31,7 @@ constexpr uint32_t kGameMode = us(0x80143B90);             /* 5: a battle */
 constexpr uint32_t kVSync = us(0x80174700);                /* VSync(2) in SYS_Main paces the game: 30 steps a second */
 constexpr uint32_t kMain = us(0x8014AAC8), kMainEnd = us(0x8014ACA0);
 constexpr uint32_t kRunText = us(0x8015083C);              /* UI_MessageRunScript: writes one letter */
+constexpr uint32_t kWaitPage = us(0x80150F8C), kWaitEnd = us(0x80150E98);   /* UI_MessageWaitInput, UI_MessageWaitEndInput: a page is full, a talk is over */
 constexpr uint32_t kMessage = us(0x801490A0);              /* g_UIMessageState: state, ..., flags at 4, count at 6 */
 constexpr uint32_t kCounterIs = us(0x8015BA50);            /* Game_ScriptVarIsEqual: a script waits for a counter of the scene */
 constexpr uint32_t kCounterUp = us(0x8015BA84);            /* Game_ScriptVarInc */
@@ -88,7 +89,7 @@ struct Choice {
 };
 Choice s_battle_speed{"comfort.battle_speed"}, s_text{"comfort.text_speed"}, s_encounters{"comfort.encounters"},
     s_enemy_hp{"comfort.enemy_hp"}, s_equip{"comfort.equipment"}, s_party{"comfort.party"}, s_exp{"comfort.exp"}, s_zenny{"comfort.zenny"},
-    s_run{"comfort.run"}, s_bag{"comfort.bag"}, s_share{"comfort.share"}, s_camp{"comfort.camp"};
+    s_run{"comfort.run"}, s_bag{"comfort.bag"}, s_share{"comfort.share"}, s_camp{"comfort.camp"}, s_advance{"comfort.auto_advance"};
 
 /* The bag in order: things in the game's own order, weapons and armour by strength, armour and accessories by kind.
  * Done as the menu, a shop or a battle opens, before anything points at a place in the bag. */
@@ -210,9 +211,12 @@ int vsync(CPUState *cpu) {
     return 0;
 }
 
+int s_page_full = 0;                                   /* steps this page has been waiting for a button */
+
 /* Faster text: more letters at once. Pauses, questions and page ends are the script's own and stay. */
 int run_text(CPUState *cpu) {
     bof3_voice_script();
+    s_page_full = 0;
     const int fast = s_text.now();
     if (!fast) return 0;
     for (int letters = fast == 1 ? 4 : 400; letters > 0; --letters) {
@@ -222,6 +226,21 @@ int run_text(CPUState *cpu) {
         if (state == 1 && !slow && psx_mod_read_byte(kMessage + 6) <= 2) psx_mod_write_byte(kMessage, 0);
         else if (state != 0) break;
     }
+    return 1;
+}
+
+/* Text that goes on by itself: the game has a request for that beside the button, so everything after it is the same.
+ * A question opens its answers this way and then waits for the player. */
+int page_full(CPUState *cpu) {
+    static const int kSteps[] = {0, 30, 60, 90, 150};      /* 30 steps a second */
+    const int wait = kSteps[s_advance.now()];
+    if (!wait || bof3_voice_talking() || ++s_page_full < wait) return 0;
+    constexpr uint16_t kGoOn = 0x40;
+    const uint16_t flags = psx_mod_read_half(kMessage + 4);
+    psx_mod_write_half(kMessage + 4, flags | kGoOn);
+    func_override_call_original(cpu);
+    if (!(flags & kGoOn)) psx_mod_write_half(kMessage + 4, psx_mod_read_half(kMessage + 4) & (uint16_t)~kGoOn);
+    s_page_full = 0;
     return 1;
 }
 
@@ -522,6 +541,8 @@ struct Register {
     Register() {
         func_override_add("bof3.comfort.battle", kVSync, vsync, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.text", kRunText, run_text, FO_CREDIT_SELF);
+        func_override_add("bof3.comfort.page", kWaitPage, page_full, FO_CREDIT_SELF);
+        func_override_add("bof3.comfort.page.end", kWaitEnd, page_full, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.counter.is", kCounterIs, counter_is, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.counter.up", kCounterUp, counter_up, FO_CREDIT_SELF);
         func_override_add("bof3.comfort.encounters", kCanStart, can_start, FO_CREDIT_SELF);

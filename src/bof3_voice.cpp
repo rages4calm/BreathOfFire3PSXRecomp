@@ -375,6 +375,7 @@ void say(const std::string &text, bool stays, bool caption = true) {
 bool wanted() { return s_read.now() || s_captions.now(); }
 
 bool s_started = false;                                   /* the page now being written was read */
+int s_talking = 0;                                        /* steps until the page is read out, about */
 bool s_box = false;                                       /* the caption belongs to a box that waits for the player */
 
 /* Lines drawn whole. They are drawn anew for every picture; one that was there long enough to stop growing is read,
@@ -477,7 +478,11 @@ void bof3_voice_script() {
     while (!page.text.empty() && page.text.back() == ' ') page.text.pop_back();
     s_box = page.end != 0x16;
     say(page.text, s_box);
+    static const int kSteps[] = {30, 22, 16, 12};             /* tenths of a step for a letter: about 14 letters a second at normal speed */
+    s_talking = s_read.now() ? 15 + (int)page.text.size() * kSteps[bof3_option_index("voice.speed") & 3] / 10 : 0;
 }
+
+bool bof3_voice_talking() { return s_talking > 0 && s_read.now(); }
 
 void bof3_voice_step() {
     static unsigned seen = ~0u;
@@ -495,6 +500,7 @@ void bof3_voice_step() {
         was = s_read.now() != 0;
         if (!s_captions.now()) { std::lock_guard<std::mutex> lock(s_caption_lock); s_caption.clear(); ++s_caption_number; }
     }
+    if (s_talking > 0) --s_talking;
     if (!wanted()) return;
 
     if (!s_lines.empty()) read_lines();

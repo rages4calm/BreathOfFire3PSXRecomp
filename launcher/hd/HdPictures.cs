@@ -72,16 +72,18 @@ public sealed class HdPictures
                     var some = left.Skip(at).Take(2).AsParallel().AsOrdered().WithDegreeOfParallelism(Threads).Select(name => HdSource.Read(files, name, this)).ToArray();
                     at += some.Length;
                     units.AddRange(some);
-                    dots += some.Sum(unit => unit.Jobs.Sum(job => (long)(job.Width + 2 * Border) * (job.Height + 2 * Border)));
+                    dots += some.Sum(unit => unit.Jobs.Where(job => !job.Lines).Sum(job => (long)(job.Width + 2 * Border) * (job.Height + 2 * Border)));
                 }
                 var jobs = units.SelectMany(unit => unit.Jobs).ToArray();
                 var ready = jobs.AsParallel().AsOrdered().WithDegreeOfParallelism(Threads).Select(HdArt.Prepare).ToArray();
-                var big = Enlarge(ready, work, stop);
+                var big = new byte[jobs.Length][];
+                var drawn = Enumerable.Range(0, jobs.Length).Where(i => !jobs[i].Lines).ToArray();
+                foreach (var (i, picture) in drawn.Zip(Enlarge(drawn.Select(i => ready[i]).ToArray(), work, stop))) big[i] = picture;
                 finishing.GetAwaiter().GetResult();
                 GC.Collect();                                               // large pictures; left alone they pile up to several GB
                 finishing = Task.Run(() =>
                 {
-                    Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = Threads, CancellationToken = stop }, i => { jobs[i].Done(HdArt.Keep(jobs[i], big[i], ready[i].Rgb, ready[i].Width, ready[i].Height)); big[i] = Array.Empty<byte>(); });
+                    Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = Threads, CancellationToken = stop }, i => { jobs[i].Done(jobs[i].Lines ? HdArt.Crisp(jobs[i], ready[i].Rgb, ready[i].Width, ready[i].Height) : HdArt.Keep(jobs[i], big[i], ready[i].Rgb, ready[i].Width, ready[i].Height)); big[i] = Array.Empty<byte>(); });
                     Parallel.ForEach(units.SelectMany(unit => unit.Finish), new ParallelOptions { MaxDegreeOfParallelism = Threads, CancellationToken = stop }, finish => finish());
                     File.AppendAllLines(list, units.Select(unit => $"{serial} {unit.Name}"));
                 }, CancellationToken.None);
@@ -185,17 +187,18 @@ public sealed class HdPictures
 
     /// <param name="dots">Which dots are enlarged in this picture, a bit each; without it all are. The others are only filled in.</param>
     /// <param name="twin">The same picture under another name too. A hard link where the disk can do that, so it takes no room twice.</param>
-    internal void Save(string name, byte[] picture, int width, int height, byte[]? dots = null, string? twin = null)
+    /// <param name="instead">Takes the place of what an older version made.</param>
+    internal void Save(string name, byte[] picture, int width, int height, byte[]? dots = null, string? twin = null, bool instead = false)
     {
         string path = Path.Combine(replacements, name), part = path + ".part";
         var entry = known.GetOrAdd(name, _ => new());
         var linked = twin is null || twin == name;
         lock (entry)
         {
-            var before = entry.Done ??= Png.Note(path);
+            var before = entry.Done = instead ? Array.Empty<byte>() : entry.Done ?? Png.Note(path);
             var now = new byte[(width / 4 * (height / 4) + 7) / 8];
             for (var i = 0; i < now.Length; i++) now[i] = (byte)((dots is null ? 255 : dots[i]) | (i < before.Length ? before[i] : 0));
-            var there = File.Exists(path);
+            var there = !instead && File.Exists(path);
             if (!there || !now.AsSpan().SequenceEqual(before))
             {
                 var rgba = (byte[])picture.Clone();
@@ -218,12 +221,12 @@ public sealed class HdPictures
             {
                 var other = known.GetOrAdd(twin!, _ => new() { TwinOf = name });
                 lock (other)
-                    if (other.TwinOf == name)
+                    if (instead || other.TwinOf == name)
                     {
                         var to = Path.Combine(replacements, twin!);
                         File.Delete(to);
                         if (!(OperatingSystem.IsWindows() ? CreateHardLink(to, path, IntPtr.Zero) : link(path, to) == 0)) File.Copy(path, to);
-                        other.Done = entry.Done;
+                        (other.Done, other.TwinOf) = (entry.Done, name);
                         linked = true;
                     }
             }
