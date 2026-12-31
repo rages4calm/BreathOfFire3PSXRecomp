@@ -180,7 +180,7 @@
       "help": "Says so when someone has studied long enough for the next lesson from their master.",
       "choices": [["off", "Say nothing"], ["on", "Tell me"]] },
     { "id": "comfort.treasure", "page": "comfort", "label": "Things left to find", "kind": "choice", "store": "game", "default": "off",
-      "help": "Counts the chests, bags, cupboards and dragon genes you have not found yet, and warns before the one Flower Jewel is sold.",
+      "help": "Counts the chests, bags, cupboards and dragon genes you have not found yet. It also keeps the one Flower Jewel from being sold until the master who asks for it has it.",
       "choices": [["off", "Say nothing"], ["closing", "Where it closes for good"], ["everywhere", "On every map"]] },
     { "id": "comfort.encounters", "page": "cheats", "label": "Random battles", "kind": "choice", "store": "game", "default": "1x",
       "help": "How often enemies attack while you walk. Bosses and battles of the story always happen.",

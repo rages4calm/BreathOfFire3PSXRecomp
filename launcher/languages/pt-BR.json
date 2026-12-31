@@ -195,7 +195,7 @@
   "Say nothing": "Não avisar",
   "Tell me": "Avisar",
   "Things left to find": "Coisas a encontrar",
-  "Counts the chests, bags, cupboards and dragon genes you have not found yet, and warns before the one Flower Jewel is sold.": "Conta os baús, sacos, armários e genes de dragão que você ainda não encontrou e avisa antes que a única Flower Jewel seja vendida.",
+  "Counts the chests, bags, cupboards and dragon genes you have not found yet. It also keeps the one Flower Jewel from being sold until the master who asks for it has it.": "Conta os baús, sacos, armários e genes de dragão que você ainda não encontrou. Também impede que a única Flower Jewel seja vendida até que o mestre que a pede a receba.",
   "Where it closes for good": "Onde fecha para sempre",
   "On every map": "Em todos os mapas",
   "Cheats": "Trapaças",

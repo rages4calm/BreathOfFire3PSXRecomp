@@ -1,5 +1,5 @@
-/* Notices: how much is still to be found on a map, a word before the one Flower Jewel is sold, and when a master has
- * something new to teach (that one is in bof3_masters.cpp). Names and numbers are from bof3-decomp. */
+/* Notices: how much is still to be found on a map, and when a master has something new to teach (that one is in
+ * bof3_masters.cpp). The one Flower Jewel cannot be sold until its master has it. Names and numbers are from bof3-decomp. */
 #include "bof3_where.h"
 #include "bof3_guide.h"
 #include "bof3_map.h"
@@ -18,17 +18,18 @@ namespace {
 constexpr uint32_t kSpawnSpot = us(0x801A7330);            /* Actor_SpawnSearchSpot(record): a treasure chest, a sack */
 constexpr uint32_t kGameMode = us(0x80143B90), kRequest = us(0x80143BB0), kArea = us(0x80143F00), kWorldMap = us(0x80143F02);
 constexpr uint32_t kSave = us(0x801448D8);
-constexpr uint32_t kBag = kSave + 0x774, kBagSize = 0x80;                 /* the numbers of the items; 0 = empty */
-constexpr int kFlowerJewel = 89;
+constexpr uint32_t kMet = kSave + 0xC74;                    /* a bit for every master met */
+constexpr uint32_t kItems = us(0x801C8964), kItemSize = kNameBytes + 6, kItemFlags = kNameBytes;           /* g_Items */
+constexpr int kPartA = 78, kFlowerJewel = 89, kWaterJug = 91, kMeryleep = 16;
 
-enum { TITLE = 0, FIELD = 2, SHOP = 7 };
+enum { TITLE = 0, FIELD = 2 };
+enum { FOR_ENEMIES = 4, UNSELLABLE = 8 };
 
 /* Maps nobody can come back to: the mine at the start, the manor's garden, rooms and roof, Wyndia's catacombs, the
  * arena during the Contest of Champions, and Ryu's dream. */
 constexpr int kClosing[] = {4, 26, 27, 28, 56, 78, 79, 80, 81, 141, 142};
 
 int s_quiet = 0, s_told = -1;
-bool s_shop = false;
 
 int spawn_spot(CPUState *cpu) {
     bof3_rando_spot(cpu->gpr[4]);
@@ -45,6 +46,17 @@ bool closing(int map) {
     for (const int c : kClosing)
         if (c == map) return true;
     return false;
+}
+
+/* There is one Flower Jewel, and Meryleep asks for it. Until she has it, it gets the game's own mark for things that
+ * cannot be sold: shops show it dark like the rods, and the fairies do not take it to copy, which can go wrong.
+ * FOR_ENEMIES says nothing about a thing nobody can use in a battle. With it, our mark is known again in a save state. */
+void keep_jewel(bool keep) {
+    const auto flags = [](int item) { return kItems + (uint32_t)item * kItemSize + kItemFlags; };
+    constexpr int kOurs = UNSELLABLE | FOR_ENEMIES;
+    if (psx_mod_read_byte(flags(kPartA)) != UNSELLABLE || psx_mod_read_byte(flags(kWaterJug)) != 0x19) return;     /* not loaded yet */
+    const int want = keep ? kOurs : 0, now = psx_mod_read_byte(flags(kFlowerJewel));
+    if (now != want && (now == 0 || now == kOurs)) psx_mod_write_byte(flags(kFlowerJewel), (uint8_t)want);
 }
 
 struct Register {
@@ -72,13 +84,7 @@ static void where_was_i(int mode, bool walking) {
 
 void bof3_notices_step() {
     const int mode = psx_mod_read_byte(kGameMode), map = psx_mod_read_half(kArea), say = bof3_option_index("comfort.treasure");
-    if (mode == SHOP && !s_shop && say)
-        for (uint32_t i = 0; i < kBagSize; ++i)
-            if (psx_mod_read_byte(kBag + i) == kFlowerJewel) {
-                host_osd_push("Keep the Flower Jewel: there is only one, and a master will ask for it.", 7000);
-                break;
-            }
-    s_shop = mode == SHOP;
+    keep_jewel(say && !(psx_mod_read_byte(kMet + kMeryleep / 8) >> (kMeryleep % 8) & 1));
     where_was_i(mode, mode == FIELD && !psx_mod_read_byte(kRequest));
     if (mode != FIELD || psx_mod_read_byte(kRequest)) s_quiet = 0;
     else if (map != s_told && ++s_quiet >= 40) {       /* the party has walked freely for a moment */

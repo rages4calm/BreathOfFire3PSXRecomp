@@ -1,5 +1,9 @@
 # Changes in each version
 
+## 1.3.4
+
+- **The Flower Jewel cannot be sold by mistake, and the message about it is gone** (reported in [#6](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/6), thanks SuperNabas). With **Things left to find** (page **Comfort**) switched on, a message about the Jewel came up in every shop and at every camp. Now the game itself refuses to sell it, as it does with the fishing rods, until Meryleep has it. The fairies' copy shop no longer takes it either, because copying can go wrong there. With the option off nothing changes: the Jewel can be sold as in the original.
+
 ## 1.3.3
 
 - **New option: Auto-advance text** (page **Comfort**, asked for in [#41](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/41), thanks hyperspeedgx). Talks go on by themselves 1, 2, 3 or 5 seconds after a page is written out, so you can lean back and watch. A button still goes on at once, and questions wait for your answer. With **Read text aloud** it also waits for the voice. It is off until you choose it.
