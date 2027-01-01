@@ -409,6 +409,8 @@ interpreter, and the console's picture and sound chips are recreated in software
 
 **Windows warns about an unknown publisher.** The programs are not signed. Compare the download with the `.sha256` file on the release page, then choose **More info**, **Run anyway**.
 
+**RecompLauncher or VirusTotal shows a virus (Win95.Marburg).** We take this for a false alarm. One scanner of about 65 says so, VirIT, and it already did for 0.1.4, one of our first versions; the other 64 find nothing in the download. Marburg is a virus from 1998 that infects 32-bit programs, and the games here are 64-bit programs. We also looked at how the programs of 1.3.5 are built and found no sign of an infection. Looked at one by one, a single file can get a mark from one other scanner that goes by guesswork, without the name of a virus. You can [look at the report yourself](https://www.virustotal.com/gui/file/09456cdadf50742ad4d09c16dee0ad27f8a63a5d7f32fd59b8c0927acba107a6). Only take the game from our release page or RecompLauncher, and compare the `.sha256` file there. If **another** scanner names a virus, please [tell us](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/new/choose) which one and which file.
+
 **The Companion does not start.** Install the .NET 8 **Desktop** Runtime, x64 ([link](https://dotnet.microsoft.com/download/dotnet/8.0)). And unzip the whole download first; it cannot run inside the zip.
 
 **The game does not start, or the window stays black.** Update your graphics driver; the game needs OpenGL 3.3. Then make a [problem report](#the-project).
