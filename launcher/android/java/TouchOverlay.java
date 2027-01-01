@@ -310,11 +310,12 @@ final class TouchOverlay extends View {
             final boolean waits = (s & 0x4000) != 0;
             if (waits != still) { still = waits; invalidate(); }
             if ((s & 0x100) == 0) { if (controller) { controller = false; game.bars(); invalidate(); } }
-            final int next = s & 0xFF, mode = s >> 10 & 3;
+            final int next = s & 0xFF, mode = s >> 10 & 3, square = s >> 15 & 3;
             final boolean away = (s & 0x2000) != 0 && layout.form != TouchLayout.PORTRAIT;
             if (away != layout.away) { layout.away = away; releaseAll(); }
             if (mode != run) { run = mode; if (run != TouchLayout.RUN_HOLD) running = false; invalidate(); }
-            if (next != state) {
+            if (next != state || square != layout.square) {
+                layout.square = square;
                 final boolean other = TouchLayout.ownPanel(next) != TouchLayout.ownPanel(state);     // the press that closed the menu is not one for the game
                 state = next;
                 for (int i = 0; i < fingers.size(); i++) {      // a button that just went away lets go
@@ -549,7 +550,7 @@ final class TouchOverlay extends View {
     private void drawButton(Canvas c, TouchLayout.Item i, float a, float p) {
         final float k = 1 - 0.06f * p, hw = i.hw * k, hh = i.hh * k;
         drawTile(c, i.cx, i.cy, hw, hh, i.id == TouchLayout.A || i.id == TouchLayout.START && state == TouchLayout.UNKNOWN ? EMBER : i.id == TouchLayout.SYSTEM ? NAVY : BLUE, a, p);
-        final String letters = TouchLayout.letters(i.id, state), use = TouchLayout.label(i.id, state, run);
+        final String letters = TouchLayout.letters(i.id, state), use = layout.word(i.id, state, run);
         // No icon for these: the letter itself, and L and R where they do not change the leader.
         final boolean plain = use.equals(letters);
         if (TouchLayout.isFace(i.id) && (labels == LABEL_SIGNS || use.isEmpty())) { drawSign(c, letters, i.cx, i.cy, Math.min(hw, hh) * 0.46f, a); return; }
@@ -623,6 +624,8 @@ final class TouchOverlay extends View {
                 rect.set(x - s, y - s * 0.85f, x + s, y + s * 0.45f); c.drawRoundRect(rect, s * 0.35f, s * 0.35f, stroke); draw(c, SPEECH, x, y, s, stroke); break;
             case TouchLayout.B: draw(c, walking ? BOOTS : BACK, x, y, s, stroke); break;
             case TouchLayout.X:
+                if (layout.square == TouchLayout.TAKES_OFF && !walking) { c.drawLine(x - s * 0.8f, y, x + s * 0.8f, y, stroke); break; }
+                if (layout.square == TouchLayout.KEEPS && !walking) { draw(c, CHECK, x, y, s, stroke); break; }
                 for (int k = -1; k <= 1; k++) { c.drawLine(x - s * 0.3f, y + k * s * 0.65f, x + s * 0.95f, y + k * s * 0.65f, stroke); c.drawCircle(x - s * 0.85f, y + k * s * 0.65f, s * 0.15f, fill); }
                 break;
             case TouchLayout.Y: draw(c, SPARK, x, y, s, fill); break;

@@ -235,7 +235,7 @@ uint32_t mouse(uint32_t own) {
 #endif
             shown = 90;
         }
-        const bool map = psx_mod_read_half(kGameMode) == 2 && s_hand.age > 2;
+        const bool map = psx_mod_read_half(kGameMode) == 2 && s_hand.age > 2 && !bof3_event_menu();
         const bool other = s_other.age <= 2 && s_hand.age > 2;
         if (own && !map) { wish = s_chase.on = false; click = 0; }             /* the player chooses with the buttons */
         const bool commands = other && s_other.place == COMMANDS;
@@ -296,9 +296,7 @@ int pad_read(CPUState *cpu) {
     const int mode = psx_mod_read_half(kGameMode);
     uint32_t &pad = cpu->gpr[2];
     const bool menus = mode == 3 || mode == 5 || mode == 7;
-    /* The page where buttons are given their jobs has to see the real button. */
-    const bool choosing = s_hand.age <= 2 && s_hand.from >= us(0x801E206C) && s_hand.from < us(0x801E2408);
-    if (buttons && menus && !choosing) {
+    if (buttons && menus && !bof3_choosing_buttons()) {
         const uint32_t was = pad;
         if (buttons == 1 && !kJapan) { if (was & CIRCLE) pad |= button(kCancel); }
         else {
@@ -340,6 +338,11 @@ struct Register {
     }
 } s_register;
 }  // namespace
+
+/* The page where buttons are given their jobs has to see the real button. */
+bool bof3_choosing_buttons(void) {
+    return psx_mod_read_half(kGameMode) == 3 && s_hand.age <= 2 && s_hand.from >= us(0x801E206C) && s_hand.from < us(0x801E2408);
+}
 
 /* Whether the mouse button, or a finger on the picture, is down. The opening movie asks, whatever the option Mouse says. */
 bool bof3_mouse_click(void) { return pointer().left; }

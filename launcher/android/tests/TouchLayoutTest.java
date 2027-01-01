@@ -44,6 +44,14 @@ public final class TouchLayoutTest {
         }
         for (int s = 0; s <= TouchLayout.WORLD; s++) check(TouchLayout.shownIn(TouchLayout.PAD, s) && TouchLayout.shownIn(TouchLayout.A, s) && TouchLayout.shownIn(TouchLayout.B, s), "pad, A and B on every screen");
         check(TouchLayout.shownIn(TouchLayout.X, TouchLayout.STATES) && !TouchLayout.shownIn(TouchLayout.X, TouchLayout.PANEL) && !TouchLayout.shownIn(TouchLayout.SYSTEM, TouchLayout.PANEL) && !TouchLayout.shownIn(TouchLayout.Y, TouchLayout.BATTLE), "buttons per screen");
+        for (int s : new int[] {TouchLayout.MENU, TouchLayout.BATTLE}) {
+            t.place(1, 0, 0, 800, 360); t.square = TouchLayout.NOTHING;
+            final TouchLayout.Item x = t.items[TouchLayout.X];
+            check(!t.shows(TouchLayout.X, s) && t.hit(x.cx, x.cy, s) != x, "square is away where it does nothing");
+            t.square = TouchLayout.TAKES_OFF; check(t.shows(TouchLayout.X, s) && t.hit(x.cx, x.cy, s) == x && t.word(TouchLayout.X, s, 1).equals("Remove"), "square takes off");
+            t.square = TouchLayout.KEEPS; check(t.shows(TouchLayout.X, s) && t.word(TouchLayout.X, s, 1).equals("Save"), "square keeps a splice");
+            check(!t.shows(TouchLayout.X, TouchLayout.DIALOGUE) && t.word(TouchLayout.X, TouchLayout.FIELD, 1).equals("Menu"), "elsewhere square stays what it is");
+        }
         check(TouchLayout.shownIn(TouchLayout.L, TouchLayout.STATES) && TouchLayout.label(TouchLayout.R, TouchLayout.STATES, 1).equals("Page") && TouchLayout.label(TouchLayout.X, TouchLayout.STATES, 1).equals("Save"), "the saves are a page of the settings, with a button to save");
         check(TouchLayout.label(TouchLayout.B, TouchLayout.FIELD, TouchLayout.RUN_HOLD).equals("Run") && TouchLayout.label(TouchLayout.B, TouchLayout.WORLD, TouchLayout.RUN_ALWAYS).equals("Walk"), "B says what the Running option makes it do");
         check(TouchLayout.bits(TouchLayout.START, TouchLayout.BATTLE) == TouchLayout.B_SELECT && TouchLayout.bits(TouchLayout.START, TouchLayout.UNKNOWN) == TouchLayout.B_START, "Select in a battle, Start everywhere else");

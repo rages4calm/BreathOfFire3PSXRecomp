@@ -16,6 +16,8 @@ Windows. Nothing of the game is included.
 
 The buttons say what they do and change with the situation: **Talk** on the field becomes **OK** in menus. The one at the top left
 changes who leads, the one at the top right looks around, and both turn pages in menus. **START** skips the opening.
+□ only shows up in a menu where it does something: **Remove** or **Save**. Where the game wants every button, such as writing a name,
+they all show their PlayStation signs.
 
 The **…** button opens the pause panel: settings, save states, rewind, START and SELECT, **Touch controls** (size, visibility,
 vibration, labels, left-handed, high contrast) and **Move buttons**, where you drag each button where you want it, make it bigger or hide it.

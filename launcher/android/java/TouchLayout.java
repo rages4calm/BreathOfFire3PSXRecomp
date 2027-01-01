@@ -37,6 +37,9 @@ final class TouchLayout {
     float userScale = 1;
     /** The settings of the game are open and every line of them can be tapped: sideways the buttons would only lie on top of them. */
     boolean away;
+    /** What square does in the menu that is open. In most menus it does nothing, and then it is not there. */
+    static final int NOTHING = 0, TAKES_OFF = 1, KEEPS = 2;
+    int square;
     private float density = 1, left, top, right, bottom;
 
     TouchLayout() { for (int i = 0; i < COUNT; i++) items[i] = new Item(i); }
@@ -108,15 +111,19 @@ final class TouchLayout {
     static boolean shownIn(int id, int state) {
         switch (state) {
             case DIALOGUE: return id == PAD || id == A || id == B || id == FAST || id == SYSTEM;
-            case MENU: return id != Y && id != START && id != FAST;
-            case BATTLE: return id != Y;
+            case MENU: return id != X && id != Y && id != START && id != FAST;     // X: see shows()
+            case BATTLE: return id != X && id != Y;
             case PANEL: return id == PAD || id == A || id == B || id == L || id == R;      // L and R turn the pages
             case STATES: return id == PAD || id == A || id == B || id == L || id == R || id == X;      // X saves
             default: return true;
         }
     }
 
-    boolean shows(int id, int state) { return !away && shownIn(id, state); }
+    boolean shows(int id, int state) { return !away && (shownIn(id, state) || id == X && square != NOTHING && (state == MENU || state == BATTLE)); }
+    /** The same as label(), with the word for what square does right now. */
+    String word(int id, int state, int run) {
+        return id == X && square != NOTHING && (state == MENU || state == BATTLE) ? square == KEEPS ? "Save" : "Remove" : label(id, state, run);
+    }
 
     static boolean walking(int state) { return state == FIELD || state == WORLD; }
     static boolean ownPanel(int state) { return state == PANEL || state == STATES; }

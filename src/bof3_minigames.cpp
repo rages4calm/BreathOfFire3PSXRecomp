@@ -3,6 +3,7 @@
  * (area068_13.c, area075_13.c, area077_14.c, area128_13.c, scena01, menu/shisu). */
 #include "bof3_where.h"
 #include "bof3_options.h"
+#include "bof3_touch.h"
 #include "cpu_state.h"
 #include "func_override.h"
 #include "host_osd.h"
@@ -142,3 +143,6 @@ struct Register {
 } s_register;
 
 }  // namespace
+
+/* The needle goes by the jobs of the buttons and the rope by Talk; the others take the buttons themselves. */
+bool bof3_minigame_signs(void) { const Game game = now(); return game == WOOD || game == ENGINE || game == WELL; }

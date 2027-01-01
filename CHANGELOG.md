@@ -1,5 +1,14 @@
 # Changes in each version
 
+## 1.3.5
+
+The buttons on a phone's screen, after a report by fiasse1 ([#44](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/44)). We went through every screen of the game that takes buttons.
+
+- **Masters and the faeries' village:** the app took their screens for walking around and showed Talk, Run, Menu and Action. Now it shows **Select** and **Back**.
+- **□ is only there where it does something,** and says what: **Remove** where equipment or a skill can be taken off, **Save** where a dragon gene splice can be kept. In all other menus and in battle it is gone.
+- **Screens that need every button show every button,** each with its PlayStation sign: writing a name or a word for the faeries, the game's own page where you choose your buttons (○ and START were missing there), and three of the story's small games.
+- **With a mouse,** a right click now goes back in the screens of the masters and the faeries too.
+
 ## 1.3.4
 
 - **The Flower Jewel cannot be sold by mistake, and the message about it is gone** (reported in [#6](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/6), thanks SuperNabas). With **Things left to find** (page **Comfort**) switched on, a message about the Jewel came up in every shop and at every camp. Now the game itself refuses to sell it, as it does with the fishing rods, until Meryleep has it. The fairies' copy shop no longer takes it either, because copying can go wrong there. With the option off nothing changes: the Jewel can be sold as in the original.
