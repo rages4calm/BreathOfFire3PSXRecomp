@@ -2,6 +2,7 @@
  * bof3_masters.cpp). The one Flower Jewel cannot be sold until its master has it. Names and numbers are from bof3-decomp. */
 #include "bof3_where.h"
 #include "bof3_guide.h"
+#include "bof3_learn.h"
 #include "bof3_map.h"
 #include "bof3_options.h"
 #include "bof3_rando.h"
@@ -12,6 +13,7 @@
 
 #include <cstdio>
 #include <iterator>
+#include <string>
 
 namespace {
 
@@ -90,10 +92,12 @@ void bof3_notices_step() {
     else if (map != s_told && ++s_quiet >= 40) {       /* the party has walked freely for a moment */
         s_told = map;
         const bool last_time = closing(map);
-        const int n = !(psx_mod_read_byte(kWorldMap) & 1) && (say == 2 || (say && last_time)) ? left() : 0;
-        if (!n) return;
-        char text[160];
-        std::snprintf(text, sizeof text, "%d thing%s left to find here.%s", n, n == 1 ? "" : "s", last_time ? " This place closes for good later." : "");
-        host_osd_push(text, last_time ? 7000 : 3000);
+        const bool tell = !(psx_mod_read_byte(kWorldMap) & 1) && (say == 2 || (say && last_time));
+        const int n = tell ? left() : 0, skills = tell ? bof3_skills_left(map) : 0;
+        if (!n && !skills) return;
+        const auto count = [](int k, const char *one) { return std::to_string(k) + " " + one + (k == 1 ? "" : "s"); };
+        const std::string text = (n ? count(n, "thing") + " left to find" + (skills ? " and " : "") : "") + (skills ? count(skills, "skill") + " to learn" : "") + " here." +
+                                 (last_time ? " This place closes for good later." : "");
+        host_osd_push(text.c_str(), last_time ? 7000 : 3000);
     }
 }

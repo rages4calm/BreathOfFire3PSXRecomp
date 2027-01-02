@@ -6,6 +6,7 @@
  * uses; every place is one small file in it. Addresses and names are from bof3-decomp. */
 #include "bof3_where.h"
 #include "bof3_map.h"
+#include "bof3_learn.h"
 #include "bof3_scene.h"
 #include "bof3_guide.h"
 #include "bof3_options.h"
@@ -347,6 +348,8 @@ Bof3MapText bof3_map_text(int area) {
         Bof3Found &f = g.kind == BOF3_CHEST ? t.chests : g.kind == BOF3_BAG ? t.bags : g.kind == BOF3_CUPBOARD ? t.cupboards : g.kind == BOF3_GENE ? t.genes : g.kind == BOF3_OTHER ? t.others : t.spots;
         ++f.all; f.had += taken(g);
     }
+    t.skills.had = -bof3_skills_left(p.area, &t.skills.all);
+    t.skills.had += t.skills.all;
     return t;
 }
 

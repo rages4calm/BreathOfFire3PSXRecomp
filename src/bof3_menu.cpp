@@ -143,6 +143,7 @@ int jukebox_page() { return slots_page() - 1; }
 int stats_page() { return bof3_stats_page_on() ? jukebox_page() - 1 : -1; }
 int map_page() { return bof3_guide_on() ? jukebox_page() - 1 - bof3_stats_page_on() : -1; }
 int guide_page() { return bof3_guide_on() ? map_page() - 1 : -1; }
+int list_above(int list) { return m.page == guide_page() && list >= kGuideSkill && list < kGuidePlace ? kGuideSkills : 0; }     /* where Back leads */
 int masters_page() { return bof3_masters_on() ? bof3_page_count() + 1 : -1; }
 const char *page_label(int p) {
     return p == 0 ? "Menu" : p == slots_page() ? "Saves" : p == masters_page() ? "Masters" : p == guide_page() ? "Guide" : p == map_page() ? "Map" : p == stats_page() ? "Stats" : p == jukebox_page() ? "Jukebox" : bof3_page_label(p - 1);
@@ -274,7 +275,7 @@ void build() {
         if (m.rows.empty()) action(0, "Not now", "Masters can be changed while the party walks around, not in battles, scenes or shops.", false);
     } else if (m.page == guide_page() || m.page == stats_page()) {
         const bool guide = m.page == guide_page();
-        if (m.list) { Row r; r.kind = Row::GUIDE; r.label = guide ? "Back to the guide" : "Back to the numbers"; m.rows.push_back(r); }
+        if (m.list) { Row r; r.kind = Row::GUIDE; r.label = guide ? list_above(m.list) ? "Back to the skills" : "Back to the guide" : "Back to the numbers"; m.rows.push_back(r); }
         for (const Bof3GuideRow &g : guide ? bof3_guide_rows(m.list) : bof3_stats_rows(m.list)) {
             Row r; r.kind = Row::GUIDE; r.number = g.open; r.label = (m.list ? "  " : "") + g.label; r.value = g.value; r.help = g.help; r.live = g.live; r.middle = g.middle;
             m.rows.push_back(r);
@@ -427,7 +428,7 @@ void paint_map(int x, int right, int top, int low, int) {
     const Bof3MapText t = bof3_map_text();
     const bool beside = right - x >= 400 && m.w > m.h;
     const int column = beside ? 150 : right - x, text_x = beside ? right - column + 12 : x + 10;
-    const int kinds = !!t.chests.all + !!t.bags.all + !!t.cupboards.all + !!t.spots.all + !!t.genes.all + !!t.others.all;
+    const int kinds = !!t.chests.all + !!t.bags.all + !!t.cupboards.all + !!t.spots.all + !!t.genes.all + !!t.others.all + !!t.skills.all;
     int y = beside ? top + 10 : low - 22 - 12 * std::max(3, kinds);
     g_map = {x, top, beside ? right - column - x : right - x + 10, (beside ? low : y - 6) - top};
     if (t.empty) { g_map.w = 0; write(x + 10, top + 12, m.host && bof3_map_places().empty() ? "Walk around in a game, and it fills in." : t.soon ? "It starts once you walk around here." : "Nothing to show here.", kDim); return; }
@@ -441,7 +442,7 @@ void paint_map(int x, int right, int top, int low, int) {
         write(beside ? right - width(n) : text_x + 120, y, n, f.had == f.all ? kDim : kText);
         y += 12;
     };
-    count("Chests", t.chests); count("Bags", t.bags); count("Cupboards", t.cupboards); count("Hidden", t.spots); count("Genes", t.genes); count("Others", t.others);
+    count("Chests", t.chests); count("Bags", t.bags); count("Cupboards", t.cupboards); count("Hidden", t.spots); count("Genes", t.genes); count("Others", t.others); count("Skills", t.skills);
     if (!beside) return;
     y += 8;
     const auto sign = [&](uint32_t c, const char *what) { if (y + 12 > low) return; fill(text_x, y - 1, 9, 9, kBar); fill(text_x + 1, y, 7, 7, c); write(text_x + 16, y, what, kDim); y += 13; };
@@ -711,9 +712,9 @@ void open_list(int list) {
     const int from = m.list;
     m.list = list; m.row = m.top = 0; m.note.clear();
     build();
-    for (int i = 0; !list && i < (int)m.rows.size(); ++i)
-        if (m.rows[i].number == from) m.row = i;
     if (list && m.rows.size() > 1) m.row = 1;
+    for (int i = 0; from && i < (int)m.rows.size(); ++i)
+        if (m.rows[i].number == from) m.row = i;
 }
 enum { ASK_LOAD = 100, ASK_SAVE, ASK_MASTER, ASK_SIGN_OUT };
 
@@ -895,7 +896,7 @@ void act(Act a) {
     case DOWN: if (count) { m.row = (m.row + 1) % count; m.note.clear(); } break;
     case PREV: go_page(m.page - 1); break;
     case NEXT: go_page(m.page + 1); break;
-    case BACK: if (m.list) open_list(0); else if (m.page == 0) show(false); else go_page(0); break;
+    case BACK: if (m.list) open_list(list_above(m.list)); else if (m.page == 0) show(false); else go_page(0); break;
     case TOGGLE: show(false); break;
     case LEFT: case RIGHT:
         if (m.page == cheats_page() && m.list) { m.row = std::clamp(m.row + (a == LEFT ? -10 : 10), 0, std::max(0, count - 1)); m.note.clear(); break; }
@@ -914,7 +915,7 @@ void act(Act a) {
             } else ask(r.pupil.master < 0 ? "Study with " + bof3_master_name(r.pick) + "?"
                                           : "Leave " + bof3_master_name(r.pupil.master) + "? The levels studied there start over.", ASK_MASTER);
         } else if (r.kind == Row::GUIDE) {
-            if (m.list && !m.row) open_list(0);
+            if (m.list && !m.row) open_list(list_above(m.list));
             else if (r.number < 0) {
                 if (!r.live) break;
                 if (bof3_achievements_signed_in()) ask("Sign out of RetroAchievements?", ASK_SIGN_OUT);

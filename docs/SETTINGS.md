@@ -84,7 +84,7 @@ nearly always the original. **¹** only with the American disc: it needs that di
 | A night at camp | **Original** · Like an inn | Whoever falls in battle has a lower maximum HP afterwards, and a night at an inn brings it back. Like an inn lets a night at camp do that too. The camps on the way through the desert stay as they are: the story counts on it. |
 | Masters | **Visit them** · From the menu | From the menu adds a page to the settings menu in the game, where anyone can study with a master you have met and learn what they teach. |
 | New lessons | **Say nothing** · Tell me | Says so when someone has studied long enough for the next lesson from their master. |
-| Things left to find | **Say nothing** · Where it closes for good · On every map | Counts the chests, bags, cupboards and dragon genes you have not found yet. It also keeps the one Flower Jewel from being sold until the master who asks for it has it. |
+| Things left to find | **Say nothing** · Where it closes for good · On every map | Counts the chests, bags, cupboards and dragon genes you have not found yet, and the skills that Examine can still teach you there. It also keeps the one Flower Jewel from being sold until the master who asks for it has it. |
 
 ## Cheats
 
@@ -173,7 +173,7 @@ nearly always the original. **¹** only with the American disc: it needs that di
 
 | Setting | Choices | What it does |
 |---|---|---|
-| Field Guide | Off · **In the settings menu** · Also say what is next after loading | Two pages in the settings menu that read your game. Guide: what to do next, dragon genes, masters, fish, and what can be lost for good. Map: every place you have seen, with its chests and ways out. The M key opens the map at once. |
+| Field Guide | Off · **In the settings menu** · Also say what is next after loading | Two pages in the settings menu that read your game. Guide: what to do next, dragon genes, masters, fish, which enemies teach a skill and when, and what can be lost for good. Map: every place you have seen, with its chests and ways out. The M key opens the map at once. |
 | Map button | **Off** · Press the left stick · Press the right stick | Opens the map at once when you press a stick of the controller, and closes it again. On a keyboard the M key does that, unless you gave M to another button. |
 | Lifetime numbers | **Off** · On | Counts battles, enemies, steps, fish and more, for each save and for all you ever play. A page in the settings menu shows them. |
 | Speedrun timer | **Off** · Real time · Game time · Both | Times a run and splits at each boss. Real time is the clock on the wall, game time counts the console's own frames. |

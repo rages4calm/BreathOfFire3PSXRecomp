@@ -1,5 +1,14 @@
 # Changes in each version
 
+## 1.3.6
+
+The Field Guide knows the skills of enemies, an idea by Black-Wren ([#45](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/45)).
+
+- **Skills to learn on this map:** every skill that **Examine** can teach you here, which enemy uses it, when (from which round, at how much HP, after which hit, every turn or one turn in four) and how likely you learn it, for Peco too. It all comes from the game's own rules, so it is right for your disc, for the page **Definitive** and for a randomizer seed.
+- **Skills of enemies:** the same for the whole game. Choose a skill and see all enemies that use it, with their level and where they are. It says too which ones you only meet in a fight of the story.
+- **Two traps it tells you about:** someone without a free place among their skills never learns one, and many weak enemies do nothing but attack while another one leads them with Influence.
+- **Things left to find** (page **Comfort**) counts these skills too, and so does the map.
+
 ## 1.3.5
 
 The buttons on a phone's screen, after a report by fiasse1 ([#44](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/44)). We went through every screen of the game that takes buttons.

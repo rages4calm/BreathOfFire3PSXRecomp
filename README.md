@@ -320,7 +320,7 @@ While Party health, AP, Max stats, Enemies or Add items and skills is changed, a
 
 ### Help
 
-- **Field Guide** in the settings menu. It reads your own game: what to do next, dragon genes, masters, fish, what is left on this map and what can be lost for good. A button or key of your choice can open it, and another shows what to do next on the picture.
+- **Field Guide** in the settings menu. It reads your own game: what to do next, dragon genes, masters, fish, which enemies teach a skill with Examine, when they use it and how likely you learn it, what is left on this map and what can be lost for good. A button or key of your choice can open it, and another shows what to do next on the picture.
 - **Map** in the settings menu, or at once with the M key. It is drawn from the game's own ground, walls and houses, and fills in as you walk. Opened and unopened chests, ways you have not taken, and every place you have been.
 - **Warp**, off until you switch it on (page **Comfort**). On the world map, the first page of the settings takes you to a town you have been to. It stays shut where leaving would get in the way of the story.
 - **Small games of the story** (the wood, the needle, the rope pull, the ship's engine, the well, the shisu): play them, be told how, or let them play themselves.

@@ -5,12 +5,16 @@
 #include "bof3_guide.h"
 #include "bof3_map.h"
 #include "bof3_ap.h"
+#include "bof3_give.h"
+#include "bof3_learn.h"
 #include "bof3_rando.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
 #include <iterator>
+#include <map>
 
 #include "bof3_masters.h"
 #include "bof3_options.h"
@@ -23,7 +27,7 @@ constexpr uint32_t kGenes = kSave + 0xC70, kMet = kSave + 0xC74, kFish = kSave +
 constexpr uint32_t kArea = us(0x80143F00), kFishNames = us(0x801C8D54), kItemSize = kNameBytes + 6, kNameSize = kNameBytes;
 constexpr int kFlowerJewel = 89, kDeis = 9, kMeryleep = 16;
 
-enum List { FIRST, GENES, MASTERS, FISH, CLOSING, PLACES = kGuidePlaces };
+enum List { FIRST, GENES, MASTERS, FISH, CLOSING, PLACES = kGuidePlaces, TAUGHT_HERE, SKILLS = kGuideSkills };
 
 struct Step { int16_t flag; bool shy; int16_t map; const char *hint; };
 constexpr Step kSteps[] = {
@@ -159,6 +163,56 @@ std::vector<Bof3GuideRow> closing(int at) {
     return rows;
 }
 
+/* Skills that Examine teaches. On the map one is in, a line for each enemy and skill; for the whole game a list of the skills,
+ * and each of them opens who uses it. */
+std::string odds_of(int skill) { return bof3_skill_learned(skill) ? "learned" : bof3_skill_odds(skill); }
+std::string about(const Bof3Teacher &t) {
+    std::string s = t.name + " uses it " + t.when + ".";
+    const std::string all = bof3_skill_odds(t.skill), peco = bof3_skill_odds(t.skill, true);
+    s += all == "always" ? " Examine always teaches it." : " The chance to learn it with Examine is " + all + (peco != all ? ", for Peco " + peco : "") + ".";
+    return s + (t.story ? " Only in a fight of the story." : "");
+}
+std::vector<Bof3GuideRow> taught_here() {
+    std::vector<Bof3GuideRow> rows;
+    const std::string full = bof3_no_place_for_skills();
+    for (const Bof3Teacher &t : bof3_teachers(psx_mod_read_half(kArea))) {
+        rows.push_back({bof3_skill_name(t.skill), odds_of(t.skill), about(t) + (bof3_skill_learned(t.skill) || full.empty() ? "" : " " + full)});
+        rows.back().middle = t.name;
+    }
+    std::stable_sort(rows.begin(), rows.end(), [](const Bof3GuideRow &a, const Bof3GuideRow &b) { return a.label < b.label; });
+    if (rows.empty()) rows.push_back({"None", "", "No enemy on this map uses a skill that can be learned.", false});
+    return rows;
+}
+std::map<int, std::vector<Bof3Teacher>> by_skill() {   /* each enemy once, where it comes first */
+    std::map<int, std::vector<Bof3Teacher>> all;
+    for (const Bof3Teacher &t : bof3_all_teachers()) {
+        auto &list = all[t.skill];
+        const auto same = std::find_if(list.begin(), list.end(), [&](const Bof3Teacher &o) { return o.enemy == t.enemy; });
+        if (same == list.end()) list.push_back(t);
+        else if (same->story && !t.story) *same = t;
+    }
+    return all;
+}
+std::vector<Bof3GuideRow> skills() {
+    std::vector<Bof3GuideRow> rows;
+    for (const auto &[skill, who] : by_skill()) {
+        std::vector<std::string> names;
+        for (const Bof3Teacher &t : who) if (std::find(names.begin(), names.end(), t.name) == names.end()) names.push_back(t.name);
+        std::string s;
+        for (const std::string &n : names) s += (s.empty() ? "" : ", ") + n;
+        rows.push_back({bof3_skill_name(skill), odds_of(skill), s + ".", true, kGuideSkill + skill});
+    }
+    std::stable_sort(rows.begin(), rows.end(), [](const Bof3GuideRow &a, const Bof3GuideRow &b) { return a.label < b.label; });
+    return rows;
+}
+std::vector<Bof3GuideRow> teachers_of(int skill) {
+    std::vector<Bof3GuideRow> rows;
+    const auto all = by_skill();
+    if (const auto found = all.find(skill); found != all.end())
+        for (const Bof3Teacher &t : found->second) rows.push_back({t.name, "level " + std::to_string(t.level), about(t) + " Where: " + bof3_teacher_places(t) + "."});
+    return rows;
+}
+
 /* For tests: "bof3.guide" or "bof3.guide 1" answers with a list as text. */
 int command(const char *args, char *out, int cap) {
     std::string all;
@@ -187,6 +241,9 @@ std::string bof3_guide_next() {
 std::vector<Bof3GuideRow> bof3_guide_rows(int list) {
     std::vector<Bof3GuideRow> rows;
     if (!running()) { rows.push_back({"Not now", "", "Start or load a game first.", false}); return rows; }
+    if (list == TAUGHT_HERE) return taught_here();
+    if (list == SKILLS) return skills();
+    if (list >= kGuideSkill && list < kGuidePlace) return teachers_of(list - kGuideSkill);
     int genes = 0, masters = 0, fish = 0;
     for (int i = 0; i < (int)std::size(kGenePlaces); ++i) {
         const bool found = bit(kGenes, i);
@@ -215,16 +272,23 @@ std::vector<Bof3GuideRow> bof3_guide_rows(int list) {
         for (const int area : been) {
             const Bof3MapText t = bof3_map_text(area);
             const int all = t.chests.all + t.bags.all + t.cupboards.all + t.spots.all + t.genes.all + t.others.all, had = t.chests.had + t.bags.had + t.cupboards.had + t.spots.had + t.genes.had + t.others.had;
-            rows.push_back({t.name, !all ? "" : had == all ? "all found" : std::to_string(all - had) + " left", "Shows its map.", true, kGuidePlace + area});
+            std::string learn;
+            for (const Bof3Teacher &s : bof3_teachers(area))
+                if (const std::string name = bof3_skill_name(s.skill); !bof3_skill_learned(s.skill) && learn.find(name) == std::string::npos) learn += (learn.empty() ? "" : ", ") + name;
+            rows.push_back({t.name, !all ? "" : had == all ? "all found" : std::to_string(all - had) + " left", "Shows its map." + (learn.empty() ? "" : " Skills left to learn here: " + learn + "."), true, kGuidePlace + area});
         }
     if (list != FIRST) return rows;
     const int left = bof3_things_left();
     rows.push_back({"What to do next", "", bof3_guide_next()});
     if (!soon.empty()) rows.push_back({"Before it is gone", std::to_string(soon.size()), "Things you can lose for good at this point of the story.", true, CLOSING});
     if (left >= 0) rows.push_back({"Things left on this map", left ? std::to_string(left) : "none", "Chests, bags, cupboards and dragon genes you have not found yet."});
+    int taught = 0;
+    const int unlearned = bof3_skills_left(psx_mod_read_half(kArea), &taught);
+    if (taught) rows.push_back({"Skills to learn on this map", unlearned ? std::to_string(unlearned) : "all learned", "What the enemies here can teach someone who uses Examine on them: which enemy, when it uses the skill, and how likely one learns it.", true, TAUGHT_HERE});
     if (!been.empty()) rows.push_back({"Places you have been", std::to_string(been.size()), "Their maps, and where chests, bags and cupboards are still left. The place you are in is on the page Map.", true, PLACES});
     rows.push_back({"Dragon genes", of(genes, (int)std::size(kGenePlaces)), "Where they lie. No gene can be missed for good.", true, GENES});
     rows.push_back({"Masters", of(masters, (int)std::size(kMasterPlaces)), "Where they live and what they ask for.", true, MASTERS});
     rows.push_back({"Fish", of(fish, (int)std::size(kFishPlaces)), "Every kind of fish, your best size and where it lives.", true, FISH});
+    rows.push_back({"Skills of enemies", "", "Every skill that Examine can teach: which enemies use it, when, where they are and how likely one learns it. A skill is only learned once, and whoever examines needs a free place among their skills.", true, SKILLS});
     return rows;
 }

@@ -5,7 +5,7 @@
 #include <vector>
 
 struct Bof3Found { int all = 0, had = 0; };
-struct Bof3MapText { std::string name; Bof3Found chests, bags, cupboards, spots, genes, others; unsigned kinds = 0;      /* one bit for each kind there is, counted or not */
+struct Bof3MapText { std::string name; Bof3Found chests, bags, cupboards, spots, genes, others, skills; unsigned kinds = 0;      /* one bit for each kind there is, counted or not */
     bool world = false, here = false, empty = true, soon = false; };      /* soon: once the party walks here */
 
 void bof3_map_step();                   /* from the vertical sync */

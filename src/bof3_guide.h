@@ -4,6 +4,7 @@
 #include <vector>
 
 constexpr int kGuidePlaces = 5, kGuidePlace = 1000;     /* the list of places, and what a place in it opens: this and its number */
+constexpr int kGuideSkills = 7, kGuideSkill = 100;      /* the same for the skills of enemies */
 
 struct Bof3GuideRow {
     std::string label, value, help;

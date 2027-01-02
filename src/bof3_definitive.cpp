@@ -209,7 +209,8 @@ bool present(const Table &t) {
     return true;
 }
 
-void put(const Table &t) {
+/* What every changed byte should be now: put(address, value). */
+template <class F> void each(const Table &t, F put) {
     for (size_t i = 0, end; i < t.changes.size(); i = end) {        /* all changes of one byte, the randomizer's last */
         const uint32_t at = t.changes[i].at;
         uint8_t want = t.disc[at - t.start];
@@ -218,8 +219,15 @@ void put(const Table &t) {
         const uint8_t before = want;
         for (size_t k = i; k < end; ++k)
             if (const Change &c = t.changes[k]; c.option == SEED || (c.option == SEED_FOR && c.was == before)) want = c.now;
-        if (psx_mod_read_byte(at) != want) psx_mod_write_byte(at, want);
+        put(at, want);
     }
+}
+void put(const Table &t) { each(t, [](uint32_t at, uint8_t want) { if (psx_mod_read_byte(at) != want) psx_mod_write_byte(at, want); }); }
+
+std::vector<uint8_t> as_played(const Table &t) {
+    std::vector<uint8_t> all = t.disc;
+    each(t, [&](uint32_t at, uint8_t want) { all[at - t.start] = want; });
+    return all;
 }
 
 /* --- the enemies of a map ---------------------------------------------------------------------------------------- */
@@ -237,9 +245,7 @@ void change_enemies(Maker &m, const EnemyRow *rows, size_t count, int area, int 
 Table s_enemies;
 int s_enemies_of = -1;
 
-void make_enemies(int area) {
-    s_enemies_of = area;
-    s_enemies = Table{};
+Table enemies_of(int area) {
     Maker m;
     char path[40];
     static const int first[] = {0, 38, 78, 115, 153};
@@ -249,7 +255,7 @@ void make_enemies(int area) {
         std::snprintf(path, sizeof path, "BIN/WORLD%02d/AREA%03d.EMI", (folder + i) % 5, area);
         if (archive_part(path, 10, m.part, m.load)) break;
     }
-    if (m.load != kGroupsAt || m.part.size() < 0x48) return;
+    if (m.load != kGroupsAt || m.part.size() < 0x48) return Table{};
     m.open(kGroupsAt, (uint32_t)m.part.size());
     change_enemies(m, kEnemyMagic, std::size(kEnemyMagic), area, MAGIC);
     change_enemies(m, kEnemyLate, std::size(kEnemyLate), area, LATE);
@@ -269,8 +275,8 @@ void make_enemies(int area) {
                     m.table.changes.push_back({kGroupsAt + to, m.table.disc[to], drops[i].item, SEED});
                     m.table.changes.push_back({kGroupsAt + to + 1, m.table.disc[to + 1], drops[i].type, SEED});
                 }
-    s_enemies = m.table;
-    in_order(s_enemies);
+    in_order(m.table);
+    return m.table;
 }
 
 /* A fight may mark a drop, so of this table only the names and what we change are compared. */
@@ -623,6 +629,15 @@ void bof3_definitive_buttons() {
 
 bool bof3_definitive_skills() { return s_on[SKILLS]; }
 
+namespace {
+bool read_choices() {
+    const bool all = bof3_option_index("definitive.all") == 1;
+    bool any = false;
+    for (int i = 0; i < OPTIONS; ++i) any |= s_on[i] = all || bof3_option_index(kOptions[i]) == 1;
+    return any;
+}
+}  // namespace
+
 void bof3_definitive_step() {
     static unsigned seen = ~0u, steps = 0;
     static uint32_t was = ~0u, count = 0;
@@ -634,9 +649,7 @@ void bof3_definitive_step() {
     count = now;
     if (seen != bof3_options_generation) {
         seen = bof3_options_generation;
-        const bool all = bof3_option_index("definitive.all") == 1;
-        any = bof3_rando_on() || bof3_ap_on();
-        for (int i = 0; i < OPTIONS; ++i) any |= s_on[i] = all || bof3_option_index(kOptions[i]) == 1;
+        any = read_choices() || bof3_rando_on() || bof3_ap_on();
         if (!s_on[SKILLS]) s_smoke = 0;
     }
     was = place;
@@ -660,9 +673,18 @@ void bof3_definitive_step() {
     if (mode == 2 || mode == 3) keep_levels();
     const int area = (int)(place & 0xFFFF);
     if (mode >= 2 && mode <= 6 && area < 200) {
-        if (area != s_enemies_of) make_enemies(area);
+        if (area != s_enemies_of) { s_enemies = enemies_of(area); s_enemies_of = area; }
         if (enemies_present()) put(s_enemies);
     }
+}
+
+/* For the Field Guide (bof3_learn.cpp): the groups and enemies of any map as this game has them, and how hard a skill is to learn. */
+std::vector<uint8_t> bof3_enemies_of(int area) { read_choices(); return as_played(enemies_of(area)); }
+int bof3_learn_odds(int difficulty, bool peco) {
+    read_choices();
+    for (const Table &t : s_tables)
+        if (t.start == kOdds && t.size) return as_played(t)[(size_t)(difficulty & 7) + 8 * peco];
+    return 0;
 }
 
 namespace {
