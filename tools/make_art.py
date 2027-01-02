@@ -1,52 +1,42 @@
 """The program icon and the launcher's picture.  python tools/make_art.py
 
-The icon is its winged B on the water of the III; the picture is drawn here, in the logo's colours: its water turning in the dark, and its fire winding up out of it."""
+The icon is the III of the logo; the picture is drawn here, in the logo's colours: its water turning in the dark, and its fire winding up out of it."""
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
-# around the B, in pixels of docs/images/logo.png; the R starts right of it
-B = [(8, 6), (24, 6), (80, 80), (140, 128), (172, 157), (197, 184), (220, 221), (239, 262), (238, 285), (222, 299), (250, 303), (283, 325),
-     (305, 352), (315, 382), (314, 408), (303, 428), (304, 449), (206, 482), (100, 380), (52, 303), (100, 330), (130, 320), (60, 190), (4, 80)]
 
-
-def icon(logo):
-    big = 4
-    mask = Image.new("L", (330 * big, 490 * big))
-    ImageDraw.Draw(mask).polygon([(x * big, y * big) for x, y in B], fill=255)
-    letter = logo.crop((0, 0, 330, 490))
-    letter.putalpha(Image.composite(letter.getchannel("A"), Image.new("L", letter.size), mask.resize(letter.size, Image.LANCZOS)))
+def icon():
+    """docs/images/three.png, the III of the logo without its letters, standing in deep water at night."""
+    three = Image.open(ROOT / "docs/images/three.png").convert("RGBA")
     side = 512
-    out = Image.new("RGBA", (side, side))
-    ground = Image.new("RGBA", (side, side))
-    for y in range(side):                                   # deep water, lighter below
-        t = y / side
-        ground.paste((int(8 + 6 * t), int(34 + 74 * t), int(50 + 104 * t), 255), (0, y, side, y + 1))
-    water = logo.crop((318, 464, 640, 632)).resize((side + 100, (side + 100) * 168 // 322), Image.LANCZOS)
-    fade = Image.linear_gradient("L").resize(water.size).point(lambda v: min(255, v * 4))
-    water.putalpha(Image.composite(water.getchannel("A"), Image.new("L", water.size), fade))
-    ground.alpha_composite(water, (0, side - water.height + 24), (50, 0))
     plate = Image.new("L", (side * 2, side * 2))
     ImageDraw.Draw(plate).rounded_rectangle((8, 8, side * 2 - 9, side * 2 - 9), 190, fill=255)
-    out.paste(ground, (0, 0), plate.resize((side, side), Image.LANCZOS))
-    letter = letter.crop(letter.getbbox())
-    height = 488
-    letter = letter.resize((letter.width * height // letter.height, height), Image.LANCZOS)
-    at = ((side - letter.width) // 2, (side - height) // 2)
-    shade = Image.new("RGBA", out.size)
-    shade.paste((0, 8, 14, 190), at, letter.getchannel("A"))
-    out.alpha_composite(shade.filter(ImageFilter.GaussianBlur(12)))
-    out.alpha_composite(letter, at)
-    phone = Image.new("RGBA", (432, 432))                    # Android cuts its own shape out of the middle two thirds
-    small = letter.resize((letter.width * 270 // letter.height, 270), Image.LANCZOS)
-    phone.alpha_composite(small, ((432 - small.width) // 2, 81))
-    (ROOT / "launcher/android/Resources/mipmap-xxxhdpi").mkdir(parents=True, exist_ok=True)
-    phone.save(ROOT / "launcher/android/Resources/mipmap-xxxhdpi/icon_foreground.png")
-    out.save(ROOT / "assets/bof3.ico", sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
-    return out
+    plate = plate.resize((side, side), Image.LANCZOS)
 
+    def put(ground, width, height):
+        """In the middle; what reaches over the edge is cut off."""
+        large = Image.new("RGBA", (ground.width * 2, ground.height * 2))
+        large.alpha_composite(three.resize((width, height), Image.LANCZOS), ((large.width - width) // 2, (large.height - height) // 2))
+        ground.alpha_composite(large.crop((ground.width // 2, ground.height // 2, ground.width // 2 * 3, ground.height // 2 * 3)))
+        return ground
+
+    def whole(width, height):
+        ground = Image.new("RGBA", (side, side))
+        for y in range(side):
+            t = y / side
+            ground.paste((int(7 + 4 * t), int(22 + 22 * t), int(38 + 34 * t), 255), (0, y, side, y + 1))
+        put(ground, width, height).putalpha(plate)
+        return ground
+
+    out, near = whole(584, 430), whole(820, 522)             # near: for the small sizes, where three thin pillars would run together
+    put(Image.new("RGBA", (432, 432)), 360, 222).save(ROOT / "launcher/android/Resources/mipmap-xxxhdpi/icon_foreground.png")   # Android cuts its own shape out of the middle two thirds
+    sizes = (16, 24, 32, 48, 64, 128, 256)
+    pictures = [(near if n <= 48 else out).resize((n, n), Image.LANCZOS) for n in sizes]
+    pictures[-1].save(ROOT / "assets/bof3.ico", sizes=[(n, n) for n in sizes], append_images=pictures[:-1])
+    return out
 
 
 def scene():
@@ -120,8 +110,7 @@ def scene():
 
 
 def main():
-    logo = Image.open(ROOT / "docs/images/logo.png").convert("RGBA")
-    return icon(logo), scene()
+    return icon(), scene()
 
 
 if __name__ == "__main__":

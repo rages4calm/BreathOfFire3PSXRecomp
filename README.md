@@ -503,7 +503,7 @@ The form also asks for your version, your device and how to make it happen: with
 
 **Is it legal?** No file of the game is included. You bring your own disc.
 
-**Was AI used?** Yes. The code, tools and documents were written with Claude. The game's pictures, music and text are Capcom's originals, read from your own disc.
+**Was AI used?** Yes. The code, tools and documents were written with Claude. The game's pictures, music and text are Capcom's originals, read from your own disc. The icon was made by a player with Google's Gemini, from the III of our logo.
 
 **Are there more of these?** Yes: [Breath of Fire](https://github.com/rages4calm/BreathOfFireSNESRecomp) and [Breath of Fire II](https://github.com/rages4calm/BreathOfFire2SNESRecomp).
 
@@ -556,6 +556,7 @@ The Japanese, French, German and British games are programs of their own from th
 - [font8x8](https://github.com/d7samurai/font8x8): the public-domain letters of the in-game settings menu
 - [Archipelago](https://archipelago.gg) and its contributors: the multiworld randomizer
 - [g8x0](https://github.com/g8x0): fixes for Archipelago, the speedrun timer and the problem report
+- [fiasse1](https://github.com/fiasse1): the icon, and many good reports from a phone
 
 Naming them does not mean they endorse this project. Breath of Fire III is © Capcom. This project is not affiliated with or endorsed by Capcom.
 

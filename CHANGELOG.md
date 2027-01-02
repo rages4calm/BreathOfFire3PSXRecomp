@@ -1,5 +1,12 @@
 # Changes in each version
 
+## 1.3.7
+
+Two reports by fiasse1.
+
+- **No more holes in walls with Smooth motion** ([#48](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/48)). In some scenes where the camera turns or rises, such as the one on the stairs of Angel Tower, the sky flickered through the walls in triangles. A wall tile that stands exactly upright in one picture and a little slanted in the next lost half of itself in the picture that Smooth motion draws in between. It could happen with every upright tile, on Windows, Linux and Android.
+- **A new icon** ([#47](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/47)): the III of the logo, so this game is easy to tell from the other Breath of Fire games. The app, the Companion and the game all have it. The idea and the picture are by fiasse1.
+
 ## 1.3.6
 
 The Field Guide knows the skills of enemies, an idea by Black-Wren ([#45](https://github.com/rages4calm/BreathOfFire3PSXRecomp/issues/45)).
